@@ -89,7 +89,12 @@ export class Sim {
         this.statics.push(this.phys.static(s, m, q, 0.12, LAYER.RAIL));
       }
     for (const o of this.terrain.obstacles) {
-      const b = this.phys.static(this.phys.capsule(o.h / 2, o.r), m.set(o.x, o.y + o.h / 2, o.z), q.set(0, 0, 0, 1), 0.4);
+      const b = this.phys.static(
+        this.phys.capsule(o.h / 2, o.r),
+        m.set(o.x, o.y + o.h / 2, o.z),
+        q.set(0, 0, 0, 1),
+        0.4,
+      );
       this.statics.push(b);
     }
     for (let i = -1; i <= 0; i++) for (let j = -1; j < 8; j++) this.#tile(i, -j - 1);

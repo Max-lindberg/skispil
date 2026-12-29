@@ -21,7 +21,17 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z),
     skub: 4, // så hårdt sætter fødderne fra til siden mod det træk, kastet giver, m/s²
     skubG: 30,
   };
-export const emptyInput = () => ({ lean: 0, fore: 0, tx: 0, ty: 0, crouch: 0, handL: 0, handR: 0, brake: 0, fold: 0 /* -1 = tuck, 1 = strakt, se fold.js */ });
+export const emptyInput = () => ({
+  lean: 0,
+  fore: 0,
+  tx: 0,
+  ty: 0,
+  crouch: 0,
+  handL: 0,
+  handR: 0,
+  brake: 0,
+  fold: 0 /* -1 = tuck, 1 = strakt, se fold.js */,
+});
 
 /**
  * Oversætter pinde til kropsholdning. Der er ingen tricks her: kun hvor meget kroppen er vredet, foldet og samlet,
@@ -321,7 +331,10 @@ export class Controller {
       this.airT += dt;
     }
     // et kort slip lige efter en landing er ikke et nyt svæv: bliv i landingsstillingen
-    this.fly = !this.grounded && (this.landT > 0.8 || this.airT > 0.12) && !(this.onRamp && (this.high ?? 0) < 0.35 && this.airT < 0.4);
+    this.fly =
+      !this.grounded &&
+      (this.landT > 0.8 || this.airT > 0.12) &&
+      !(this.onRamp && (this.high ?? 0) < 0.35 && this.airT < 0.4);
     this.#frame();
     const S = _s;
     terrain.sample(r.feet.x, r.feet.z, S);
@@ -408,7 +421,16 @@ export class Controller {
     else this.lastHold = Math.max(0, this.lastHold - 3 * dt);
     // Ved et hop tæller også små vrid, så rotationen følger pinden jævnt fra 180 og op. På flad piste skal der et tydeligt kast til.
     const wTh = this.lip?.k.kind === 'kicker' ? 0.16 : this.butter.s > 0.6 ? 0.25 : 0.4;
-    if (this.grounded && !this.throwing && this.railT > 0.3 && wl > wTh && (this.windOk ?? 0) > 0.08 && dl > wTh * 1.5 && dx * w.x + dy * w.y < 0 && !this.butter.kast(dx, dy)) {
+    if (
+      this.grounded &&
+      !this.throwing &&
+      this.railT > 0.3 &&
+      wl > wTh &&
+      (this.windOk ?? 0) > 0.08 &&
+      dl > wTh * 1.5 &&
+      dx * w.x + dy * w.y < 0 &&
+      !this.butter.kast(dx, dy)
+    ) {
       this.throwing = true;
       this.auto = false;
       this.throwAmp = { x: 0, y: 0 };
@@ -427,7 +449,8 @@ export class Controller {
       if (l > 0.2) this.throwDir = { x: ex / l, y: ey / l };
       this.throwAmp = this.butter.skraat(this.#fit(clamp(ex / 2, -1, 1), clamp(ey / 2, -1, 1)));
     }
-    if (this.throwing && ((this.grounded && this.throwT > 0.6) || (!this.grounded && this.airT > 0.12))) this.throwing = false;
+    if (this.throwing && ((this.grounded && this.throwT > 0.6) || (!this.grounded && this.airT > 0.12)))
+      this.throwing = false;
     const lag = 1 - Math.exp(-(this.throwing ? 3 : 7) * dt);
     if (!this.grounded || this.railT < 0.3 || (this.landT < 0.3 && this.landAir > 0.3)) {
       w.x = rs.x;
@@ -441,7 +464,14 @@ export class Controller {
     // ---- benene: samle og springe
     const btn = clamp(input.crouch, 0, 1);
     const ombord = this.hjaelp.ombord; // på et rail tæller knappen også, mens han er let et øjeblik over et knæk
-    if ((this.grounded ? this.crouch > 0.5 || ombord : ombord) && this.prevCrouch - btn > 0.05 && this.popT <= 0 && !this.throwing && btn < 0.5) this.popQ = 0.7;
+    if (
+      (this.grounded ? this.crouch > 0.5 || ombord : ombord) &&
+      this.prevCrouch - btn > 0.05 &&
+      this.popT <= 0 &&
+      !this.throwing &&
+      btn < 0.5
+    )
+      this.popQ = 0.7;
     if (this.popQ > 0) {
       // Hop ud af et sving: ret kroppen op først, og sæt så af. Ellers sender benene én sidelæns ud over sneen.
       this.popQ -= dt;
@@ -462,8 +492,16 @@ export class Controller {
     }
     this.#railPlan(dt, input);
     const bu = this.butter.tick(dt, input);
-    this.railS = damp(this.railS ?? 0, this.onRail || this.railNear || (this.railT ?? 9) < 0.5 ? 1 : 0, this.onRail ? 14 : 6, dt);
-    const inWind = this.grounded && !this.throwing && this.landT > 0.3 ? smooth(0.25, 0.85, rl) * lerp(1, 0.68, clamp(-rs.y, 0, 1)) : 0;
+    this.railS = damp(
+      this.railS ?? 0,
+      this.onRail || this.railNear || (this.railT ?? 9) < 0.5 ? 1 : 0,
+      this.onRail ? 14 : 6,
+      dt,
+    );
+    const inWind =
+      this.grounded && !this.throwing && this.landT > 0.3
+        ? smooth(0.25, 0.85, rl) * lerp(1, 0.68, clamp(-rs.y, 0, 1))
+        : 0;
     const LO = LOES[board ? 'board' : 'ski'];
     let c, rate;
     if (!this.fly) {
@@ -475,11 +513,20 @@ export class Controller {
         lavT = this.onRail || this.railNear || this.landT < 0.7 ? 1 : smooth(0.25, 0.8, Math.abs(input.lean)),
         lav = (this.lavS = damp(this.lavS ?? 0, lavT, lavT > (this.lavS ?? 0) ? 7 : 2.6, dt)), // ned med det samme, op i ro og mag
         rank = st.crouch - LO.ned * this.ro,
-        base = lerp(Math.max(rank, lerp(rank, 0.3, lav)), (0.965 - Math.min(0.94, (0.92 * Math.cos(pm)) / Math.cos(Math.min(1.2, pb)))) / 0.465, wt);
+        base = lerp(
+          Math.max(rank, lerp(rank, 0.3, lav)),
+          (0.965 - Math.min(0.94, (0.92 * Math.cos(pm)) / Math.cos(Math.min(1.2, pb)))) / 0.465,
+          wt,
+        );
       const la = this.landAir,
         held = la > 0.6 && tw.reflex > 0.05 ? btn * smooth(0.35, 0.8, this.landT) : btn; // holdes knappen i landingen, skal benene stadig kunne fjedre
       // Afterbang: er landingen klaret, rejser han sig helt op og står bare der et øjeblik med løse arme.
-      this.bang = la > 0.6 && !this.crashed ? smooth(0.5, 0.95, this.landT) * smooth(2.6, 1.7, this.landT) * (1 - clamp(Math.abs(input.lean) * 2 + rl * 2 + btn + input.brake, 0, 1)) : 0;
+      this.bang =
+        la > 0.6 && !this.crashed
+          ? smooth(0.5, 0.95, this.landT) *
+            smooth(2.6, 1.7, this.landT) *
+            (1 - clamp(Math.abs(input.lean) * 2 + rl * 2 + btn + input.brake, 0, 1))
+          : 0;
       c = Math.max(base * (1 - 0.55 * this.bang), held, inWind * 0.7, input.brake * 0.55, this.popQ > 0 ? 0.85 : 0);
       rate = lerp(9, 18, wt);
       if (la > 0.3 && this.landT < 0.9) {
@@ -511,7 +558,16 @@ export class Controller {
     const roT =
       this.fly || this.crashed || this.throwing || this.popT > 0 || this.onRail || this.railNear
         ? 0
-        : (1 - bu.s) * (st.loes ?? 1) * (1 - smooth(0.1, 0.4, Math.abs(input.fore))) * (1 - this.lavS) * (1 - clamp(rl * 1.8, 0, 1)) * (1 - btn) * (1 - input.brake) * smooth(0.5, 1, this.throwT) * (this.lip?.k.kind === 'kicker' || this.lip?.k.kind === 'railramp' ? smooth(0.45, 1.1, this.lip.t) : 1) * (this.landAir > 0.3 ? smooth(0.8, 2.4, this.landT) : 1); // han samler sig før enhver kant, også den for enden af en rampe op til et rail
+        : (1 - bu.s) *
+          (st.loes ?? 1) *
+          (1 - smooth(0.1, 0.4, Math.abs(input.fore))) *
+          (1 - this.lavS) *
+          (1 - clamp(rl * 1.8, 0, 1)) *
+          (1 - btn) *
+          (1 - input.brake) *
+          smooth(0.5, 1, this.throwT) *
+          (this.lip?.k.kind === 'kicker' || this.lip?.k.kind === 'railramp' ? smooth(0.45, 1.1, this.lip.t) : 1) *
+          (this.landAir > 0.3 ? smooth(0.8, 2.4, this.landT) : 1); // han samler sig før enhver kant, også den for enden af en rampe op til et rail
     // to led efter hinanden, så bevægelsen også begynder blødt
     this.roM = damp(this.roM, roT, roT > this.roM ? 2.2 : 12, dt);
     this.ro = damp(this.ro, this.roM, roT < this.ro ? 10 : 2.4, dt);
@@ -534,7 +590,10 @@ export class Controller {
       rangeT = (air ? 78 : 100) * DEG * tw.twistRange,
       settle = this.grounded && this.landAir > 0.3 && this.throwT > 0.6 ? smooth(0.15, 0.6, this.landT) : 1,
       tT = this.hjaelp.ombord && !this.throwing ? this.hjaelp.vrid() : -rs.x * rangeT * settle,
-      foldT = air && this.airT > 0.1 ? rs.y * 0.5 * (1 - smooth(0.25, 0.75, this.crouch)) * (1 - 0.8 * (this.near ?? 0)) : rs.y * settle;
+      foldT =
+        air && this.airT > 0.1
+          ? rs.y * 0.5 * (1 - smooth(0.25, 0.75, this.crouch)) * (1 - 0.8 * (this.near ?? 0))
+          : rs.y * settle;
     this.windUp = this.grounded && !this.throwing ? Math.min(1, Math.abs(this.twist) / 0.9) : 0;
     const quick = this.throwT < 0.4,
       rT = quick ? 60 : air || this.hjaelp.ombord ? 9 : 4.2;
@@ -557,9 +616,16 @@ export class Controller {
     const open = board ? this.dF.x * -1 : 0; // brættet: åbn overkroppen mod fartretningen
     const swi = !board && this.sw < 0 && this.grounded ? 1 : 0;
     this.swL = damp(this.swL ?? 0, swi, 4, dt);
-    const pelYaw = clamp(this.twist * 0.36, -42 * DEG, 42 * DEG) + (board ? open * 14 * DEG : this.swL * 12 * DEG) - LO.yaw * DEG * hvil,
+    const pelYaw =
+        clamp(this.twist * 0.36, -42 * DEG, 42 * DEG) +
+        (board ? open * 14 * DEG : this.swL * 12 * DEG) -
+        LO.yaw * DEG * hvil,
       spiYaw = this.twist * 0.64 + (board ? open * 22 * DEG : this.swL * 26 * DEG) + LO.yaw * DEG * hvil;
-    const wu = this.grounded ? (this.throwing ? Math.abs(this.throwDir.x) : inWind * clamp(Math.abs(rs.x) * 1.3, 0, 1)) : 0;
+    const wu = this.grounded
+      ? this.throwing
+        ? Math.abs(this.throwDir.x)
+        : inWind * clamp(Math.abs(rs.x) * 1.3, 0, 1)
+      : 0;
     this.wuL = damp(this.wuL ?? 0, wu, 10, dt);
     let pelPitch = lerp(6, lerp(board ? 20 : 27, 13, this.wuL), k) * DEG,
       spiPitch = lerp(board ? 7 : 8, lerp(board ? 13 : 20, 0, this.wuL), k) * DEG;
@@ -619,14 +685,21 @@ export class Controller {
     this.fore = damp(this.fore ?? 0, foreT, 8, dt);
     /* + = frem mod fartretningen. Bagud højst 19 cm: længere tilbage vipper skiene op på halerne, og så ligger trykket bag tyngdepunktet og bremser flippet. Målt på XXL: fuld pind gav rotation 23, nu 37. */
     const ku = smooth(0, 0.6, this.throwT / (this.thrDur ?? 0.3)),
-      kickT = this.grounded ? (this.throwing ? lerp((this.thrFrom?.fd ?? 0) * -0.1, Math.max(rs.y, board ? -1 : -0.7) * 0.27, ku) : this.fold * -0.1) : 0;
+      kickT = this.grounded
+        ? this.throwing
+          ? lerp((this.thrFrom?.fd ?? 0) * -0.1, Math.max(rs.y, board ? -1 : -0.7) * 0.27, ku)
+          : this.fold * -0.1
+        : 0;
     this.kick = damp(this.kick ?? 0, kickT, this.throwing ? 40 : 8, dt);
     const kick = this.kick; // Balancen langs skiene klares med kroppen selv: mål hvor tyngdepunktet er i forhold til fødderne, og flyt hoften (skiene er for lange til at vippe med).
     const des = (board ? 0 : this.fore * this.sw * df) + (board ? this.fore : 0) + kick - LO.bag * ro;
     if (this.grounded && !this.crashed) {
       const h = _g1.copy(this.travel).addScaledVector(this.skiN, -this.travel.dot(this.skiN)).normalize(),
         off = _g2.copy(r.com).sub(r.feet).dot(h),
-        tilt = clamp(_g3.copy(this.aDes).dot(h) / Math.max(0.3, this.aDes.dot(this.skiN)), -0.5, 0.5) * 0.75 * (this.throwing ? 0 : 1),
+        tilt =
+          clamp(_g3.copy(this.aDes).dot(h) / Math.max(0.3, this.aDes.dot(this.skiN)), -0.5, 0.5) *
+          0.75 *
+          (this.throwing ? 0 : 1),
         e = off - (des + tilt),
         fresh = this.landT < 0.25 && this.landAir > 0.3 ? 0 : 1,
         vo = _g2.copy(r.vcom).sub(r.vfeet).dot(h);
@@ -643,7 +716,9 @@ export class Controller {
     if (this.grounded && !this.crashed && !this.onRail) {
       const h2 = _g1.copy(this.right).addScaledVector(this.skiN, -this.right.dot(this.skiN)).normalize(),
         off = _g2.copy(r.com).sub(r.feet).dot(h2),
-        tl = clamp(_g3.copy(this.aDes).dot(h2) / Math.max(0.3, this.aDes.dot(this.skiN)), -0.5, 0.5) * 0.75 + LO.side * hvil * df,
+        tl =
+          clamp(_g3.copy(this.aDes).dot(h2) / Math.max(0.3, this.aDes.dot(this.skiN)), -0.5, 0.5) * 0.75 +
+          LO.side * hvil * df,
         vo = _g2.copy(r.vcom).sub(r.vfeet).dot(h2),
         e = off - tl;
       this.balL = damp(this.balL ?? 0, clamp(-e * 0.3 - vo * 0.04 + tl * 0.2, -0.12, 0.12), 30, dt);
@@ -740,7 +815,18 @@ export class Controller {
     this.kneeNm = kneeNm;
     const bkL = this.grounded && !this.onRail ? (this.brakeL ?? 0) : 0; // under opbremsning er benene bløde og godt dæmpede, ellers hopper skiene hen over sneen
     // Armene er kun spændte, når de arbejder. Ellers hænger de løst og svinger med kroppen.
-    const loes = !this.crashed ? lerp(0.45, 1, Math.max(this.throwing || this.throwT < 0.45 || this.arme.hjem ? 1 : 0, this.railS, clamp(Math.hypot(rs.x, rs.y) * 1.4, 0, 1) * (air ? 0.5 : 1), Math.abs(this.armTilt ?? 0))) : 1;
+    const loes = !this.crashed
+      ? lerp(
+          0.45,
+          1,
+          Math.max(
+            this.throwing || this.throwT < 0.45 || this.arme.hjem ? 1 : 0,
+            this.railS,
+            clamp(Math.hypot(rs.x, rs.y) * 1.4, 0, 1) * (air ? 0.5 : 1),
+            Math.abs(this.armTilt ?? 0),
+          ),
+        )
+      : 1;
     const mult = {
       kneeNm,
       hipK: !board && !soaking && bkL > 0.01 ? 1 : undefined, // på ski holder hofterne fødderne samlet, og kun knæene giver efter
@@ -763,7 +849,17 @@ export class Controller {
     r.strength(tone, tw, this.crashed ? {} : mult);
     this.#balance(dt, input, lean, brake);
     this.#crashCheck(dt);
-    this.phase = this.crashed ? 'crash' : air ? 'air' : this.onRail ? 'rail' : this.throwing ? 'throw' : inWind > 0.3 ? 'windup' : 'ride';
+    this.phase = this.crashed
+      ? 'crash'
+      : air
+        ? 'air'
+        : this.onRail
+          ? 'rail'
+          : this.throwing
+            ? 'throw'
+            : inWind > 0.3
+              ? 'windup'
+              : 'ride';
   }
   /** På vej mod et rail eller et hop. Al hjælp omkring rails ligger i railhjaelp.js. */
   #railPlan(dt, input) {
@@ -787,7 +883,13 @@ export class Controller {
       L = T.laeber ?? [];
     this.#ligeUd(input);
     if (!T.kickers.length || this.throwing || this.speed < 5) return;
-    const help = Math.min(1, this.tw.railLock) * (1 - smooth(0.15, 0.5, Math.abs(input.lean))) * (1 - input.brake) * (1 - this.butter.s) * smooth(0.5, 1, this.railT) * smooth(0.35, 0.8, this.landT); // først når han står fast efter en landing eller et rail
+    const help =
+      Math.min(1, this.tw.railLock) *
+      (1 - smooth(0.15, 0.5, Math.abs(input.lean))) *
+      (1 - input.brake) *
+      (1 - this.butter.s) *
+      smooth(0.5, 1, this.railT) *
+      smooth(0.35, 0.8, this.landT); // først når han står fast efter en landing eller et rail
     if (help <= 0.01) return;
     const p = this.r.feet,
       v = this.r.vcom,
@@ -816,7 +918,12 @@ export class Controller {
         inde = midt ? 0.02 : Math.max(0.4, k.halfW - (e > 0 ? 1.2 : 1.7));
       bd = d;
       roer = midt;
-      goal = yderst && e > 2.2 ? Math.sign(lat) * (k.halfW + 8) - lat : op ? Math.sign(lat) * (k.halfW + sk + (k.o.ud ?? 0.8)) - lat : clamp(lat, -inde, inde) - lat;
+      goal =
+        yderst && e > 2.2
+          ? Math.sign(lat) * (k.halfW + 8) - lat
+          : op
+            ? Math.sign(lat) * (k.halfW + sk + (k.o.ud ?? 0.8)) - lat
+            : clamp(lat, -inde, inde) - lat;
       dist = yderst && e > 0 ? 20 : e > 0 ? Math.max(8, k.L * 0.3 - u) : Math.max(7, (k.L - u) * 0.4);
       yaw = k.yaw;
       slut = k.L - u;
@@ -867,7 +974,8 @@ export class Controller {
     const aim = clamp(goal / dist, -0.2, 0.2);
     // Drejningen klares af hældningen her. Retningsholderen må ikke lægge sit eget oveni, for så ligger han for langt nede. Først ved kanten holder den ham lige.
     this.linjeHd = slut < 9 || Math.abs(goal) < 0.25 ? yaw + (roer ? aim : 0) : hd;
-    if (roer) this.steerRail = clamp((aim - e0) * 9, -0.09, 0.09) * help * smooth(LIGE.fra - 1, LIGE.fra + 0.5, slut); // små, hurtige rettelser. De sidste meter holder #ligeUd skiene lige
+    if (roer)
+      this.steerRail = clamp((aim - e0) * 9, -0.09, 0.09) * help * smooth(LIGE.fra - 1, LIGE.fra + 0.5, slut); // små, hurtige rettelser. De sidste meter holder #ligeUd skiene lige
     else this.steerRail = (clamp((aim - e0) * 2.4, -0.24, 0.24) * help * smooth(3, 8, slut)) / Math.max(1, this.loadF); // i bunden af en dal vejer han det dobbelte, og så kan benene ikke også bære et sving
   }
 
@@ -876,7 +984,11 @@ export class Controller {
    * Ligger der et rør bag hoppet, og er han lige ud for det, holder han igen med fødderne, så han flyver lige ud. Det trækker ham ikke ind mod røret.
    */
   #ligeUd(input) {
-    const help = Math.min(1, this.tw.railLock) * (1 - smooth(0.15, 0.5, Math.abs(input.lean))) * (1 - input.brake) * (1 - this.butter.s), // rører han venstre pind, bestemmer han selv
+    const help =
+        Math.min(1, this.tw.railLock) *
+        (1 - smooth(0.15, 0.5, Math.abs(input.lean))) *
+        (1 - input.brake) *
+        (1 - this.butter.s), // rører han venstre pind, bestemmer han selv
       p = this.r.com;
     if (help <= 0.01) return;
     for (const k of this.terrain.laeber ?? []) {
@@ -891,7 +1003,11 @@ export class Controller {
         vl = v.x * k.c + v.z * k.n,
         maal = clamp(-lat / 1.6, -0.08, 0.08); // svævet er ca. 1,6 s
       // Skiene har fat i sneen, så det er deres retning, der bestemmer, hvor han ryger hen. Jo hårdere tryk, jo hurtigere virker det.
-      this.lige = { hd: k.yaw + clamp((maal + ((maal - vl) * LIGE.ret) / Math.sqrt(Math.max(1, this.loadF))) / sp, -LIGE.hd, LIGE.hd), w: help };
+      this.lige = {
+        hd:
+          k.yaw + clamp((maal + ((maal - vl) * LIGE.ret) / Math.sqrt(Math.max(1, this.loadF))) / sp, -LIGE.hd, LIGE.hd),
+        w: help,
+      };
       this.railSide = { x: k.c, z: k.n, v: maal, w: help, max: LIGE.skub, g: LIGE.skubG };
       return;
     }
@@ -919,20 +1035,30 @@ export class Controller {
     this.lip = null;
     if (!this.grounded) return;
     const S = terrain.sample(r.feet.x, r.feet.z, _s2),
-      k = S.ramp && S.k ? S.k : terrain.knaek?.length && this.landT > 0.45 && this.railT > 0.5 ? terrain.knaekVed(r.feet.x, -r.feet.z) : null; // uden et afsæt kan et knæk også være noget at sætte af på (knuckle huck), når han står ordentligt
+      k =
+        S.ramp && S.k
+          ? S.k
+          : terrain.knaek?.length && this.landT > 0.45 && this.railT > 0.5
+            ? terrain.knaekVed(r.feet.x, -r.feet.z)
+            : null; // uden et afsæt kan et knæk også være noget at sætte af på (knuckle huck), når han står ordentligt
     if (!k) return;
     const u = (r.feet.x - k.x0) * k.n + (-r.feet.z - k.s0) * k.c,
       vu = r.vcom.x * k.n - r.vcom.z * k.c;
     if (vu < 1.5) return;
     // på et bræt er det den forreste fod, der når kanten først: afsættet skal være færdigt der
-    this.lead = r.gear === 'board' ? r.stance.width * (this.throwing || Math.hypot(this.wind.x, this.wind.y) > 0.15 ? 0.7 : 1.2) : 0;
+    this.lead =
+      r.gear === 'board'
+        ? r.stance.width * (this.throwing || Math.hypot(this.wind.x, this.wind.y) > 0.15 ? 0.7 : 1.2)
+        : 0;
     const t = (k.L - u - this.lead) / vu;
     if (k.L - u < 0) return;
     this.lip = { t: Math.max(t, 0.004), k };
     if (t < 0.45) {
       const e = 0.4,
         th = Math.atan(
-          (terrain.height(k.lip.x - k.n * 0.05, k.lip.z + k.c * 0.05) - terrain.height(k.lip.x - k.n * e, k.lip.z + k.c * e)) / (e - 0.05),
+          (terrain.height(k.lip.x - k.n * 0.05, k.lip.z + k.c * 0.05) -
+            terrain.height(k.lip.x - k.n * e, k.lip.z + k.c * e)) /
+            (e - 0.05),
         ),
         s = this.speed,
         pop = 0.9,
@@ -1041,7 +1167,8 @@ export class Controller {
         ws = w.dot(bx), // drejning om kropslinjen. Overkroppens egen akse duer ikke: i et greb er den foldet næsten vandret
         Lt = Lm * Math.sqrt(Math.max(0, 1 - al * al)),
         // Flip eller spin afgøres i afsættet, for impulsmomentet er det samme hele vejen. I et greb er kroppen foldet, og så kan linjen fra fødder til bryst ikke bruges til det.
-        flipping = (this.flipAir = this.airT < 0.1 || this.flipAir === undefined ? Lt > 15 && Lt > 0.5 * Lm : this.flipAir);
+        flipping = (this.flipAir =
+          this.airT < 0.1 || this.flipAir === undefined ? Lt > 15 && Lt > 0.5 * Lm : this.flipAir);
       this.flipping = flipping;
       (this.lineB ??= V()).copy(bx);
       (this.lineT ??= V()).copy(nl);
@@ -1069,7 +1196,10 @@ export class Controller {
         for (let q = go > 2.6 ? -1 : 0; q < 6; q++) {
           const A = go + q * 2 * Math.PI,
             err = A < a0 ? a0 - A : A > a1 ? A - a1 : 0,
-            cost = err * 2.5 + 0.5 * Math.abs(Math.log((Lt * left) / Math.max(0.1, A) / mk / (btn > 0.6 ? 7 : 10))) + (this.rest !== undefined && Math.abs(A - this.rest) > 1.2 ? 0.35 : 0);
+            cost =
+              err * 2.5 +
+              0.5 * Math.abs(Math.log((Lt * left) / Math.max(0.1, A) / mk / (btn > 0.6 ? 7 : 10))) +
+              (this.rest !== undefined && Math.abs(A - this.rest) > 1.2 ? 0.35 : 0);
           if (cost < best) {
             best = cost;
             rest = A;
@@ -1096,7 +1226,8 @@ export class Controller {
         this.drift += wl0 * dt;
         // Et rent flip skal ikke dreje om kroppens længdeakse. Når benene samles, bliver kroppen skæv og begynder at dreje. Det retter rytteren med armene:
         // de svinges frem eller tilbage, resten af kroppen vipper modsat, og drejningen dør. Impulsmomentet er det samme hele vejen.
-        const clean = this.throwDir && Math.abs(this.throwDir.x) < 0.25 && Math.abs(input.tx) < 0.5 ? rx * (grabbing ? 0 : 1) : 0;
+        const clean =
+          this.throwDir && Math.abs(this.throwDir.x) < 0.25 && Math.abs(input.tx) < 0.5 ? rx * (grabbing ? 0 : 1) : 0;
         const fix = clean * sd * clamp(-0.6 + wl0 + 3 * this.drift, -1.7, 1.7);
         this.armTilt = fix;
         this.legPitchT += fix * 0.2;
@@ -1134,7 +1265,13 @@ export class Controller {
           // Arme og ben kan ændre farten ca. 15 %, og hofterne kan tage en halv radian til sidst. Alt ud over det er en omgang, han ikke kan nå.
           const e = q - now,
             l = Math.abs(Math.log(Math.max(0.05, q - clamp(e, -0.8, 0.8)) / Math.max(0.05, now))),
-            cost = Math.max(0, l - 0.15) * 6 + l + Math.abs(Math.log(q / Math.max(0.05, now))) * 0.4 + (this.spinGoal && !flipping ? ((p.rail ? 1.5 : 0.3) * Math.abs(q + (this.spun ?? 0) - this.spinGoal)) / Math.PI : 0);
+            cost =
+              Math.max(0, l - 0.15) * 6 +
+              l +
+              Math.abs(Math.log(q / Math.max(0.05, now))) * 0.4 +
+              (this.spinGoal && !flipping
+                ? ((p.rail ? 1.5 : 0.3) * Math.abs(q + (this.spun ?? 0) - this.spinGoal)) / Math.PI
+                : 0);
           if (cost < bc) {
             bc = cost;
             best = q;
@@ -1142,10 +1279,18 @@ export class Controller {
         }
         const ratio = best / Math.max(0.1, now);
         this.spinNeed = ratio;
-        if (!flipping) this.grabI = damp(this.grabI ?? 4, clamp((Math.abs(L.dot(this.lineB)) * Math.max(0.1, T - 0.05)) / best / r.inertiK, 2.8, 6), 9, dt); // i et greb: så samlet, at omgangen går op
+        if (!flipping)
+          this.grabI = damp(
+            this.grabI ?? 4,
+            clamp((Math.abs(L.dot(this.lineB)) * Math.max(0.1, T - 0.05)) / best / r.inertiK, 2.8, 6),
+            9,
+            dt,
+          ); // i et greb: så samlet, at omgangen går op
         // Så stor skal kroppens inerti være, for at omgangen går op præcis i landingen. Armene findes ud fra det: ude bremser de spinnet, inde går det hurtigere.
         const In = (Math.abs(L.dot(this.lineB)) * Math.max(0.1, T - 0.04)) / best / r.inertiK;
-        this.armR = flipping ? clamp((this.armR ?? 0.45) + (ratio - 1) * 5 * dt, 0, 1) : damp(this.armR ?? 0.77, armFor(board, In), 7, dt);
+        this.armR = flipping
+          ? clamp((this.armR ?? 0.45) + (ratio - 1) * 5 * dt, 0, 1)
+          : damp(this.armR ?? 0.77, armFor(board, In), 7, dt);
         this.tukS = damp(this.tukS ?? 0, smooth(1.0, 1.12, In / ARME[board ? 'board' : 'ski'][0]), 6, dt); // kan armene ikke bremse nok, hjælper det at trække benene op
         arms = lerp(arms, this.armR, rx);
         if (!grabbing && !flipping) tuck = lerp(tuck, 0.2 + 0.25 * this.armR + 0.4 * this.tukS, 0.6 * rx);
@@ -1165,7 +1310,11 @@ export class Controller {
         else e -= Math.round(e / Math.PI) * Math.PI;
         e -= Math.sign(wn) * Math.min(0.25, Math.abs(wn) * 0.035); // lidt under omgang, for resten kører videre i sneen
         this.headErr = e;
-        this.legYawT = lerp(this.legYawT, clamp(this.legYaw + e * (Math.abs(wn) > 1.5 ? 1.7 : 1), -1.1, 1.1), smooth(0.6, 0.32, T) * Math.min(1, rx * 1.25));
+        this.legYawT = lerp(
+          this.legYawT,
+          clamp(this.legYaw + e * (Math.abs(wn) > 1.5 ? 1.7 : 1), -1.1, 1.1),
+          smooth(0.6, 0.32, T) * Math.min(1, rx * 1.25),
+        );
         // skiene skal ligge fladt mod landingen: drej benene i hofterne både på langs og på tværs (med lidt forspring for bevægelsen)
         const lead = Math.min(T, 0.07),
           wl = w.length(),
@@ -1204,13 +1353,25 @@ export class Controller {
       left = this.pred?.t ?? 9, // tid til landing
       sg = i ? 1 : -1,
       // Refleks: slip i tide til at rette sig op. Et greb, der svajer kroppen (Method), tager længere tid at komme ud af.
-      out0 = tw.reflex > 0.05 ? Math.min(0.4 * (this.airT + left), (0.42 + 0.2 * (this.grabKey[i]?.arch ?? 0)) * Math.min(1, tw.reflex * 1.25)) : 0,
+      out0 =
+        tw.reflex > 0.05
+          ? Math.min(
+              0.4 * (this.airT + left),
+              (0.42 + 0.2 * (this.grabKey[i]?.arch ?? 0)) * Math.min(1, tw.reflex * 1.25),
+            )
+          : 0,
       open = tw.reflex > 0.05 && this.airT > 0.2 && this.openIn !== undefined ? this.openIn : 9, // hvor meget rotation der er tilbage at give af
       btn = i ? input.handR : input.handL;
     if (btn < 0.2 || this.grounded) this.saved[i] = false;
     else if (this.grabKey[i] && (left < out0 || open < 0)) this.saved[i] = true; // sluppet i tide, og først klar igen, når spilleren selv har sluppet knappen
     // Holdes knappen for tidligt i et hurtigt flip, venter hånden på, at der er plads til at folde sig sammen.
-    const want = btn > 0.35 && !this.grounded && !this.crashed && this.airT > 0.04 && !this.saved[i] && (this.grabKey[i] || (left > out0 + 0.15 && open > -0.2));
+    const want =
+      btn > 0.35 &&
+      !this.grounded &&
+      !this.crashed &&
+      this.airT > 0.04 &&
+      !this.saved[i] &&
+      (this.grabKey[i] || (left > out0 + 0.15 && open > -0.2));
     if (!want) {
       if (r.grab[i]) {
         r.letGo(i);
@@ -1234,7 +1395,18 @@ export class Controller {
           // Forreste hånd hører til på hælkanten (Melon) og bageste på tåkanten (Indy), så den modsatte kant er at række over.
           const toe = x * (r.stance.goofy ? -1 : 1),
             over = (i === 0) !== !!r.stance.goofy ? toe : -toe;
-          key = over > 0.45 ? (y > 0.45 ? 'crossUp' : y < -0.45 ? 'crossDown' : 'cross') : over < -0.6 && Math.abs(y) < 0.5 ? 'away' : y > 0 ? 'up' : 'down';
+          key =
+            over > 0.45
+              ? y > 0.45
+                ? 'crossUp'
+                : y < -0.45
+                  ? 'crossDown'
+                  : 'cross'
+              : over < -0.6 && Math.abs(y) < 0.5
+                ? 'away'
+                : y > 0
+                  ? 'up'
+                  : 'down';
         } else
           key =
             side < -0.45
@@ -1263,13 +1435,14 @@ export class Controller {
         let b = 0;
         // I et spin er det altid kroppens længde. Hældningen fra kanten er på vej væk og må ikke bestemme, hvordan han folder sig.
         if (!this.flipping && Math.abs(this.wspin ?? 0) > 1.4) ak = 2;
-        else for (let q = 1; q < AKSER.length; q++) {
-          const d = Math.abs(u.dot(AKSER[q]));
-          if (d > b) {
-            b = d;
-            ak = q;
+        else
+          for (let q = 1; q < AKSER.length; q++) {
+            const d = Math.abs(u.dot(AKSER[q]));
+            if (d > b) {
+              b = d;
+              ak = q;
+            }
           }
-        }
       }
       this.grabKey[i] = { ...G, key, ak };
     }
@@ -1384,7 +1557,11 @@ export class Controller {
         h = this.arme.haand(i, dt, air, _h); // lange, løse arme, der svinger med højre pind (arme.js)
       const pole = _pole.set(sg * 0.55, -0.35, 0.75);
       if (air && this.armTilt) h.add(_g1.set(0, 0, -this.armTilt * 0.4));
-      if (air && this.reach[1 - i] > 0 && !(this.reach[i] > 0)) h.lerp(this.grabP[1 - i]?.ak ? this.grabP[1 - i].free : _g1.set(sg * 0.62, lerp(0.42, 0.05, inn), 0.02), this.reach[1 - i] * 0.85);
+      if (air && this.reach[1 - i] > 0 && !(this.reach[i] > 0))
+        h.lerp(
+          this.grabP[1 - i]?.ak ? this.grabP[1 - i].free : _g1.set(sg * 0.62, lerp(0.42, 0.05, inn), 0.02),
+          this.reach[1 - i] * 0.85,
+        );
       const G = _g4;
       if (this.#grabs(dt, input, i, G)) {
         const s = this.reach[i];
@@ -1412,7 +1589,8 @@ export class Controller {
       q = r.quat(2, _q2).conjugate(),
       t = _g1.copy(this.travel);
     if (this.speed < 1.5) r.axis(2, 2, t).negate();
-    if (air && this.pred && !this.pred.none) t.set(this.pred.x - r.com.x, this.pred.y - r.com.y, this.pred.z - r.com.z).normalize();
+    if (air && this.pred && !this.pred.none)
+      t.set(this.pred.x - r.com.x, this.pred.y - r.com.y, this.pred.z - r.com.z).normalize();
     if (air && Math.abs(this.wspin ?? 0) > 3) {
       r.axis(2, 2, t).negate();
       t.applyAxisAngle(r.axis(2, 1, _g2), Math.sign(this.wspin) * 0.9);
@@ -1465,7 +1643,10 @@ export class Controller {
       }
     }
     const fri = 1 - this.butter.s; // i en butter styres der ikke med hældningen: kroppen skal stå lige over den trykkede ende
-    let cmd = this.popQ > 0 ? 0 : fri * clamp(lean * max + (this.steerRail ?? 0) + keep, -max, max) * (1 - 0.25 * clamp(input.crouch, 0, 1)); // med samlede ben kan man ikke strække sig ud i svinget
+    let cmd =
+      this.popQ > 0
+        ? 0
+        : fri * clamp(lean * max + (this.steerRail ?? 0) + keep, -max, max) * (1 - 0.25 * clamp(input.crouch, 0, 1)); // med samlede ben kan man ikke strække sig ud i svinget
     // Læn dig aldrig mere end 25 grader foran den kraft, sneen giver lige nu. Ellers er kroppen inde i svinget, før skiene drejer, og så vælter man indad.
     if (!board && this.grounded && !this.onRail) cmd = clamp(cmd, phiC - 25 * DEG, phiC + 25 * DEG);
     // Så hurtigt kan kroppen skifte fra den ene kant til den anden: ca. 80 grader i sekundet, blødt i begge ender.
@@ -1498,7 +1679,10 @@ export class Controller {
     a.copy(n)
       .addScaledVector(right, Math.tan(clamp(this.phi, -1.15, 1.15)))
       // hockeystop: læn dig væk fra farten, før modstanden bygger op
-      .addScaledVector(f, Math.tan(lerp(psi, -0.5, 0.75 * (this.brakeL ?? 0))) * (this.onRail ? 0 : 0.85) + this.butter.fore * 0.06)
+      .addScaledVector(
+        f,
+        Math.tan(lerp(psi, -0.5, 0.75 * (this.brakeL ?? 0))) * (this.onRail ? 0 : 0.85) + this.butter.fore * 0.06,
+      )
       .normalize();
     // Ved høj tyngde bærer sneen først svinget ved højere fart. Fra et mærke på tværs af bakken holder han sig derfor i lod lidt længere, ellers vælter han indad.
     const lav = this.glider === undefined ? 3 : 3 * Math.max(1, (g0 / 9.81) ** 2);
@@ -1506,7 +1690,11 @@ export class Controller {
     if (sp < lav) {
       // I gang fra stilstand: lodret i starten og derefter langs kraften fra sneen. Til siden bruges altid lod, ellers jagter kroppen sin egen slinger.
       // Starter han fra sit mærke med skiene ned ad bakken (`glider`), er han på vej med det samme. Så står han vinkelret på sneen fra begyndelsen og nikker ikke forover.
-      _t.copy(f).multiplyScalar(this.dc.dot(f)).addScaledVector(n, this.dc.dot(n)).addScaledVector(right, UP.dot(right)).normalize();
+      _t.copy(f)
+        .multiplyScalar(this.dc.dot(f))
+        .addScaledVector(n, this.dc.dot(n))
+        .addScaledVector(right, UP.dot(right))
+        .normalize();
       a.lerp(_t.lerp(UP, smooth(1.6, 0.8, sp) * (1 - (this.glider ?? 0))), 1 - smooth(0.6, lav, sp)).normalize();
     }
     if (!this.grounded || !this.lip) {
@@ -1516,7 +1704,13 @@ export class Controller {
     this.trimW = 0;
     this.trimOn = false;
     const lip = this.lip;
-    if (this.popT > 0 && lip?.k.kind !== 'kicker' && this.grounded && (!this.onRail || this.hjaelp.hop) && !this.throwing) {
+    if (
+      this.popT > 0 &&
+      lip?.k.kind !== 'kicker' &&
+      this.grounded &&
+      (!this.onRail || this.hjaelp.hop) &&
+      !this.throwing
+    ) {
       // Hop uden en kant foran: tag ingen rotation med op.
       (this.trimL ??= V()).set(0, 0, 0);
       this.trimOn = true;
@@ -1543,7 +1737,12 @@ export class Controller {
         const e1 = _g1.copy(nl).addScaledVector(a0, -nl.dot(a0)),
           sd = e1.length(),
           I = r.I;
-        if (sd > 1e-3) this.wTrim.copy(e1).multiplyScalar(((r.L.dot(this.a) / sd) * Math.tan(Math.atan2(sd, nl.dot(a0)) / 2)) / ((I[0] + I[4] + I[8]) * 0.4));
+        if (sd > 1e-3)
+          this.wTrim
+            .copy(e1)
+            .multiplyScalar(
+              ((r.L.dot(this.a) / sd) * Math.tan(Math.atan2(sd, nl.dot(a0)) / 2)) / ((I[0] + I[4] + I[8]) * 0.4),
+            );
         this.trimW = wgt;
       } else if (!isF) {
         this.#topTrim(this.butter.akse(a0), nl, Math.max(0.5, p.t + lip.t * 0), isS ? r.L.dot(this.a) : 0); // i en butter sætter han af, mens han læner sig ud over enden
@@ -1565,9 +1764,12 @@ export class Controller {
     // Den drejning, der passer til hældningen. Læner kroppen mindre end pinden beder om, svinges der lidt mindre, så den falder ind i svinget.
     const phX = clamp(this.phiB + 0.25 * (this.phiB - line), -1.0, 1.0),
       mix = smooth(3, 7, sp) * (this.throwing || this.lip?.k.kind === 'kicker' ? 0 : 1);
-    let yr = ((-g0 * n.y * Math.tan(lerp(this.phiCmd, phX, mix)) + g0 * right.y * mix) / Math.max(sp, 3.2)) * tw.steer - lean * 1.6 * (1 - smooth(1, 6, sp));
+    let yr =
+      ((-g0 * n.y * Math.tan(lerp(this.phiCmd, phX, mix)) + g0 * right.y * mix) / Math.max(sp, 3.2)) * tw.steer -
+      lean * 1.6 * (1 - smooth(1, 6, sp));
     // Hvor meget af skiens indsving der bides i: skien skærer netop den bue, der køres. Er buen skarpere end skien kan, skrider den.
-    const kw = this.grounded && !this.onRail && Math.sign(-yr) === Math.sign(this.phiB) ? Math.abs(yr) / Math.max(sp, 3) : 0;
+    const kw =
+      this.grounded && !this.onRail && Math.sign(-yr) === Math.sign(this.phiB) ? Math.abs(yr) / Math.max(sp, 3) : 0;
     r.kWant = damp(r.kWant, kw, 25, dt);
     const fresh = this.grounded && !this.onRail ? smooth(0.8, 0.4, Math.min(this.landT, this.railT)) : 0;
     if (sp > 1.5) yr += clamp(beta, -1.2, 1.2) * lerp(4.5, 9, fresh);
@@ -1588,7 +1790,10 @@ export class Controller {
     if (this.steerRail) yr -= Math.tan(this.steerRail) * (g0 / Math.max(3, sp)) * 1.5;
     // Lander man skævt (efter et spin eller et rail), skrider skiene på den øverste kant, til de er rettet ind. Ellers bider den nederste kant, og man vælter.
     const skid = fresh * smooth(board ? 0.22 : 0.07, board ? 0.75 : 0.45, Math.abs(beta)) * 0.75,
-      bkT = brake > 0.2 && (this.grounded || this.airT < 0.3) && !this.onRail ? brake * smooth(0.5, 1.1, Math.abs(beta)) : 0;
+      bkT =
+        brake > 0.2 && (this.grounded || this.airT < 0.3) && !this.onRail
+          ? brake * smooth(0.5, 1.1, Math.abs(beta))
+          : 0;
     this.brakeL = damp(this.brakeL ?? 0, Math.max(bkT, skid), skid > bkT ? 45 : 10, dt);
     if (brake > 0.2) {
       const side = Math.abs(lean) > 0.2 ? Math.sign(lean) : this.brakeSide;
@@ -1601,7 +1806,12 @@ export class Controller {
     if (this.onRail && this.rail) yr = this.hjaelp.drej(dt, input);
     else if (!this.onRail) this.railAng = 9;
     if (!this.onRail) yr = this.butter.yaw(yr, dt);
-    if (this.lige) yr = lerp(yr, clamp(-wrapPi(this.lige.hd - Math.atan2(this.skiF.x, -this.skiF.z)) * LIGE.g, -LIGE.w, LIGE.w), this.lige.w * (1 - this.butter.s));
+    if (this.lige)
+      yr = lerp(
+        yr,
+        clamp(-wrapPi(this.lige.hd - Math.atan2(this.skiF.x, -this.skiF.z)) * LIGE.g, -LIGE.w, LIGE.w),
+        this.lige.w * (1 - this.butter.s),
+      );
     this.yawRate = damp(this.yawRate, yr, 14, dt);
     // Anklerne flytter trykpunktet langs skien. Ægte moment gennem støvlen, også når hjælpen er slået fra.
     if (!board) {
@@ -1634,7 +1844,8 @@ export class Controller {
       I0 = Math.max(5, (I[0] + I[4] + I[8] - Ia) / 2), // kroppens inerti på tværs lige nu, strakt i afsættet
       // og i svævet: et lige hop samler benene (og måske et grab), så dér tæller en meget mindre inerti
       sk = this.r.sk,
-      It = Math.abs(Ls) > 4 ? I0 * 0.92 : Math.min(I0 * 0.8, 7.6 * (sk.mass.reduce((a, b) => a + b) / 75) * sk.k * sk.k),
+      It =
+        Math.abs(Ls) > 4 ? I0 * 0.92 : Math.min(I0 * 0.8, 7.6 * (sk.mass.reduce((a, b) => a + b) / 75) * sk.k * sk.k),
       Iw = Math.abs(Ls) > 4 ? It : I0,
       k = T / It;
     const e1 = _g1.copy(nl).addScaledVector(a, -nl.dot(a)),
@@ -1714,7 +1925,13 @@ export class Controller {
       // Luftmodstand som ror: arme og krop dæmper slinger på tværs af rotationen, som hos en faldskærmsudspringer. Loftet er en vægtstang gange vindkraften, så det kan aldrig skabe rotation.
       const Lm = r.L.length(),
         cap = 0.08 * rho * r.totalNow * sp * sp * Math.min(1, tw.reflex * 1.25) * this.folden.vind;
-      if (!this.flipping && (this.kastet || Math.abs(this.wspin ?? 0) > 1.2) && this.lineB && this.pred && !this.pred.none) {
+      if (
+        !this.flipping &&
+        (this.kastet || Math.abs(this.wspin ?? 0) > 1.2) &&
+        this.lineB &&
+        this.pred &&
+        !this.pred.none
+      ) {
         // Spin og halve kast: kroppen skal stå på landingen, når den rammer. Han ved, hvor skævt han står og hvor lang tid der er, og læner sig i vinden, så han vipper derhen i ét roligt træk.
         // Kun det skæve rettes. Drejningen om kroppens egen akse er præcis den, afsættet gav.
         // Det er kroppens egen hovedakse, der rettes op: den lette akse, den kan rotere støt om. Foldet om skien ligger den et andet sted end linjen fra fødder til bryst.
@@ -1732,7 +1949,10 @@ export class Controller {
           k = s > 1e-4 ? Math.atan2(s, bx.dot(nl)) / s : 1,
           pr = bx.dot(e1) * k,
           pi = bx.dot(e2) * k,
-          Is = bx.x * (I[0] * bx.x + I[1] * bx.y + I[2] * bx.z) + bx.y * (I[3] * bx.x + I[4] * bx.y + I[5] * bx.z) + bx.z * (I[6] * bx.x + I[7] * bx.y + I[8] * bx.z),
+          Is =
+            bx.x * (I[0] * bx.x + I[1] * bx.y + I[2] * bx.z) +
+            bx.y * (I[3] * bx.x + I[4] * bx.y + I[5] * bx.z) +
+            bx.z * (I[6] * bx.x + I[7] * bx.y + I[8] * bx.z),
           I1 = (I[0] + I[4] + I[8] - Is) / 2,
           Lz = r.L.dot(nl),
           hold = this.reach[0] > 0 || this.reach[1] > 0 ? 0.42 * 0.9 : 0, // i et greb: så lang tid før landingen åbner han kroppen igen, og så drejer aksen langsommere
@@ -1775,7 +1995,10 @@ export class Controller {
         if (T.length() > cap * 2) T.setLength(cap * 2);
         alpha.add(solve3(r.Iu, T, _t5));
       } else if (Lm > 3) {
-        const T = _t5.copy(r.wb).addScaledVector(r.L, -r.wb.dot(r.L) / (Lm * Lm)).multiplyScalar(-12);
+        const T = _t5
+          .copy(r.wb)
+          .addScaledVector(r.L, -r.wb.dot(r.L) / (Lm * Lm))
+          .multiplyScalar(-12);
         if (T.length() > cap) T.setLength(cap);
         alpha.add(solve3(r.Iu, T, _t6));
       }
@@ -1808,7 +2031,8 @@ export class Controller {
         t.add(_t6);
       }
       // uden spin-kast skal kroppen heller ikke tage en drejning med fra kanten
-      if (this.trimW > 0 && !(this.throwing && Math.abs(this.throwDir.x) > 0.25)) t.addScaledVector(a, clamp(-w.dot(a) * 22, -40, 40) * this.trimW);
+      if (this.trimW > 0 && !(this.throwing && Math.abs(this.throwDir.x) > 0.25))
+        t.addScaledVector(a, clamp(-w.dot(a) * 22, -40, 40) * this.trimW);
       // under et flip-kast slipper hjælpen tværaksen fri: rotationen skal komme fra kroppen
       const thr = this.throwing ? smooth(0.6, 0.5, this.throwT) : 0,
         fy = thr * Math.abs(this.throwDir.y);
@@ -1830,7 +2054,10 @@ export class Controller {
           goal = -this.throwAmp.y * 40 * tw.throwPower * prog,
           lever = 0.42 * r.Fn,
           miss = goal - r.L.dot(lat),
-          Tq = clamp(miss * (miss * goal > 0 ? 24 : 24), -lever, lever) * smooth(0.2, 0.6, fy) * Math.min(1, tw.balance * 2);
+          Tq =
+            clamp(miss * (miss * goal > 0 ? 24 : 24), -lever, lever) *
+            smooth(0.2, 0.6, fy) *
+            Math.min(1, tw.balance * 2);
         this.flipNm = Tq;
         _t5.copy(lat).multiplyScalar(Tq);
         if (Math.abs(this.throwDir.x) < 0.25) {
@@ -1850,7 +2077,11 @@ export class Controller {
       }
       if (this.trimOn && this.trimW > 0.3) {
         // Sidste stykke før kanten: tag præcis den rotation med, der passer til landingen. Trykket kan flyttes højst 0,35 m langs skiene.
-        const m = _t5.copy(this.trimL).sub(r.L).addScaledVector(a, r.L.dot(a) - this.trimL.dot(a)).multiplyScalar(60 * smooth(0.3, 0.9, this.trimW) * Math.min(1, tw.balance * 2)),
+        const m = _t5
+            .copy(this.trimL)
+            .sub(r.L)
+            .addScaledVector(a, r.L.dot(a) - this.trimL.dot(a))
+            .multiplyScalar(60 * smooth(0.3, 0.9, this.trimW) * Math.min(1, tw.balance * 2)),
           cap = 0.35 * r.Fn;
         if (m.length() > cap) m.setLength(cap);
         alpha.add(solve3(r.Iu, m, _t6));
@@ -1863,20 +2094,33 @@ export class Controller {
           goal = -this.throwAmp.x * 26 * tw.throwPower * prog,
           miss = goal - r.L.dot(a),
           U = r.Iu,
-          Ia = a.x * (U[0] * a.x + U[1] * a.y + U[2] * a.z) + a.y * (U[1] * a.x + U[4] * a.y + U[5] * a.z) + a.z * (U[2] * a.x + U[5] * a.y + U[8] * a.z);
+          Ia =
+            a.x * (U[0] * a.x + U[1] * a.y + U[2] * a.z) +
+            a.y * (U[1] * a.x + U[4] * a.y + U[5] * a.z) +
+            a.z * (U[2] * a.x + U[5] * a.y + U[8] * a.z);
         // Sneen bremser drejningen, indtil skiene slipper. Det, der bliver ved med at mangle, lægges oveni, så spinnet passer, når kanten kommer.
-        this.missI = this.throwT < 0.02 ? 0 : clamp((this.missI ?? 0) + miss * dt * (Math.abs(this.throwDir.y) < 0.3 ? 1 : 0), -1.2, 1.2);
-        if (miss * goal > 0) alpha.addScaledVector(a, (clamp(miss * 30 + this.missI * 300, -arm * r.Fn, arm * r.Fn) * smooth(0.25, 0.6, fx) * Math.min(1, tw.balance * 2)) / Math.max(0.5, Ia));
+        this.missI =
+          this.throwT < 0.02
+            ? 0
+            : clamp((this.missI ?? 0) + miss * dt * (Math.abs(this.throwDir.y) < 0.3 ? 1 : 0), -1.2, 1.2);
+        if (miss * goal > 0)
+          alpha.addScaledVector(
+            a,
+            (clamp(miss * 30 + this.missI * 300, -arm * r.Fn, arm * r.Fn) *
+              smooth(0.25, 0.6, fx) *
+              Math.min(1, tw.balance * 2)) /
+              Math.max(0.5, Ia),
+          );
       }
       this.assistNm = alpha.length() * 6;
       const wound = this.windUp ?? 0,
         grip = this.throwing
           ? 1 + 1.1 * Math.abs(this.throwDir.x)
           : wound > 0.1
-          ? 1 + 1.1 * wound
-          : this.landAir > 0.3 && this.landT < 0.5
-            ? lerp(1.9, 1, smooth(0.3, 0.5, this.landT))
-            : this.butter.greb,
+            ? 1 + 1.1 * wound
+            : this.landAir > 0.3 && this.landT < 0.5
+              ? lerp(1.9, 1, smooth(0.3, 0.5, this.landT))
+              : this.butter.greb,
         N = r.skis.length;
       this.yawNm = 0; // i kastet sætter rytteren kanterne: skiene bliver, kroppen drejer
       for (const s of r.skis) {
@@ -1935,7 +2179,7 @@ export class Controller {
     const { r, tw } = this,
       N = r.skis.length,
       pb = this.throwing || this.lip?.k.kind === 'kicker' ? this.phi : lerp(this.phi, this.phiB, 0.6),
-      flat = this.grounded && this.landAir > 0.3 ? N > 1 ? smooth(0.32, 0.12, this.landT) : 0 : 0, // lige efter landingen ligger skiene fladt, så de ikke hugger en kant
+      flat = this.grounded && this.landAir > 0.3 ? (N > 1 ? smooth(0.32, 0.12, this.landT) : 0) : 0, // lige efter landingen ligger skiene fladt, så de ikke hugger en kant
       ph = clamp(pb * 1.12, -1.15, 1.15) * (1 - flat) * (1 - 0.85 * (this.pivot ?? 0)), // flade ski, mens de drejes i stilstand
       bk = this.brakeL ?? 0,
       up = _t
@@ -2035,7 +2279,19 @@ export class Controller {
 const SVR = 0.5,
   SVY = 0.28;
 const LOES = {
-  ski: { pel: -9, spi: 33, rul: 3, mod: 14, yaw: 9, fod: 0.085, side: -0.02, bag: 0.0, ned: 0.03, blik: 0.28, tilt: 0.09 },
+  ski: {
+    pel: -9,
+    spi: 33,
+    rul: 3,
+    mod: 14,
+    yaw: 9,
+    fod: 0.085,
+    side: -0.02,
+    bag: 0.0,
+    ned: 0.03,
+    blik: 0.28,
+    tilt: 0.09,
+  },
   board: { pel: -2, spi: 27, rul: 3, mod: 9, yaw: 0, fod: 0, side: 0, bag: 0, ned: 0.07, blik: 0.12, tilt: 0.05 },
 };
 /** Kroppens inerti om dens længde i svævet for armene helt ude, ..., helt inde (tests/sim/armkal.mjs). Tabellen vendt om giver armene for en ønsket inerti. */

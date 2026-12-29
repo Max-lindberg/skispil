@@ -44,7 +44,9 @@ export function surfaceNets(fn, min, max, h) {
     nz = Math.ceil((max[2] - min[2]) / h) + 1,
     F = new Float32Array(nx * ny * nz),
     at = (i, j, k) => (k * ny + j) * nx + i;
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) F[at(i, j, k)] = fn(min[0] + i * h, min[1] + j * h, min[2] + k * h);
+  for (let k = 0; k < nz; k++)
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) F[at(i, j, k)] = fn(min[0] + i * h, min[1] + j * h, min[2] + k * h);
   const vid = new Int32Array(F.length).fill(-1),
     pos = [],
     corner = [
@@ -106,9 +108,12 @@ export function surfaceNets(fn, min, max, h) {
     for (let j = 1; j < ny - 1; j++)
       for (let i = 1; i < nx - 1; i++) {
         const s = F[at(i, j, k)] < 0;
-        if (s !== F[at(i + 1, j, k)] < 0) q(vid[at(i, j - 1, k - 1)], vid[at(i, j, k - 1)], vid[at(i, j, k)], vid[at(i, j - 1, k)], !s);
-        if (s !== F[at(i, j + 1, k)] < 0) q(vid[at(i - 1, j, k - 1)], vid[at(i - 1, j, k)], vid[at(i, j, k)], vid[at(i, j, k - 1)], !s);
-        if (s !== F[at(i, j, k + 1)] < 0) q(vid[at(i - 1, j - 1, k)], vid[at(i, j - 1, k)], vid[at(i, j, k)], vid[at(i - 1, j, k)], !s);
+        if (s !== F[at(i + 1, j, k)] < 0)
+          q(vid[at(i, j - 1, k - 1)], vid[at(i, j, k - 1)], vid[at(i, j, k)], vid[at(i, j - 1, k)], !s);
+        if (s !== F[at(i, j + 1, k)] < 0)
+          q(vid[at(i - 1, j, k - 1)], vid[at(i - 1, j, k)], vid[at(i, j, k)], vid[at(i, j, k - 1)], !s);
+        if (s !== F[at(i, j, k + 1)] < 0)
+          q(vid[at(i - 1, j - 1, k)], vid[at(i, j - 1, k)], vid[at(i, j, k)], vid[at(i - 1, j, k)], !s);
       }
   return { pos: Float32Array.from(pos), quad: Uint32Array.from(quad) };
 }

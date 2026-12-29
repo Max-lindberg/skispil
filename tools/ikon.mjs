@@ -9,6 +9,8 @@ const N = 512, // både iPhone og Android gør det selv mindre
 mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
 const b = await chromium.launch({ executablePath: CHROME, headless: true }),
   p = await b.newPage({ viewport: { width: N, height: N } });
-await p.setContent(`<body style="margin:0;height:100vh;display:grid;place-items:center;background:#12161c"><div style="width:${B * 100}%">${logoSvg({ udgave: 'lille', farver: '#ff5a1f', titel: '' })}</div><style>svg{display:block;width:100%;height:auto}</style>`);
+await p.setContent(
+  `<body style="margin:0;height:100vh;display:grid;place-items:center;background:#12161c"><div style="width:${B * 100}%">${logoSvg({ udgave: 'lille', farver: '#ff5a1f', titel: '' })}</div><style>svg{display:block;width:100%;height:auto}</style>`,
+);
 await p.screenshot({ path: new URL('../public/ikon.png', import.meta.url).pathname });
 await b.close();

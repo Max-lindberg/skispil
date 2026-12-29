@@ -53,14 +53,18 @@ export class Rider {
       phys.box(0.125 * f, 0.09, 0.085 * f, 0.05),
       phys.box(0.155 * f, 0.135, 0.1 * f, 0.06),
       phys.sphere(0.115),
-      ...[0, 1].flatMap(() => [phys.capsule(sk.upper / 2 - 0.045, 0.046 * f), phys.capsule(sk.fore / 2 + 0.01, 0.04 * f)]),
+      ...[0, 1].flatMap(() => [
+        phys.capsule(sk.upper / 2 - 0.045, 0.046 * f),
+        phys.capsule(sk.fore / 2 + 0.01, 0.04 * f),
+      ]),
       ...[0, 1].flatMap(() => [
         phys.capsule(sk.thigh / 2 - 0.07, 0.074 * f),
         phys.capsule(sk.shin / 2 - 0.05, 0.052 * f),
         phys.box(0.052, 0.075, 0.15, 0.02),
       ]),
     ];
-    for (let i = 0; i < NPART; i++) this.#add(shapes[i], sk.mass[i], i === 10 || i === 13 ? LAYER.SKI : LAYER.BODY, i, i === 3 ? 0.2 : 0.3);
+    for (let i = 0; i < NPART; i++)
+      this.#add(shapes[i], sk.mass[i], i === 10 || i === 13 ? LAYER.SKI : LAYER.BODY, i, i === 3 ? 0.2 : 0.3);
 
     // --- Led ---
     const o = sk.off,
@@ -82,7 +86,21 @@ export class Rider {
         plane: lim[1] * DEG,
         twist: lim[2] * DEG,
       });
-      J2[name] = { c, a, b, type: 'st', k, d, max, kt, dt, maxT, sw: c.GetSwingMotorSettings(), tw: c.GetTwistMotorSettings(), scale: -1 };
+      J2[name] = {
+        c,
+        a,
+        b,
+        type: 'st',
+        k,
+        d,
+        max,
+        kt,
+        dt,
+        maxT,
+        sw: c.GetSwingMotorSettings(),
+        tw: c.GetTwistMotorSettings(),
+        scale: -1,
+      };
     };
     const hi = (name, a, b, p1, p2, min, max, k, d, T) => {
       const c = phys.hinge(B[a], B[b], p1, p2, X, V(0, 1, 0), min, max);
@@ -139,10 +157,32 @@ export class Rider {
         z -= len;
         const w = this.#width(shape, zc, zt),
           m = shape.mass * frac[j] * (j === 2 && !board ? 1.25 : 0.95);
-        const idx = this.#add(phys.box(w, 0.012, len / 2, 0.004), m, LAYER.SKI, NPART + i * 5 + j, 0.05, board ? 1 : 1.6);
+        const idx = this.#add(
+          phys.box(w, 0.012, len / 2, 0.004),
+          m,
+          LAYER.SKI,
+          NPART + i * 5 + j,
+          0.05,
+          board ? 1 : 1.6,
+        );
         segs.push({ idx, zc, len, w });
       }
-      const ski = { i, first, segs, L, zt, hinges: [], fixed: [], released: false, load: 0, edge: 0, kant: 0, slip: 0, mid: segs[2].idx, onRail: 0 };
+      const ski = {
+        i,
+        first,
+        segs,
+        L,
+        zt,
+        hinges: [],
+        fixed: [],
+        released: false,
+        load: 0,
+        edge: 0,
+        kant: 0,
+        slip: 0,
+        mid: segs[2].idx,
+        onRail: 0,
+      };
       // En blød parkski: vægten på snuden skal bøje den, så man kan se det. Hårdere ski er kun til at måle.
       const EI = (board ? 330 : 370) * Math.max(0.12, shape.flex * (this.bloed = board ? 1 : 0.35)),
         rock = shape.rocker * DEG;
@@ -156,7 +196,14 @@ export class Rider {
         const c = phys.hinge(B[a.idx], B[b.idx], V(0, 0, zj - a.zc), V(0, 0, zj - b.zc), X, V(0, 1, 0), -stop, stop);
         const k = (EI * (inner ? 1 : 0.34)) / (0.5 * (a.len + b.len)),
           rest = (inner ? -0.004 : rock) * 1;
-        const hj = { c, k, d: inner ? 5 : 2.2, ms: c.GetMotorSettings(), rest: j < 2 ? rest : rest, stop: board ? 0 : k * 4 };
+        const hj = {
+          c,
+          k,
+          d: inner ? 5 : 2.2,
+          ms: c.GetMotorSettings(),
+          rest: j < 2 ? rest : rest,
+          stop: board ? 0 : k * 4,
+        };
         c.SetTargetAngle(hj.rest);
         ski.hinges.push(hj);
       }
@@ -196,7 +243,8 @@ export class Rider {
     this.grab = [null, null];
     this.grabCache = {};
     this.grabOut = [null, null];
-    this.inertiK = (this.sk.mass.reduce((q, m) => q + m) / 75) * this.sk.k * this.sk.k * (this.gear === 'board' ? 1.15 : 1); // kroppens størrelse i forhold til en på 75 kg
+    this.inertiK =
+      (this.sk.mass.reduce((q, m) => q + m) / 75) * this.sk.k * this.sk.k * (this.gear === 'board' ? 1.15 : 1); // kroppens størrelse i forhold til en på 75 kg
     this.kWant = 0; // ønsket krumning af sporet, 1/m
     this.tone = 1;
     this.glat = 0; // 1 = balancehjælpen er et rent moment uden skub (se butter.js)
@@ -210,7 +258,14 @@ export class Rider {
   }
 
   #add(shape, mass, layer, sub, friction, inertia = 1) {
-    const b = this.phys.dynamic(shape, V(0, 0, 0), new Quaternion(), mass, { layer, group: this.group, sub, friction, inertia, minI: layer === LAYER.SKI ? 0.005 : 0 });
+    const b = this.phys.dynamic(shape, V(0, 0, 0), new Quaternion(), mass, {
+      layer,
+      group: this.group,
+      sub,
+      friction,
+      inertia,
+      minI: layer === LAYER.SKI ? 0.005 : 0,
+    });
     this.bodies.push(b);
     this.mass.push(mass);
     return this.bodies.length - 1;
@@ -394,7 +449,10 @@ export class Rider {
         vz += vel[a + 2] * k;
       }
     }
-    const M = (this.totalNow = this.skis.reduce((t, s) => t - (s.released ? s.segs.reduce((q, g) => q + mass[g.idx], 0) : 0), this.total));
+    const M = (this.totalNow = this.skis.reduce(
+      (t, s) => t - (s.released ? s.segs.reduce((q, g) => q + mass[g.idx], 0) : 0),
+      this.total,
+    ));
     this.com.set(cx / M, cy / M, cz / M);
     this.vcom.set(vx / M, vy / M, vz / M);
     this.feet.set((pos[30] + pos[39]) / 2, (pos[31] + pos[40]) / 2, (pos[32] + pos[41]) / 2);
@@ -633,7 +691,9 @@ export class Rider {
         }
         fb = -f;
         const cl = clamp(vl / 0.25, -1, 1);
-        fl = -cl * Math.min(tw.glide * N + (c.tip ? 0.3 * N : 0), c.m * Math.abs(vl) * inv * 0.5) - Math.abs(fb) * 0.05 * cl;
+        fl =
+          -cl * Math.min(tw.glide * N + (c.tip ? 0.3 * N : 0), c.m * Math.abs(vl) * inv * 0.5) -
+          Math.abs(fb) * 0.05 * cl;
         c.slip = Math.abs(f) >= cap * 0.999 ? Math.abs(vs) : 0;
       } else {
         c.b *= 0.8;
@@ -872,7 +932,12 @@ export class Rider {
         ry = pos[a + 1] - cy,
         rz = pos[a + 2] - cz;
       if (this.isFoot[i]) phys.v.Set(vel[a] + lx, vel[a + 1] + ly, vel[a + 2] + lz);
-      else phys.v.Set(vel[a] + lx + ay * rz - az * ry, vel[a + 1] + ly + az * rx - ax * rz, vel[a + 2] + lz + ax * ry - ay * rx);
+      else
+        phys.v.Set(
+          vel[a] + lx + ay * rz - az * ry,
+          vel[a + 1] + ly + az * rx - ax * rz,
+          vel[a + 2] + lz + ax * ry - ay * rx,
+        );
       this.bodies[i].SetLinearVelocity(phys.v);
       if (turn && !this.isFoot[i]) {
         phys.v2.Set(ang[a] + ax, ang[a + 1] + ay, ang[a + 2] + az);
@@ -911,12 +976,21 @@ export class Rider {
         pop = name.startsWith('knee') || name.startsWith('hip') ? tw.popPower : 1,
         thr = tw.throwPower,
         lim = name.startsWith('knee') ? (mult.kneeNm ?? 1e6) : 1e6,
-        key = s * 1000 + pop * 10 + thr + (mult.legD ?? 1) * 1e5 + (mult.legK ?? 1) * 1e7 + (mult.hipK ?? 0) * 1e9 + lim * 1e-3 + (mult.ankleD ?? 0) * 1e11;
+        key =
+          s * 1000 +
+          pop * 10 +
+          thr +
+          (mult.legD ?? 1) * 1e5 +
+          (mult.legK ?? 1) * 1e7 +
+          (mult.hipK ?? 0) * 1e9 +
+          lim * 1e-3 +
+          (mult.ankleD ?? 0) * 1e11;
       if (Math.abs(key - j.scale) < 1e-6) continue;
       j.scale = key;
       const leg = name.startsWith('knee') || name.startsWith('hip'),
         legK = name.startsWith('hip') ? (mult.hipK ?? mult.legK ?? 1) : (mult.legK ?? 1),
-        damp = Math.max(0.12, Math.sqrt(s)) * (leg ? (mult.legD ?? 1) : name.startsWith('ankle') ? (mult.ankleD ?? 1) : 1),
+        damp =
+          Math.max(0.12, Math.sqrt(s)) * (leg ? (mult.legD ?? 1) : name.startsWith('ankle') ? (mult.ankleD ?? 1) : 1),
         stiff = s * (leg ? legK : 1); // stivhed og styrke er to ting: en landing bremses med blød fjeder, men fuld kraft
       if (j.type === 'hinge') this.phys.spring(j.ms, j.k * stiff, j.d * damp, Math.min(lim, j.max * s * pop));
       else {
@@ -932,7 +1006,8 @@ export class Rider {
       const stiv = tw.flex * lerp(1, 1 / this.bloed, Math.round(32 * s.kant * (1 - this.ende)) / 32);
       if (s.stiv !== stiv) for (const h of s.hinges) this.phys.spring(h.ms, h.k * stiv, h.d * Math.sqrt(stiv), 1e6);
       s.stiv = stiv;
-      if (nyFlex) for (const h of s.hinges) if (h.stop) this.phys.stop(h.c, h.stop * tw.flex, h.d * 1.5 * Math.sqrt(tw.flex));
+      if (nyFlex)
+        for (const h of s.hinges) if (h.stop) this.phys.stop(h.c, h.stop * tw.flex, h.d * 1.5 * Math.sqrt(tw.flex));
     }
   }
   /** Sender en stilling til ledmotorerne som mål (relative rotationer). */

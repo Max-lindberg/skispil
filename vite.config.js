@@ -10,8 +10,12 @@ const startbillede = {
     order: 'pre',
     handler(html) {
       if (!html.includes('<!-- startbilledet -->'))
-        throw new Error('index.html er ikke kildefilen. Læg ikke den byggede fil fra dist/ i git: ret i src/, så bygger GitHub den selv.');
-      return html.replace('href="data:,"', () => `href="${ikon()}"`).replace('<!-- startbilledet -->', () => startHtml());
+        throw new Error(
+          'index.html er ikke kildefilen. Læg ikke den byggede fil fra dist/ i git: ret i src/, så bygger GitHub den selv.',
+        );
+      return html
+        .replace('href="data:,"', () => `href="${ikon()}"`)
+        .replace('<!-- startbilledet -->', () => startHtml());
     },
   },
 };
@@ -55,7 +59,9 @@ export default defineConfig(({ command }) => ({
   base: './',
   server: { port: 3400, strictPort: true, host: '127.0.0.1' },
   build: { target: 'esnext', chunkSizeWarningLimit: 9000, assetsInlineLimit: 1e8 },
-  optimizeDeps: { include: ['three', 'jolt-physics/wasm-compat', 'three/examples/jsm/utils/BufferGeometryUtils.js', 'mediabunny'] },
+  optimizeDeps: {
+    include: ['three', 'jolt-physics/wasm-compat', 'three/examples/jsm/utils/BufferGeometryUtils.js', 'mediabunny'],
+  },
   esbuild: { target: 'esnext' },
   plugins: command === 'build' ? [startbillede, viteSingleFile(), kodeSidst, licenser] : [startbillede],
 }));

@@ -3,7 +3,14 @@ import { clamp, lerp, smooth } from '../core/math.js';
 
 const V = (x, y, z) => new Vector3(x, y, z),
   UP = V(0, 1, 0);
-export const VIEWS = { follow: 'Behind the rider', film: 'Fisheye filmer', close: 'Close-up', side: 'From the side', low: 'Low', head: 'Helmet cam' };
+export const VIEWS = {
+  follow: 'Behind the rider',
+  film: 'Fisheye filmer',
+  close: 'Close-up',
+  side: 'From the side',
+  low: 'Low',
+  head: 'Helmet cam',
+};
 
 /** Kritisk dæmpet fjeder: bevæger sig blødt mod målet uden ryk i starten og uden at svinge over. Regnet eksakt, så den er ens ved alle billedhastigheder. */
 class Blød {
@@ -44,7 +51,24 @@ export class FollowCam {
   reset() {
     this.fresh = true;
     const B = (w) => new Blød(w);
-    Object.assign(this, { yaw: B(4.2), pit: B(3), ox: B(6), oy: B(6), oz: B(6), lx: B(8), ly: B(8), lz: B(8), fv: B(3.5), rul: B(3.2), lift: B(9), luft: B(2.6), greb: B(2.4), hoej: B(5), but: B(2.4), frit: B(4) });
+    Object.assign(this, {
+      yaw: B(4.2),
+      pit: B(3),
+      ox: B(6),
+      oy: B(6),
+      oz: B(6),
+      lx: B(8),
+      ly: B(8),
+      lz: B(8),
+      fv: B(3.5),
+      rul: B(3.2),
+      lift: B(9),
+      luft: B(2.6),
+      greb: B(2.4),
+      hoej: B(5),
+      but: B(2.4),
+      frit: B(4),
+    });
   }
   /** c = krop, v = fart, S = kroppene, height(x,z) = synlig sne, air = tid i luften, grab = holder han fast? */
   update(dt, c, v, S, height, air, zoom = 1, grab = 0) {
@@ -81,7 +105,13 @@ export class FollowCam {
       but = this.but.til(S && !air ? smooth(0.08, 0.2, Math.abs(ende(18) - ende(14))) : 0, dt, 3.4);
     if (ny || but < 0.03) this.ved = c.x > 0 ? -1 : 1; // ind mod midten af bakken, og samme side i hele butteren
     // Op ad et hop skal man kunne se kanten og landingen. Dér glider han kun lidt ud.
-    const hop = height.base ? Math.max(...[1, 4, 8, 12].map((q) => height(P.x + d.x * q, P.z + d.z * q) - height.base(P.x + d.x * q, P.z + d.z * q))) : 0,
+    const hop = height.base
+        ? Math.max(
+            ...[1, 4, 8, 12].map(
+              (q) => height(P.x + d.x * q, P.z + d.z * q) - height.base(P.x + d.x * q, P.z + d.z * q),
+            ),
+          )
+        : 0,
       frit = this.frit.til(lerp(1, 0.72, smooth(0.4, 1, hop)), dt);
     let dist = 3.55,
       up = 1.0,
@@ -136,10 +166,18 @@ export class FollowCam {
       const { x, z } = this.pos,
         b = height.base?.(x, z) ?? 0,
         h = Math.max(...[0, 1.2, 2.4, 3.6, 4.8].map((q) => height(x + d.x * q, z + d.z * q) - b));
-      this.pos.y = Math.max(b + this.lift.til(h, dt, h > (this.lift.x ?? h) ? 16 : 3) + 0.55 + this.hoej.til(0.3 * over, dt, 3), height(x, z) + 0.16);
+      this.pos.y = Math.max(
+        b + this.lift.til(h, dt, h > (this.lift.x ?? h) ? 16 : 3) + 0.55 + this.hoej.til(0.3 * over, dt, 3),
+        height(x, z) + 0.16,
+      );
     } else {
-      const g = Math.max(height(this.pos.x, this.pos.z), height(this.pos.x + d.x * 1.2, this.pos.z + d.z * 1.2)) + (this.view === 'low' ? 0.42 : 0.75);
-      this.pos.y = Math.max(this.pos.y + this.lift.til(Math.max(0, g - this.pos.y), dt, g - this.pos.y > (this.lift.x ?? 0) ? 10 : 3.2), g - 0.22);
+      const g =
+        Math.max(height(this.pos.x, this.pos.z), height(this.pos.x + d.x * 1.2, this.pos.z + d.z * 1.2)) +
+        (this.view === 'low' ? 0.42 : 0.75);
+      this.pos.y = Math.max(
+        this.pos.y + this.lift.til(Math.max(0, g - this.pos.y), dt, g - this.pos.y > (this.lift.x ?? 0) ? 10 : 3.2),
+        g - 0.22,
+      );
     }
     _l.copy(d)
       .multiplyScalar(ahead)
@@ -150,7 +188,10 @@ export class FollowCam {
     if (this.view === 'head' && S) {
       const e = 21;
       _q.set(S[e + 3], S[e + 4], S[e + 5], S[e + 6]);
-      this.pos.set(0, 0.1, -0.13).applyQuaternion(_q).add(_b.set(S[e], S[e + 1], S[e + 2]));
+      this.pos
+        .set(0, 0.1, -0.13)
+        .applyQuaternion(_q)
+        .add(_b.set(S[e], S[e + 1], S[e + 2]));
       this.cam.position.copy(this.pos);
       this.cam.quaternion.slerp(_q, ny ? 1 : 1 - Math.exp(-14 * dt));
       this.cam.fov = 92;
@@ -169,7 +210,9 @@ export class FollowCam {
         .addScaledVector(right, (Math.sin(t * 1.9) * 0.6 + Math.sin(t * 3.7 + 1) * 0.4) * 0.018 * hd)
         .addScaledVector(UP, (Math.sin(t * 2.3 + 2) * 0.6 + Math.sin(t * 5.1) * 0.25) * 0.018 * hd);
       if (this.shake > 0.001) {
-        this.cam.position.addScaledVector(right, Math.sin(t * 47) * this.shake * 0.03).addScaledVector(UP, Math.sin(t * 61 + 1) * this.shake * 0.045);
+        this.cam.position
+          .addScaledVector(right, Math.sin(t * 47) * this.shake * 0.03)
+          .addScaledVector(UP, Math.sin(t * 61 + 1) * this.shake * 0.045);
         this.shake *= Math.exp(-6 * dt);
       }
       this.cam.up.copy(UP);

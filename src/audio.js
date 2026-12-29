@@ -18,7 +18,8 @@ export class Sound {
       rnd = lcg(7);
     for (let k = 0; k < 2; k++) {
       const d = ir.getChannelData(k);
-      for (let i = 0; i < d.length; i++) d[i] = (rnd() * 2 - 1) * Math.exp((-i / ctx.sampleRate) * 5.5) * (i < 900 ? i / 900 : 1);
+      for (let i = 0; i < d.length; i++)
+        d[i] = (rnd() * 2 - 1) * Math.exp((-i / ctx.sampleRate) * 5.5) * (i < 900 ? i / 900 : 1);
     }
     this.verb = ctx.createConvolver();
     this.verb.buffer = ir;
@@ -31,7 +32,10 @@ export class Sound {
     // vedvarende lag
     this.wind = this.#layer(this.pink, [['bandpass', 260, 0.6]]);
     this.howl = this.#layer(this.white, [['bandpass', 900, 7]]);
-    this.flap = this.#layer(this.pink, [['lowpass', 1100, 0.5], ['highpass', 160, 0.5]]);
+    this.flap = this.#layer(this.pink, [
+      ['lowpass', 1100, 0.5],
+      ['highpass', 160, 0.5],
+    ]);
     const lfo = (this.lfo = ctx.createOscillator()),
       sh = ctx.createWaveShaper(),
       lg = ctx.createGain();
@@ -46,7 +50,10 @@ export class Sound {
     this.flap.out.connect(this.flapMod).connect(g);
     lfo.start();
     this.glide = this.#layer(this.white, [['bandpass', 3000, 0.5]]);
-    this.carve = this.#layer(this.white, [['bandpass', 1300, 0.8], ['highpass', 380, 0.5]]);
+    this.carve = this.#layer(this.white, [
+      ['bandpass', 1300, 0.8],
+      ['highpass', 380, 0.5],
+    ]);
     this.scrape = this.#layer(this.white, [['highpass', 2600, 0.6]]);
     this.pow = this.#layer(this.brown, [['lowpass', 520, 0.6]]);
     this.body = this.#layer(this.brown, [['lowpass', 240, 0.8]]);
@@ -139,7 +146,8 @@ export class Sound {
     this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
   }
   quiet(t = this.ctx.currentTime) {
-    for (const l of [this.wind, this.howl, this.flap, this.glide, this.carve, this.scrape, this.pow, this.body]) l.out.gain.setTargetAtTime(0, t, 0.06);
+    for (const l of [this.wind, this.howl, this.flap, this.glide, this.carve, this.scrape, this.pow, this.body])
+      l.out.gain.setTargetAtTime(0, t, 0.06);
     this.railG.gain.setTargetAtTime(0, t, 0.04);
   }
   /** Følger tilstanden. t = lydens tid (live: nu, eksport: planlagt). rate = afspilningshastighed i replay. */
@@ -171,7 +179,11 @@ export class Sound {
       crash = F[FX.phase] === 5 ? 1 : 0;
     set(this.glide.out.gain, L * clamp(sp / 20, 0, 1.2) * 0.12 * hard * pt, 0.03);
     set(this.glide.f[0].frequency, (1900 + sp * 95) * pt, 0.05);
-    set(this.carve.out.gain, L * (clamp(slip / 3.2, 0, 1.3) * 0.62 + edge * clamp(sp / 16, 0, 1) * 0.16) * hard * pt, 0.03);
+    set(
+      this.carve.out.gain,
+      L * (clamp(slip / 3.2, 0, 1.3) * 0.62 + edge * clamp(sp / 16, 0, 1) * 0.16) * hard * pt,
+      0.03,
+    );
     set(this.carve.f[0].frequency, (720 + slip * 230 + edge * 500) * pt, 0.05);
     set(this.scrape.out.gain, L * clamp((slip - 1.2) / 5, 0, 1) * 0.26 * hard * pt, 0.025);
     set(this.pow.out.gain, clamp(L, 0, 1.6) * clamp(pow * 5, 0, 1) * clamp(sp / 12, 0, 1.3) * 1.5 * pt, 0.05);
@@ -257,5 +269,5 @@ export class Sound {
 }
 function lcg(s) {
   s = (s * 2654435761) >>> 0 || 1;
-  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }

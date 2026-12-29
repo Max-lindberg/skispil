@@ -37,25 +37,31 @@ const store = {
       mix = (a, b) => {
         if (!b || typeof b !== 'object' || Array.isArray(a)) return b ?? a;
         const o = { ...a };
-        for (const k of Object.keys(b)) o[k] = a?.[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? mix(a[k], b[k]) : b[k];
+        for (const k of Object.keys(b))
+          o[k] = a?.[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? mix(a[k], b[k]) : b[k];
         return o;
       };
     d.rider = { ski: mix(defaultRider('ski'), d.rider?.ski), board: mix(defaultRider('board'), d.rider?.board) };
     if ((d.v ?? 1) < 2) {
       // Udgave 2 står mere oprejst og afslappet. Har man aldrig selv rørt stillingen, følger den med.
-      for (const [g, gl] of [['ski', { width: 0.34, crouch: 0.3, arms: 0.45 }], ['board', { crouch: 0.34, arms: 0.4 }]]) {
+      for (const [g, gl] of [
+        ['ski', { width: 0.34, crouch: 0.3, arms: 0.45 }],
+        ['board', { crouch: 0.34, arms: 0.4 }],
+      ]) {
         const S = d.rider[g].stance[g],
           ny = defaultRider(g).stance[g];
         for (const k in gl) if (S[k] === gl[k]) S[k] = ny[k];
       }
-      if (d.look && JSON.stringify(d.look) === JSON.stringify({ ...OUTFITS.torden, navn: 'Torden' })) d.look = defaultLook(); // sættet hed Torden dengang
+      if (d.look && JSON.stringify(d.look) === JSON.stringify({ ...OUTFITS.torden, navn: 'Torden' }))
+        d.look = defaultLook(); // sættet hed Torden dengang
       d.v = 2;
     }
     if (d.v < 3) {
       // Udgave 3: Steez-sættet har fået en smallere jakke og bredere bukser. Har man ikke selv rettet i det, får man det nye.
       const j = d.look?.jacket;
       if (j?.c1 === '#b9bcc0' && j.fit === 1.15 && j.length === 0.19) d.look = structuredClone(OUTFITS.steez);
-      if (j?.c1 === '#efe9dc' && j.fit === 1.2 && j.length === 0.3 && j.hem === 0) d.look = structuredClone(OUTFITS.tall);
+      if (j?.c1 === '#efe9dc' && j.fit === 1.2 && j.length === 0.3 && j.hem === 0)
+        d.look = structuredClone(OUTFITS.tall);
       d.v = 3;
     }
     if (d.v < 4) {
@@ -65,21 +71,61 @@ const store = {
     }
     if (d.v < 5) {
       // Udgave 5: Havregryn er standard for alle. Går man stadig i Steez fra før uden selv at have rettet i det, skifter man med. Huden er ens egen.
-      const ens = (a, b) => (a && typeof a === 'object' ? Object.keys(a).every((k) => k === 'skin' || k === 'navn' || ens(a[k], b?.[k])) : a === b);
-      if (d.look && ens(fuld(OUTFITS.steez), fuld(d.look))) d.look = { ...defaultLook(), ...(d.look.skin && { skin: d.look.skin }) };
+      const ens = (a, b) =>
+        a && typeof a === 'object'
+          ? Object.keys(a).every((k) => k === 'skin' || k === 'navn' || ens(a[k], b?.[k]))
+          : a === b;
+      if (d.look && ens(fuld(OUTFITS.steez), fuld(d.look)))
+        d.look = { ...defaultLook(), ...(d.look.skin && { skin: d.look.skin }) };
       d.v = 5;
     }
     d.look = mix(defaultLook(), d.look);
     // gemte navne fra den danske udgave bliver til de engelske
-    const EN = { Havregryn: 'Oatmeal', Natskift: 'Night shift', Skolegård: 'Schoolyard', Skovbund: 'Forest floor', Hvidvask: 'Whitewash', Projektør: 'Spotlight', Penalhus: 'Pencil case', Postkort: 'Postcard', Stenbrud: 'Quarry', Drivtømmer: 'Driftwood', 'Kogt krabbe': 'Boiled crab', Halvfems: 'Nineties', Dynejakken: 'The puffer', Skovhuggeren: 'The lumberjack', Skjult: 'Hidden', Nordlys: 'Northern lights', 'Sort på sort': 'Black on black', Skolefoto: 'School photo', Tilfældigt: 'Random', Parkski: 'Park skis', Pudderski: 'Powder skis', Carveski: 'Carving skis', Nudelski: 'Noodle skis', Pudderbræt: 'Powder board', 'Min egen': 'My own', Toppen: 'Top', Pudder: 'Powder', Mærke: 'Marker', Startsted: 'Start point' },
-      omdoeb = (o) => { if (o && typeof o === 'object') for (const k in o) k === 'navn' ? (o[k] = EN[o[k]] ?? o[k]) : omdoeb(o[k]); };
+    const EN = {
+        Havregryn: 'Oatmeal',
+        Natskift: 'Night shift',
+        Skolegård: 'Schoolyard',
+        Skovbund: 'Forest floor',
+        Hvidvask: 'Whitewash',
+        Projektør: 'Spotlight',
+        Penalhus: 'Pencil case',
+        Postkort: 'Postcard',
+        Stenbrud: 'Quarry',
+        Drivtømmer: 'Driftwood',
+        'Kogt krabbe': 'Boiled crab',
+        Halvfems: 'Nineties',
+        Dynejakken: 'The puffer',
+        Skovhuggeren: 'The lumberjack',
+        Skjult: 'Hidden',
+        Nordlys: 'Northern lights',
+        'Sort på sort': 'Black on black',
+        Skolefoto: 'School photo',
+        Tilfældigt: 'Random',
+        Parkski: 'Park skis',
+        Pudderski: 'Powder skis',
+        Carveski: 'Carving skis',
+        Nudelski: 'Noodle skis',
+        Pudderbræt: 'Powder board',
+        'Min egen': 'My own',
+        Toppen: 'Top',
+        Pudder: 'Powder',
+        Mærke: 'Marker',
+        Startsted: 'Start point',
+      },
+      omdoeb = (o) => {
+        if (o && typeof o === 'object') for (const k in o) k === 'navn' ? (o[k] = EN[o[k]] ?? o[k]) : omdoeb(o[k]);
+      };
     [d.look, d.rider, d.map, d.maerker, d.maps].forEach(omdoeb);
     d.tw = { ...defaults(), ...d.tw };
     d.maerker = laes(d.maerker);
     try {
       d.map = d.map ? checkMap(d.map) : structuredClone(PARK);
       // Standardbanen hed før det samme som gemmenøglen. Er den gemt uden ændringer, følger den med til det nye navn. En ombygget bane beholder sit.
-      if (d.map.name.toLowerCase() === KEY.slice(0, -2) && JSON.stringify({ ...d.map, name: DEFAULT_MAP.name }) === JSON.stringify(checkMap(DEFAULT_MAP))) d.map = structuredClone(PARK);
+      if (
+        d.map.name.toLowerCase() === KEY.slice(0, -2) &&
+        JSON.stringify({ ...d.map, name: DEFAULT_MAP.name }) === JSON.stringify(checkMap(DEFAULT_MAP))
+      )
+        d.map = structuredClone(PARK);
     } catch {
       d.map = structuredClone(PARK);
     }
@@ -91,7 +137,25 @@ const store = {
   write() {
     const g = game;
     if (!g) return;
-    Object.assign(this.data, { film: { look: g.post.look, styrke: g.post.styrke, sloer: g.post.sloer }, egen: g.egen || undefined, autoSkarp: g.autoSkarp, rider: g.cfg, look: g.look, tw: g.tw, map: JSON.stringify(g.map) === STD ? undefined : g.map /* standardbanen gemmes ikke, så rettelser i den altid slår igennem */, gear: g.gear, time: g.time0, view: g.cam.view, pixels: g.maxPixels, quality: g.quality, invertY: g.input.invertY, ryst: g.input.ryst });
+    Object.assign(this.data, {
+      film: { look: g.post.look, styrke: g.post.styrke, sloer: g.post.sloer },
+      egen: g.egen || undefined,
+      autoSkarp: g.autoSkarp,
+      rider: g.cfg,
+      look: g.look,
+      tw: g.tw,
+      map:
+        JSON.stringify(g.map) === STD
+          ? undefined
+          : g.map /* standardbanen gemmes ikke, så rettelser i den altid slår igennem */,
+      gear: g.gear,
+      time: g.time0,
+      view: g.cam.view,
+      pixels: g.maxPixels,
+      quality: g.quality,
+      invertY: g.input.invertY,
+      ryst: g.input.ryst,
+    });
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
     } catch {
@@ -116,7 +180,10 @@ async function start() {
   await new Promise((r) => (requestAnimationFrame(() => setTimeout(r)), setTimeout(r, 150)));
   store.load();
   // skrifterne bruges også på flag, tøj og ski
-  await Promise.all([document.fonts.load('400 40px "Archivo Black"'), document.fonts.load('600 16px "Archivo Variable"')]).catch(() => {});
+  await Promise.all([
+    document.fonts.load('400 40px "Archivo Black"'),
+    document.fonts.load('600 16px "Archivo Variable"'),
+  ]).catch(() => {});
   const J = await loadJolt();
   await new Promise((r) => setTimeout(r, 30));
   game = new Game(J, document.getElementById('c'), store.data, { mobil: FINGRE });
@@ -128,7 +195,15 @@ async function start() {
     rui = new ReplayUI(game, rp, el, ui),
     M = (ui.maerke = new Maerke(game, ui, store)),
     I = game.input;
-  Object.assign(window, { game, ui, replay: rp, rui, store, data: { OUTFITS, SKIS, BOARDS }, lydklasser: { Sound, FxSound } }); // til prøverne
+  Object.assign(window, {
+    game,
+    ui,
+    replay: rp,
+    rui,
+    store,
+    data: { OUTFITS, SKIS, BOARDS },
+    lydklasser: { Sound, FxSound },
+  }); // til prøverne
 
   // ---- lyd (må først starte efter et klik eller tast)
   let snd = null;
@@ -174,7 +249,10 @@ async function start() {
   // ---- knapper
   const spawnBy = (d) => {
       const L = game.map.spawns,
-        i = Math.max(0, L.findIndex((s) => s.navn === game.sim.spawn.navn));
+        i = Math.max(
+          0,
+          L.findIndex((s) => s.navn === game.sim.spawn.navn),
+        );
       const s = L[(i + d + L.length) % L.length];
       game.respawn(s);
       ui.toast(s.navn);
@@ -217,7 +295,18 @@ async function start() {
       wake();
       if (rui.root) return rui.pad(k);
       if (ui.menu) return ui.pad(k);
-      ({ triangle: A.igen, down: A.mærke, up: A.til, left: () => M.side(-1) || spawnBy(-1), right: () => M.side(1) || spawnBy(1), r3: A.kamera, l3: A.gear, touch: A.film, create: () => rui.open(), options: () => ui.open() })[k]?.();
+      ({
+        triangle: A.igen,
+        down: A.mærke,
+        up: A.til,
+        left: () => M.side(-1) || spawnBy(-1),
+        right: () => M.side(1) || spawnBy(1),
+        r3: A.kamera,
+        l3: A.gear,
+        touch: A.film,
+        create: () => rui.open(),
+        options: () => ui.open(),
+      })[k]?.();
       return;
     }
     if (rui.root) return;
@@ -230,11 +319,28 @@ async function start() {
         ui.toast(s.navn);
       }
     }
-    ({ KeyR: A.igen, KeyM: A.mærke, KeyB: A.til, ArrowLeft: () => M.side(-1, k), ArrowRight: () => M.side(1, k), KeyC: A.kamera, KeyF: A.film, KeyG: A.gear, KeyT: () => rui.open(), KeyH: () => ui.hud.classList.toggle('off') })[k]?.();
+    ({
+      KeyR: A.igen,
+      KeyM: A.mærke,
+      KeyB: A.til,
+      ArrowLeft: () => M.side(-1, k),
+      ArrowRight: () => M.side(1, k),
+      KeyC: A.kamera,
+      KeyF: A.film,
+      KeyG: A.gear,
+      KeyT: () => rui.open(),
+      KeyH: () => ui.hud.classList.toggle('off'),
+    })[k]?.();
   };
   // garderoben: træk for at dreje, rul for at zoome
-  game.canvas.addEventListener('pointermove', (e) => game.mode === 'wardrobe' && e.buttons && e.pointerType !== 'touch' && game.orbit.drag(e.movementX, e.movementY)); // fingre: se touch.js
-  game.canvas.addEventListener('wheel', (e) => game.mode === 'wardrobe' && game.orbit.zoom(e.deltaY), { passive: true });
+  game.canvas.addEventListener(
+    'pointermove',
+    (e) =>
+      game.mode === 'wardrobe' && e.buttons && e.pointerType !== 'touch' && game.orbit.drag(e.movementX, e.movementY),
+  ); // fingre: se touch.js
+  game.canvas.addEventListener('wheel', (e) => game.mode === 'wardrobe' && game.orbit.zoom(e.deltaY), {
+    passive: true,
+  });
   // træk en fil ind i vinduet
   addEventListener('dragover', (e) => e.preventDefault());
   addEventListener('drop', async (e) => {
@@ -282,7 +388,8 @@ async function start() {
     n++;
     if (t - t0 > 500) {
       window.fps = (n * 1000) / (t - t0);
-      if (store.data.fps) ui.fpsEl.textContent = `${Math.round(window.fps)} fps${game.skarp.k < 0.995 ? `, resolution ${Math.round(game.skarp.k * 100)} %` : ''}`;
+      if (store.data.fps)
+        ui.fpsEl.textContent = `${Math.round(window.fps)} fps${game.skarp.k < 0.995 ? `, resolution ${Math.round(game.skarp.k * 100)} %` : ''}`;
       n = 0;
       t0 = t;
     }
@@ -300,5 +407,7 @@ async function start() {
 start().catch((e) => {
   console.error(e);
   load.classList.add('fejl');
-  load.querySelector('span').textContent = /webgl/i.test(e.message) ? 'The game needs a browser with 3D graphics. Try Chrome.' : `Something went wrong: ${e.message}`;
+  load.querySelector('span').textContent = /webgl/i.test(e.message)
+    ? 'The game needs a browser with 3D graphics. Try Chrome.'
+    : `Something went wrong: ${e.message}`;
 });

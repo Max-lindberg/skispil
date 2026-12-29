@@ -1,4 +1,16 @@
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RGBAFormat, RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector3 } from 'three';
+import {
+  ClampToEdgeWrapping,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  MeshStandardMaterial,
+  RGBAFormat,
+  RedFormat,
+  RepeatWrapping,
+  UnsignedByteType,
+  Vector2,
+  Vector3,
+} from 'three';
 
 /** Jævn støj, der gentager sig uden søm. */
 export function tileNoise(size, cells, seed = 1, oct = 4, gain = 0.5) {
@@ -159,10 +171,10 @@ export class Tracks {
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W);
     const a = ((i0 % W) + W) % W,
       b = ((j0 % H) + H) % H;
-    for (let y = 0; y < h; ) {
+    for (let y = 0; y < h;) {
       const ty = (b + y) % H,
         nh = Math.min(h - y, H - ty);
-      for (let x = 0; x < w; ) {
+      for (let x = 0; x < w;) {
         const tx = (a + x) % W,
           nw = Math.min(w - x, W - tx);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, tx, ty, nw, nh, gl.RED, gl.UNSIGNED_BYTE, this.data, ty * W + tx);

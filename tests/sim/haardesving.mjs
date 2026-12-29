@@ -26,6 +26,9 @@ for (const v of [7, 8, 9, 10, 11, 12, 13, 14])
       n++;
       if (!cr) ok++;
       alt += skrid / k;
-      if (vis === 'linjer' || cr) console.log(`${cr ? 'STYRT' : 'ok   '} ${gear} ${v} m/s, skifter hvert ${f(T, 1)} s, ${side > 0 ? 'højre' : 'venstre'} først: skrider ${f(skrid / k)} m/s i snit${cr ? `, ${cr.why} efter ${f(til, 1)} s` : ''}`);
+      if (vis === 'linjer' || cr)
+        console.log(
+          `${cr ? 'STYRT' : 'ok   '} ${gear} ${v} m/s, skifter hvert ${f(T, 1)} s, ${side > 0 ? 'højre' : 'venstre'} først: skrider ${f(skrid / k)} m/s i snit${cr ? `, ${cr.why} efter ${f(til, 1)} s` : ''}`,
+        );
     }
 if (vis !== 'linjer') console.log(`hårde sving: ${ok}/${n} bliver stående, skiene skrider ${f(alt / n)} m/s i snit`);

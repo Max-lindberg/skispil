@@ -19,7 +19,11 @@ const W = 1200,
  * Derefter kommer tænderne. De vokser udad, og hver har en stejl og en lang side som på kloen.
  */
 function kant() {
-  const p = [[0, 440], [262, 432], [290, 480]];
+  const p = [
+    [0, 440],
+    [262, 432],
+    [290, 480],
+  ];
   let x = 374,
     b = 170,
     h = 96;
@@ -35,7 +39,8 @@ function kant() {
 /** Tegner kanten fra venstre til højre. Den lange side af hver tand er en flad bue indad, den stejle en lille bue udad. */
 function savtak() {
   const r = (v) => Math.round(v * 10) / 10,
-    bue = (a, b, k) => `Q${r((a[0] + b[0]) / 2 - (b[1] - a[1]) * k)} ${r((a[1] + b[1]) / 2 + (b[0] - a[0]) * k)} ${r(b[0])} ${r(b[1])}`,
+    bue = (a, b, k) =>
+      `Q${r((a[0] + b[0]) / 2 - (b[1] - a[1]) * k)} ${r((a[1] + b[1]) / 2 + (b[0] - a[0]) * k)} ${r(b[0])} ${r(b[1])}`,
     krum = (i) => (i < 2 ? 0 : i % 2 ? 0.12 : -0.1), // stykke i går fra punkt i til i + 1
     hoejre = kant().map(([x, y]) => [W / 2 + x, y]),
     venstre = kant().map(([x, y]) => [W / 2 - x, y]);

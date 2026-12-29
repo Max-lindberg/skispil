@@ -109,14 +109,15 @@ export function hoejde(F, x, s) {
         dt = (6 * r * (1 - r)) / 28;
       gu -= (((F.slut - (ven ? F.vl : F.vr)) * dt * e * e) / q - (sd * e * e * (2.5 - F.er) * dt) / (q * q)) * F._m;
     }
-    if (ven ? F.a0 !== F.a1 : F.b0 !== F.b1) gu += ge * (ven ? kantV(F, u - 0.1) - kantV(F, u + 0.1) : kantH(F, u + 0.1) - kantH(F, u - 0.1)) * 5 * F._m;
+    if (ven ? F.a0 !== F.a1 : F.b0 !== F.b1)
+      gu += ge * (ven ? kantV(F, u - 0.1) - kantV(F, u + 0.1) : kantH(F, u + 0.1) - kantH(F, u - 0.1)) * 5 * F._m;
   }
   if (u < F.op) {
     const l = F.op - F.op0,
       t = Math.max(0, u - F.op0) / l;
     // forneden må den gerne trykke, men foroven skal den slippe ham blødt, ellers letter han og kan ikke gøre klar til knækket
     F._w = t < OP_P ? (t * t) / OP_P : 1 - ((1 - t) * (1 - t)) / (1 - OP_P);
-    F._dw = (((t < OP_P ? 2 * t / OP_P : (2 * (1 - t)) / (1 - OP_P))) / l) * F._m;
+    F._dw = ((t < OP_P ? (2 * t) / OP_P : (2 * (1 - t)) / (1 - OP_P)) / l) * F._m;
   } else F._w = 1;
   F._e = e;
   F._sv = ven ? -1 : 1; // hvilken side er han ude over?
@@ -253,8 +254,11 @@ export function bygLaebe(o, bakke, grund, gruppe) {
   // jo længere afsættet er, jo højere når det. Tag det korteste, der når derop. Et længere kunne begynde helt oppe på landingen fra det forrige hop
   let a = 5,
     b = 5;
-  while (b < 60 && slut(b) < lipY) (a = b), (b += 1);
-  if (b >= 60) throw new Error(`Afsættet ved x ${o.x} s ${o.s} kan ikke nå ${(lipY - paa(-1)).toFixed(1)} m op: der er for lidt plads foran det`);
+  while (b < 60 && slut(b) < lipY) ((a = b), (b += 1));
+  if (b >= 60)
+    throw new Error(
+      `Afsættet ved x ${o.x} s ${o.s} kan ikke nå ${(lipY - paa(-1)).toFixed(1)} m op: der er for lidt plads foran det`,
+    );
   for (let i = 0; i < 30; i++) {
     const m = (a + b) / 2;
     if (slut(m) < lipY) a = m;

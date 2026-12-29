@@ -6,7 +6,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
 
 /** Læser en bane fra en fil. Alt tjekkes og klippes til, så en fremmed fil aldrig kan vælte spillet. */
 export function checkMap(o) {
-  if (!o || o.format !== 'skispil-bane' || !Array.isArray(o.objects) || !Array.isArray(o.profile)) throw new Error('The file is not a Crab Park map.');
+  if (!o || o.format !== 'skispil-bane' || !Array.isArray(o.objects) || !Array.isArray(o.profile))
+    throw new Error('The file is not a Crab Park map.');
   const txt = (s, d) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, 40) : d),
     profile = o.profile
       .filter((p) => Array.isArray(p))
@@ -27,23 +28,98 @@ export function checkMap(o) {
     }
     if (q.type === 'kicker') {
       const p = {};
-      for (const [k, [a, c]] of Object.entries(KP)) if (q.params?.[k] !== undefined) p[k] = num(q.params[k], a, c, KICKERS[q.size]?.[k] ?? a);
-      return [{ type: 'kicker', size: KICKERS[q.size] ? q.size : 'M', ...b, ...(Object.keys(p).length ? { params: p } : {}) }];
+      for (const [k, [a, c]] of Object.entries(KP))
+        if (q.params?.[k] !== undefined) p[k] = num(q.params[k], a, c, KICKERS[q.size]?.[k] ?? a);
+      return [
+        { type: 'kicker', size: KICKERS[q.size] ? q.size : 'M', ...b, ...(Object.keys(p).length ? { params: p } : {}) },
+      ];
     }
     if (q.type === 'rail')
-      return [{ type: 'rail', shape: RAIL_SHAPES[q.shape] ? q.shape : 'flat', profile: q.profile === 'box' ? 'box' : 'tube', w: num(q.w, 0.06, 1.2, 0.12), len: num(q.len, 2, 60, 8), ...(q.v ? { v: num(q.v, 5, 25, 12) } : {}), h: num(q.h, 0.15, 2.5, 0.5), h2: num(q.h2 ?? q.h, 0.15, 2.5, 0.5), arc: num(q.arc ?? 0.8, 0.1, 3, 0.8), bend: num(q.bend ?? 35, -120, 120, 35), ramp: q.ramp !== false, ...b }];
+      return [
+        {
+          type: 'rail',
+          shape: RAIL_SHAPES[q.shape] ? q.shape : 'flat',
+          profile: q.profile === 'box' ? 'box' : 'tube',
+          w: num(q.w, 0.06, 1.2, 0.12),
+          len: num(q.len, 2, 60, 8),
+          ...(q.v ? { v: num(q.v, 5, 25, 12) } : {}),
+          h: num(q.h, 0.15, 2.5, 0.5),
+          h2: num(q.h2 ?? q.h, 0.15, 2.5, 0.5),
+          arc: num(q.arc ?? 0.8, 0.1, 3, 0.8),
+          bend: num(q.bend ?? 35, -120, 120, 35),
+          ramp: q.ramp !== false,
+          ...b,
+        },
+      ];
     return [];
   });
-  const spawns = (Array.isArray(o.spawns) ? o.spawns : []).slice(0, 20).map((s, i) => ({ navn: txt(s.navn, `Start ${i + 1}`), x: num(s.x, -150, 150, 0), s: num(s.s, 0, 900, 5), ...(s.v ? { v: num(s.v, 0, 30, 0) } : {}), ...(s.yaw ? { yaw: num(s.yaw, -180, 180, 0) } : {}) }));
+  const spawns = (Array.isArray(o.spawns) ? o.spawns : [])
+    .slice(0, 20)
+    .map((s, i) => ({
+      navn: txt(s.navn, `Start ${i + 1}`),
+      x: num(s.x, -150, 150, 0),
+      s: num(s.s, 0, 900, 5),
+      ...(s.v ? { v: num(s.v, 0, 30, 0) } : {}),
+      ...(s.yaw ? { yaw: num(s.yaw, -180, 180, 0) } : {}),
+    }));
   const mere = {};
-  for (const [k, a, c] of [['len', 100, 960], ['glat', 0, 200], ['side', 0, 1.5], ['skov', 0, 1]]) if (o[k] !== undefined) mere[k] = num(o[k], a, c, a);
-  return { format: 'skispil-bane', version: 2, name: txt(o.name, 'Untitled map'), seed: Math.round(num(o.seed, 0, 1e6, 11)), ...mere, pisteHalf: num(o.pisteHalf, 15, 90, 44), powder: num(o.powder, 0, 0.8, 0.42), profile, spawns: spawns.length ? spawns : [{ navn: 'Top', x: 0, s: 5 }], objects };
+  for (const [k, a, c] of [
+    ['len', 100, 960],
+    ['glat', 0, 200],
+    ['side', 0, 1.5],
+    ['skov', 0, 1],
+  ])
+    if (o[k] !== undefined) mere[k] = num(o[k], a, c, a);
+  return {
+    format: 'skispil-bane',
+    version: 2,
+    name: txt(o.name, 'Untitled map'),
+    seed: Math.round(num(o.seed, 0, 1e6, 11)),
+    ...mere,
+    pisteHalf: num(o.pisteHalf, 15, 90, 44),
+    powder: num(o.powder, 0, 0.8, 0.42),
+    profile,
+    spawns: spawns.length ? spawns : [{ navn: 'Top', x: 0, s: 5 }],
+    objects,
+  };
 }
 /** Skulpteret sne: hvilke mål har hver form, og hvor må de ligge? */
-const BORD = { op: [2, 90], top: [4, 60], h: [0.5, 25], w: [4, 110], w2: [4, 110], deck: [0, 20], land: [15, 42], landLen: [8, 110], knaek: [1, 10], bue: [-60, 60], vaeg: [0.4, 6], vaegV: [0.4, 6], vaegH: [0.4, 6], kant: [0.1, 4], blod: [0.2, 5], slut: [0.3, 6], va: [-60, 60], vb: [-60, 60], va2: [-60, 60], vb2: [-60, 60], op0: [0, 80] },
+const BORD = {
+    op: [2, 90],
+    top: [4, 60],
+    h: [0.5, 25],
+    w: [4, 110],
+    w2: [4, 110],
+    deck: [0, 20],
+    land: [15, 42],
+    landLen: [8, 110],
+    knaek: [1, 10],
+    bue: [-60, 60],
+    vaeg: [0.4, 6],
+    vaegV: [0.4, 6],
+    vaegH: [0.4, 6],
+    kant: [0.1, 4],
+    blod: [0.2, 5],
+    slut: [0.3, 6],
+    va: [-60, 60],
+    vb: [-60, 60],
+    va2: [-60, 60],
+    vb2: [-60, 60],
+    op0: [0, 80],
+  },
   FORMER = {
     bord: BORD,
-    laebe: { w: [3, 30], vinkel: [8, 50], over: [0, 8], lige: [0.5, 6], vaeg: [0.6, 8], vaegV: [0.6, 8], vaegH: [0.6, 8], kant: [0.05, 2], ud: [0, 8] },
+    laebe: {
+      w: [3, 30],
+      vinkel: [8, 50],
+      over: [0, 8],
+      lige: [0.5, 6],
+      vaeg: [0.6, 8],
+      vaegV: [0.6, 8],
+      vaegH: [0.6, 8],
+      kant: [0.05, 2],
+      ud: [0, 8],
+    },
     kuppel: { r: [1.5, 15], h: [0.5, 20], blod: [0.2, 4], oeje: [0.3, 4] },
     tryk: { w: [1, 40], l: [1, 40], farve: [0, 1] }, // farve på sneen
     knaek: { w: [4, 180], landLen: [8, 110] },
@@ -72,7 +148,12 @@ export class Editor {
     this.cv = h('canvas');
     this.pf = h('canvas.prof');
     this.side = h('aside');
-    this.root = h('div.ed', { role: 'dialog', 'aria-label': 'Map editor' }, h('div.wrap', null, this.cv, this.pf), this.side);
+    this.root = h(
+      'div.ed',
+      { role: 'dialog', 'aria-label': 'Map editor' },
+      h('div.wrap', null, this.cv, this.pf),
+      this.side,
+    );
     el.append(this.root);
     this.#bind();
     this.relief();
@@ -344,7 +425,11 @@ export class Editor {
           x = e.clientX - r.left,
           y = e.clientY - r.top,
           { X, Y } = this.PX;
-        return [this.m.profile.find((p) => Math.hypot(X(p[0]) - x, Y(p[1]) - y) < 13), ((x - 46) / (this.PX.W - 70)) * 540, clamp(((this.PX.H - 20 - y) / (this.PX.H - 44)) * 42, 0, 42)];
+        return [
+          this.m.profile.find((p) => Math.hypot(X(p[0]) - x, Y(p[1]) - y) < 13),
+          ((x - 46) / (this.PX.W - 70)) * 540,
+          clamp(((this.PX.H - 20 - y) / (this.PX.H - 44)) * 42, 0, 42),
+        ];
       };
     pf.addEventListener('pointerdown', (e) => {
       const [p] = near(e);
@@ -383,7 +468,11 @@ export class Editor {
         ds = s - k.s0,
         u = dx * k.n + ds * k.c,
         v = dx * k.c - ds * k.n;
-      if (u > 0 && ((u < k.L && Math.abs(v) < k.halfW + 0.6) || (u < k.knuckle + k.P.landLen && u >= k.L && Math.abs(v) < k.halfL))) return k.o;
+      if (
+        u > 0 &&
+        ((u < k.L && Math.abs(v) < k.halfW + 0.6) || (u < k.knuckle + k.P.landLen && u >= k.L && Math.abs(v) < k.halfL))
+      )
+        return k.o;
     }
     return null;
   }
@@ -408,37 +497,146 @@ export class Editor {
     const o = this.sel,
       m = this.m,
       up = () => this.rebuild(),
-      S = (n, k, a, b, st, u, def) => slider(n, () => o[k] ?? def, (v) => ((o[k] = v), up()), { min: a, max: b, step: st, fmt: (v) => `${nf(v, st < 0.1 ? 2 : st < 1 ? 1 : 0)}${u}` });
+      S = (n, k, a, b, st, u, def) =>
+        slider(
+          n,
+          () => o[k] ?? def,
+          (v) => ((o[k] = v), up()),
+          { min: a, max: b, step: st, fmt: (v) => `${nf(v, st < 0.1 ? 2 : st < 1 ? 1 : 0)}${u}` },
+        );
     const out = [
       h('h2', null, 'Edit'),
-      h('input', { type: 'text', value: m.name, maxLength: 40, 'aria-label': 'Map name', oninput: (e) => (m.name = e.target.value || 'Untitled map') }),
-      h('div.row', { style: 'margin-top:12px' }, h('button.hot', { onclick: () => this.ride() }, o ? 'Try selected' : 'Ride the map'), h('button', { onclick: () => (this.cb.save(checkMap(m)), this.cb.toast(`${m.name} is saved`)) }, 'Save'), h('button', { onclick: () => download(`${slug(m.name)}.skibane.json`, JSON.stringify(checkMap(m), null, 1)) }, 'File'), h('button', { onclick: () => this.close() }, 'Close')),
+      h('input', {
+        type: 'text',
+        value: m.name,
+        maxLength: 40,
+        'aria-label': 'Map name',
+        oninput: (e) => (m.name = e.target.value || 'Untitled map'),
+      }),
+      h(
+        'div.row',
+        { style: 'margin-top:12px' },
+        h('button.hot', { onclick: () => this.ride() }, o ? 'Try selected' : 'Ride the map'),
+        h('button', { onclick: () => (this.cb.save(checkMap(m)), this.cb.toast(`${m.name} is saved`)) }, 'Save'),
+        h(
+          'button',
+          { onclick: () => download(`${slug(m.name)}.skibane.json`, JSON.stringify(checkMap(m), null, 1)) },
+          'File',
+        ),
+        h('button', { onclick: () => this.close() }, 'Close'),
+      ),
     ];
     if (!o) {
       out.push(
         h('h3', null, 'Jumps'),
-        h('div.row', null, Object.entries(KICKERS).map(([k, q]) => h('button', { onclick: () => this.add({ type: 'kicker', size: k }) }, q.navn))),
+        h(
+          'div.row',
+          null,
+          Object.entries(KICKERS).map(([k, q]) =>
+            h('button', { onclick: () => this.add({ type: 'kicker', size: k }) }, q.navn),
+          ),
+        ),
         h('h3', null, 'Rails'),
-        h('div.row', null, Object.entries(RAIL_SHAPES).map(([k, n]) => h('button', { onclick: () => this.add({ type: 'rail', shape: k, profile: k === 'rainbow' || k === 'curve' ? 'box' : 'tube', w: k === 'rainbow' || k === 'curve' ? 0.36 : 0.12, len: 10, h: 0.6, h2: k === 'down' || k === 'kink' ? 0.45 : 0.6, arc: 0.85, bend: 36, ramp: true }) }, n))),
+        h(
+          'div.row',
+          null,
+          Object.entries(RAIL_SHAPES).map(([k, n]) =>
+            h(
+              'button',
+              {
+                onclick: () =>
+                  this.add({
+                    type: 'rail',
+                    shape: k,
+                    profile: k === 'rainbow' || k === 'curve' ? 'box' : 'tube',
+                    w: k === 'rainbow' || k === 'curve' ? 0.36 : 0.12,
+                    len: 10,
+                    h: 0.6,
+                    h2: k === 'down' || k === 'kink' ? 0.45 : 0.6,
+                    arc: 0.85,
+                    bend: 36,
+                    ramp: true,
+                  }),
+              },
+              n,
+            ),
+          ),
+        ),
         h('h3', null, 'Other'),
-        h('div.row', null, h('button', { onclick: () => (this.add({ navn: 'New start', v: 6 }), m.objects.pop(), delete this.sel.yaw, m.spawns.push(this.sel), this.rebuild(), this.panel()) }, 'Start point')),
-        slider('Slope width', () => m.pisteHalf * 2, (v) => ((m.pisteHalf = v / 2), up()), { min: 30, max: 160, step: 2, fmt: (v) => `${nf(v)} m` }),
-        slider('Powder beside the slope', () => m.powder, (v) => ((m.powder = v), up()), { min: 0, max: 0.8, step: 0.02, fmt: (v) => `${nf(v * 100)} cm` }),
-        h('p', { style: 'margin-top:14px' }, 'Drag things to move them. Scroll to move down the hill, and pinch or Cmd+scroll to zoom. Red areas are steeper than 30°.'),
+        h(
+          'div.row',
+          null,
+          h(
+            'button',
+            {
+              onclick: () => (
+                this.add({ navn: 'New start', v: 6 }),
+                m.objects.pop(),
+                delete this.sel.yaw,
+                m.spawns.push(this.sel),
+                this.rebuild(),
+                this.panel()
+              ),
+            },
+            'Start point',
+          ),
+        ),
+        slider(
+          'Slope width',
+          () => m.pisteHalf * 2,
+          (v) => ((m.pisteHalf = v / 2), up()),
+          { min: 30, max: 160, step: 2, fmt: (v) => `${nf(v)} m` },
+        ),
+        slider(
+          'Powder beside the slope',
+          () => m.powder,
+          (v) => ((m.powder = v), up()),
+          { min: 0, max: 0.8, step: 0.02, fmt: (v) => `${nf(v * 100)} cm` },
+        ),
+        h(
+          'p',
+          { style: 'margin-top:14px' },
+          'Drag things to move them. Scroll to move down the hill, and pinch or Cmd+scroll to zoom. Red areas are steeper than 30°.',
+        ),
       );
     } else if (o.type === 'kicker') {
       const P = { ...KICKERS[o.size], ...(o.params ?? {}) };
       out.push(
         h('h3', null, 'Jumps'),
-        choice(Object.fromEntries(Object.entries(KICKERS).map(([k, q]) => [k, q.navn])), () => o.size, (v) => ((o.size = v), delete o.params, up(), this.panel())),
+        choice(
+          Object.fromEntries(Object.entries(KICKERS).map(([k, q]) => [k, q.navn])),
+          () => o.size,
+          (v) => ((o.size = v), delete o.params, up(), this.panel()),
+        ),
         S('Rotate', 'yaw', -40, 40, 1, '°', 0),
-        ...Object.entries(KP).map(([k, [a, b, n, u]]) => slider(n, () => P[k], (v) => (((o.params ??= {})[k] = v), up()), { min: a, max: b, step: k === 'drop' || k === 'width' ? 0.1 : 1, std: KICKERS[o.size][k], fmt: (v) => `${nf(v, k === 'drop' || k === 'width' ? 1 : 0)}${u}` })),
+        ...Object.entries(KP).map(([k, [a, b, n, u]]) =>
+          slider(
+            n,
+            () => P[k],
+            (v) => (((o.params ??= {})[k] = v), up()),
+            {
+              min: a,
+              max: b,
+              step: k === 'drop' || k === 'width' ? 0.1 : 1,
+              std: KICKERS[o.size][k],
+              fmt: (v) => `${nf(v, k === 'drop' || k === 'width' ? 1 : 0)}${u}`,
+            },
+          ),
+        ),
       );
     } else if (o.type === 'rail') {
       out.push(
         h('h3', null, 'Rail'),
-        choice(RAIL_SHAPES, () => o.shape, (v) => ((o.shape = v), up(), this.panel())),
-        choice({ tube: 'Tube', box: 'Box' }, () => o.profile, (v) => ((o.profile = v), (o.w = v === 'box' ? 0.4 : 0.12), up(), this.panel())),
+        choice(
+          RAIL_SHAPES,
+          () => o.shape,
+          (v) => ((o.shape = v), up(), this.panel()),
+        ),
+        choice(
+          { tube: 'Tube', box: 'Box' },
+          () => o.profile,
+          (v) => ((o.profile = v), (o.w = v === 'box' ? 0.4 : 0.12), up(), this.panel()),
+        ),
         S('Length', 'len', 2, 60, 0.5, ' m'),
         S('Start height', 'h', 0.15, 2.5, 0.05, ' m'),
         (o.shape === 'down' || o.shape === 'kink') && S('End height', 'h2', 0.15, 2.5, 0.05, ' m', o.h),
@@ -446,17 +644,54 @@ export class Editor {
         o.shape === 'curve' && S('Curve', 'bend', -110, 110, 1, '°', 35),
         S('Width', 'w', 0.06, 1.2, 0.02, ' m'),
         S('Rotate', 'yaw', -40, 40, 1, '°', 0),
-        h('div.row', null, toggle('Snow ramp in front', () => o.ramp !== false, (v) => ((o.ramp = v), up()))),
+        h(
+          'div.row',
+          null,
+          toggle(
+            'Snow ramp in front',
+            () => o.ramp !== false,
+            (v) => ((o.ramp = v), up()),
+          ),
+        ),
       );
     } else
       out.push(
         h('h3', null, 'Start point'),
-        h('input', { type: 'text', value: o.navn, maxLength: 24, 'aria-label': 'Name', oninput: (e) => ((o.navn = e.target.value || 'Start'), this.draw()) }),
+        h('input', {
+          type: 'text',
+          value: o.navn,
+          maxLength: 24,
+          'aria-label': 'Name',
+          oninput: (e) => ((o.navn = e.target.value || 'Start'), this.draw()),
+        }),
         h('div', { style: 'height:12px' }),
         S('Start speed', 'v', 0, 22, 0.5, ' m/s', 0),
         S('Direction', 'yaw', -180, 180, 5, '°', 0),
       );
-    if (o) out.push(h('div.row', { style: 'margin-top:14px' }, o.type && h('button', { onclick: () => { const q = structuredClone(o); q.s += 14; m.objects.push(q); this.sel = q; up(); this.panel(); } }, 'Copy'), h('button', { onclick: () => this.del() }, 'Remove'), h('button', { onclick: () => ((this.sel = null), this.panel(), this.draw()) }, 'Done')));
+    if (o)
+      out.push(
+        h(
+          'div.row',
+          { style: 'margin-top:14px' },
+          o.type &&
+            h(
+              'button',
+              {
+                onclick: () => {
+                  const q = structuredClone(o);
+                  q.s += 14;
+                  m.objects.push(q);
+                  this.sel = q;
+                  up();
+                  this.panel();
+                },
+              },
+              'Copy',
+            ),
+          h('button', { onclick: () => this.del() }, 'Remove'),
+          h('button', { onclick: () => ((this.sel = null), this.panel(), this.draw()) }, 'Done'),
+        ),
+      );
     this.side.replaceChildren(...out.filter(Boolean));
   }
   ride() {

@@ -13,8 +13,17 @@ function find() {
         .sort((a, b) => +b.split('-')[1] - +a.split('-')[1])
     : [];
   for (const d of dirs) if (existsSync(join(root, d, bin))) return join(root, d, bin);
-  return { win32: 'C:/Program Files/Google/Chrome/Application/chrome.exe', linux: '/usr/bin/google-chrome' }[process.platform] ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  return (
+    { win32: 'C:/Program Files/Google/Chrome/Application/chrome.exe', linux: '/usr/bin/google-chrome' }[
+      process.platform
+    ] ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  );
 }
 export const CHROME = find();
 /** Tegner på grafikkortet. På GitHubs maskiner er der intet, så dér regnes billedet på processoren. */
-export const GPU = process.platform === 'darwin' ? ['--use-angle=metal'] : process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
+export const GPU =
+  process.platform === 'darwin'
+    ? ['--use-angle=metal']
+    : process.env.CI
+      ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : [];

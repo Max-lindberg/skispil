@@ -38,11 +38,127 @@ import { krabbe } from './logo.js';
  * skyer/skyBase/skyTyk/skyLys/slør: skydækket. dis/luftG/luftD: hvor meget luften lyser og dækker. glow/straal/flare: filmen (post.js).
  */
 export const TIMES = {
-  formiddag: { navn: 'Morning', az: 147, el: 30, sun: [1.0, 0.9, 0.75], si: 4.4, top: [0.022, 0.125, 0.48], hor: [0.43, 0.65, 0.95], fog: [0.42, 0.62, 0.92], env: 0.58, exp: 0.9, glint: 1, skyer: 0.37, skyBase: 1.5, skyTyk: 1.7, skyLys: 1.15, skyNed: 0.2, skySeed: 3.7, slør: 0.4, dis: 0.3, luftG: 0.3, luftD: 0.00015, straal: 0.35, glow: 0.07 },
-  middag: { navn: 'Midday sun', az: 150, el: 54, sun: [1.0, 0.96, 0.88], si: 3.9, top: [0.018, 0.115, 0.47], hor: [0.42, 0.66, 0.96], fog: [0.42, 0.64, 0.94], env: 0.58, exp: 0.86, glint: 1.2, skyer: 0.31, skyBase: 1.8, skyTyk: 1.3, skyLys: 1.15, skyNed: 0.24, skySeed: 11.2, slør: 0.25, dis: 0.2, luftG: 0.2, luftD: 0.00013, straal: 0.25, glow: 0.065 },
-  solnedgang: { navn: 'Sunset', az: 122, el: 8.5, sun: [1.0, 0.65, 0.4], si: 5.4, top: [0.075, 0.17, 0.5], hor: [0.76, 0.47, 0.4], fog: [0.5, 0.38, 0.5], env: 0.72, exp: 0.95, glint: 0.8, skyer: 0.36, skyBase: 2.0, skyTyk: 1.2, skyLys: 1.0, skyNed: 0.1, skySeed: 6.1, slør: 0.6, dis: 0.85, baelte: [0.26, 0.1, 0.16], luftG: 0.6, luftD: 0.00018, straal: 0.7, glow: 0.09 },
-  overskyet: { navn: 'Snowfall', az: 190, el: 44, sun: [0.86, 0.91, 1.0], si: 1.0, top: [0.56, 0.62, 0.7], hor: [0.74, 0.79, 0.85], fog: [0.74, 0.79, 0.85], env: 1.0, exp: 1.0, glint: 0.2, luftD: 0.0034, snow: 1, skyer: 0, slør: 0.5, dis: 0.05, luftG: 0.05, glow: 0.05 },
-  nat: { navn: 'Northern lights', az: 118, el: 33, sun: [0.55, 0.7, 1.0], si: 0.5, top: [0.004, 0.009, 0.032], hor: [0.02, 0.036, 0.085], fog: [0.012, 0.022, 0.055], env: 0.55, exp: 1.25, glint: 1.2, night: 1, skyer: 0.34, skyBase: 1.9, skyTyk: 1.0, skyLys: 0.1, skySeed: 21.4, slør: 0, dis: 0.1, nord: 1, luftG: 0.05, luftD: 0.0002, glow: 0.11 },
+  formiddag: {
+    navn: 'Morning',
+    az: 147,
+    el: 30,
+    sun: [1.0, 0.9, 0.75],
+    si: 4.4,
+    top: [0.022, 0.125, 0.48],
+    hor: [0.43, 0.65, 0.95],
+    fog: [0.42, 0.62, 0.92],
+    env: 0.58,
+    exp: 0.9,
+    glint: 1,
+    skyer: 0.37,
+    skyBase: 1.5,
+    skyTyk: 1.7,
+    skyLys: 1.15,
+    skyNed: 0.2,
+    skySeed: 3.7,
+    slør: 0.4,
+    dis: 0.3,
+    luftG: 0.3,
+    luftD: 0.00015,
+    straal: 0.35,
+    glow: 0.07,
+  },
+  middag: {
+    navn: 'Midday sun',
+    az: 150,
+    el: 54,
+    sun: [1.0, 0.96, 0.88],
+    si: 3.9,
+    top: [0.018, 0.115, 0.47],
+    hor: [0.42, 0.66, 0.96],
+    fog: [0.42, 0.64, 0.94],
+    env: 0.58,
+    exp: 0.86,
+    glint: 1.2,
+    skyer: 0.31,
+    skyBase: 1.8,
+    skyTyk: 1.3,
+    skyLys: 1.15,
+    skyNed: 0.24,
+    skySeed: 11.2,
+    slør: 0.25,
+    dis: 0.2,
+    luftG: 0.2,
+    luftD: 0.00013,
+    straal: 0.25,
+    glow: 0.065,
+  },
+  solnedgang: {
+    navn: 'Sunset',
+    az: 122,
+    el: 8.5,
+    sun: [1.0, 0.65, 0.4],
+    si: 5.4,
+    top: [0.075, 0.17, 0.5],
+    hor: [0.76, 0.47, 0.4],
+    fog: [0.5, 0.38, 0.5],
+    env: 0.72,
+    exp: 0.95,
+    glint: 0.8,
+    skyer: 0.36,
+    skyBase: 2.0,
+    skyTyk: 1.2,
+    skyLys: 1.0,
+    skyNed: 0.1,
+    skySeed: 6.1,
+    slør: 0.6,
+    dis: 0.85,
+    baelte: [0.26, 0.1, 0.16],
+    luftG: 0.6,
+    luftD: 0.00018,
+    straal: 0.7,
+    glow: 0.09,
+  },
+  overskyet: {
+    navn: 'Snowfall',
+    az: 190,
+    el: 44,
+    sun: [0.86, 0.91, 1.0],
+    si: 1.0,
+    top: [0.56, 0.62, 0.7],
+    hor: [0.74, 0.79, 0.85],
+    fog: [0.74, 0.79, 0.85],
+    env: 1.0,
+    exp: 1.0,
+    glint: 0.2,
+    luftD: 0.0034,
+    snow: 1,
+    skyer: 0,
+    slør: 0.5,
+    dis: 0.05,
+    luftG: 0.05,
+    glow: 0.05,
+  },
+  nat: {
+    navn: 'Northern lights',
+    az: 118,
+    el: 33,
+    sun: [0.55, 0.7, 1.0],
+    si: 0.5,
+    top: [0.004, 0.009, 0.032],
+    hor: [0.02, 0.036, 0.085],
+    fog: [0.012, 0.022, 0.055],
+    env: 0.55,
+    exp: 1.25,
+    glint: 1.2,
+    night: 1,
+    skyer: 0.34,
+    skyBase: 1.9,
+    skyTyk: 1.0,
+    skyLys: 0.1,
+    skySeed: 21.4,
+    slør: 0,
+    dis: 0.1,
+    nord: 1,
+    luftG: 0.05,
+    luftD: 0.0002,
+    glow: 0.11,
+  },
 };
 
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -114,8 +230,16 @@ export class World {
           side: BackSide,
           depthTest: false,
           depthWrite: false,
-          uniforms: { c: { value: new Color().setRGB(...T.sun).multiplyScalar(T.si * 0.16 * Math.max(0.3, Math.sin(e))).add(new Color().setRGB(...T.hor).multiplyScalar(0.34)) } },
-          vertexShader: 'void main(){ vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.); gl_Position = p.xyww; }',
+          uniforms: {
+            c: {
+              value: new Color()
+                .setRGB(...T.sun)
+                .multiplyScalar(T.si * 0.16 * Math.max(0.3, Math.sin(e)))
+                .add(new Color().setRGB(...T.hor).multiplyScalar(0.34)),
+            },
+          },
+          vertexShader:
+            'void main(){ vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.); gl_Position = p.xyww; }',
           fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.); }',
         }),
       );
@@ -187,7 +311,9 @@ export class World {
     const C = (this.CH = 32);
     this.xr = [-Math.ceil(168 / C), Math.ceil(168 / C) - 1];
     this.zr = [-Math.ceil((this.terrain.len + 80) / C), 1];
-    for (let i = this.xr[0]; i <= this.xr[1]; i++) for (let j = this.zr[0]; j <= this.zr[1]; j++) this.#chunk(i, j, Math.abs((i + 0.5) * C) < this.terrain.half + 30 ? 1 : 2);
+    for (let i = this.xr[0]; i <= this.xr[1]; i++)
+      for (let j = this.zr[0]; j <= this.zr[1]; j++)
+        this.#chunk(i, j, Math.abs((i + 0.5) * C) < this.terrain.half + 30 ? 1 : 2);
   }
   #chunk(i, j, lod) {
     const C = this.CH,
@@ -200,7 +326,8 @@ export class World {
       x0 = i * C,
       z0 = j * C,
       H = new Float32Array((n + 3) * (n + 3));
-    for (let b = 0; b < n + 3; b++) for (let a = 0; a < n + 3; a++) H[b * (n + 3) + a] = this.#h(x0 + (a - 1) * st, z0 + (b - 1) * st);
+    for (let b = 0; b < n + 3; b++)
+      for (let a = 0; a < n + 3; a++) H[b * (n + 3) + a] = this.#h(x0 + (a - 1) * st, z0 + (b - 1) * st);
     const at = (a, b) => H[(b + 1) * (n + 3) + a + 1];
     let k = 0;
     for (let b = 0; b < N; b++)
@@ -352,7 +479,15 @@ export class World {
         const e = k.L - u;
         // blå linje på kanten og i siderne, så man kan se hoppet i fart
         let d = 0;
-        if (dye) d = k.kind === 'kicker' ? Math.max(smooth(0.42, 0.3, e), smooth(0.13, 0.05, Math.abs(Math.abs(v) - k.halfW + 0.14)) * 0.95, smooth(0.16, 0.06, Math.abs(e - 2.2)) * 0.8) : smooth(0.24, 0.12, e) * 0.9;
+        if (dye)
+          d =
+            k.kind === 'kicker'
+              ? Math.max(
+                  smooth(0.42, 0.3, e),
+                  smooth(0.13, 0.05, Math.abs(Math.abs(v) - k.halfW + 0.14)) * 0.95,
+                  smooth(0.16, 0.06, Math.abs(e - 2.2)) * 0.8,
+                )
+              : smooth(0.24, 0.12, e) * 0.9;
         dy.push(on && Math.abs(v) <= k.halfW + 0.05 ? d : 0);
       }
     const M = nv + 1;
@@ -423,9 +558,17 @@ export class World {
       SK = [0, 0.02, 0.05, 0.1, 0.17, 0.27, 0.4, 0.55, 0.72, 0.87, 1], // så langt ud ad siden, 1 = mødestedet
       EFTER = [0.12, 0.6, 1.25, 1.3], // og lidt ind over bordet, så dets egne kanter bliver dækket
       nm = Math.max(2, Math.round((k.b0 - k.a0 - 0.6) / 0.6)),
-      midt = [k.a0 + 0.06, k.a0 + 0.14, ...Array.from({ length: nm + 1 }, (_, i) => lerp(k.a0 + 0.3, k.b0 - 0.3, i / nm)), k.b0 - 0.14, k.b0 - 0.06],
+      midt = [
+        k.a0 + 0.06,
+        k.a0 + 0.14,
+        ...Array.from({ length: nm + 1 }, (_, i) => lerp(k.a0 + 0.3, k.b0 - 0.3, i / nm)),
+        k.b0 - 0.14,
+        k.b0 - 0.06,
+      ],
       nu = Math.ceil(k.L / 0.4),
-      U = [...Array.from({ length: nu }, (_, i) => (i / nu) * k.L), k.L - 0.3, k.L - 0.14, k.L - 1e-3].sort((a, b) => a - b),
+      U = [...Array.from({ length: nu }, (_, i) => (i / nu) * k.L), k.L - 0.3, k.L - 0.14, k.L - 1e-3].sort(
+        (a, b) => a - b,
+      ),
       N = SK.length + EFTER.length,
       M = N * 2 + midt.length,
       Y = (u) => {
@@ -500,7 +643,16 @@ export class World {
             T.sample(x, -s, o);
             const jord = T.bund(x, s),
               egen = T.gr === null || T.gr === k.gr;
-            put1.push([x, vej ? (egen ? jord : T.base(x, s) - 0.3) + (e1 > 1.28 ? -0.35 : 0.006) : Math.min(y - side(k, u, E, d > 0)[0], T.bund(x, s)) - 0.5, s, -o.nx / o.ny, o.nz / o.ny, 0]);
+            put1.push([
+              x,
+              vej
+                ? (egen ? jord : T.base(x, s) - 0.3) + (e1 > 1.28 ? -0.35 : 0.006)
+                : Math.min(y - side(k, u, E, d > 0)[0], T.bund(x, s)) - 0.5,
+              s,
+              -o.nx / o.ny,
+              o.nz / o.ny,
+              0,
+            ]);
           }
           return put1;
         };
@@ -508,7 +660,18 @@ export class World {
       for (const v of midt) {
         const [x, s] = sted(k, u, v);
         // blå linje på kanten og langs siderne, så man kan se afsættet i fart
-        put(x, y + 0.006, s, gu * k.n, gu * k.c, Math.max(smooth(0.44, 0.32, r), op * 0.9 * smooth(0.2, 0.11, Math.min(v - k.a0, k.b0 - v)), 0.75 * smooth(0.16, 0.06, Math.abs(r - 2.6))));
+        put(
+          x,
+          y + 0.006,
+          s,
+          gu * k.n,
+          gu * k.c,
+          Math.max(
+            smooth(0.44, 0.32, r),
+            op * 0.9 * smooth(0.2, 0.11, Math.min(v - k.a0, k.b0 - v)),
+            0.75 * smooth(0.16, 0.06, Math.abs(r - 2.6)),
+          ),
+        );
       }
       for (const v of kantside(1)) put(...v);
     });
@@ -559,13 +722,21 @@ export class World {
       V = Array.from({ length: 49 }, (_, i) => (i / 48) * 2 * Math.PI);
       at = (r, w) => [F.x0 + Math.cos(w) * r, F.s0 + Math.sin(w) * r];
     } else {
-      const E = [0, 0.06, 0.14, 0.26, 0.44, 0.7, 1.05, 1.5, 2.1, 2.8, 3.6, 4.5, 5.5, 6.7, 8, 9.6, 11.4, 13.5, 16, 19, 22].filter((e) => e < ud),
+      const E = [
+          0, 0.06, 0.14, 0.26, 0.44, 0.7, 1.05, 1.5, 2.1, 2.8, 3.6, 4.5, 5.5, 6.7, 8, 9.6, 11.4, 13.5, 16, 19, 22,
+        ].filter((e) => e < ud),
         smal = F.a0 !== F.a1 || F.b0 !== F.b1,
         n = Math.ceil((b - a) / 0.55),
         nu = Math.ceil(F.U / 0.55);
       U = Array.from({ length: nu + 1 }, (_, i) => (i / nu) * F.U);
       // tværs over: fra venstre til højre kant ved netop dette u, så kanten altid ligger på en linje i nettet
-      V = [...E.slice(1).map((e) => -1e3 - e).reverse(), ...Array.from({ length: n + 1 }, (_, i) => i / n), ...E.slice(1).map((e) => 1e3 + e)];
+      V = [
+        ...E.slice(1)
+          .map((e) => -1e3 - e)
+          .reverse(),
+        ...Array.from({ length: n + 1 }, (_, i) => i / n),
+        ...E.slice(1).map((e) => 1e3 + e),
+      ];
       at = (u, q) => {
         const va = smal ? kantV(F, u) : F.a0,
           vb = smal ? kantH(F, u) : F.b0;
@@ -638,7 +809,8 @@ export class World {
         dy.push(1.9);
       }
     for (let j = 0; j < n; j++) idx.push(b + j, b + j + 1, b + n + 1 + j, b + j + 1, b + n + 2 + j, b + n + 1 + j);
-    for (let i = 1; i * 6 < F.landLen; i++) for (const s of [-1, 1]) strip(F.kn + i * 6 - 0.1, F.kn + i * 6 + 0.1, s * 0.4, s * 2.6, 2, 5, 0.85);
+    for (let i = 1; i * 6 < F.landLen; i++)
+      for (const s of [-1, 1]) strip(F.kn + i * 6 - 0.1, F.kn + i * 6 + 0.1, s * 0.4, s * 2.6, 2, 5, 0.85);
     this.#sneMesh(p, nr, dy, idx, this.mLine);
   }
 
@@ -708,35 +880,48 @@ export class World {
     const W = 1024,
       H = Math.max(64, Math.round((W * o.l) / o.w)),
       farve = o.farve === 1 ? '#ff4d14' : '#10141b';
-    return this.#tryk(`sne ${o.navn} ${H} ${farve}`, W, H, (g) => {
-      if (o.navn === 'krabbe' || o.navn === 'logo') {
-        const b = Math.min(W * 0.96, H * (o.navn === 'logo' ? 1.25 : 1.45));
-        krabbe(g, W / 2, H / 2, b, farve, o.navn === 'logo' ? 'samlet' : 'krabbe');
-      } else {
-        g.fillStyle = farve;
-        g.font = `900 ${H}px "Archivo Black", "Arial Black", sans-serif`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        // bogstaverne strækkes, så de fylder hele fladen
-        const t = o.navn.toUpperCase(),
-          b = g.measureText(t).width;
-        g.translate(W / 2, H * 0.54);
-        g.scale((W * 0.96) / b, 1.22);
-        g.fillText(t, 0, 0);
-      }
-      // farven er sprøjtet på sne: ujævn og lidt slidt
-      g.globalCompositeOperation = 'destination-out';
-      const n = this.noise,
-        D = g.getImageData(0, 0, W, H);
-      for (let i = 3; i < D.data.length; i += 4) {
-        if (!D.data[i]) continue;
-        const q = (i - 3) / 4,
-          x = q % W,
-          y = (q / W) | 0;
-        D.data[i] *= clamp(0.86 + n(x * 0.02, y * 0.02) * 0.16 + n(x * 0.21, y * 0.21) * 0.14, 0, 1);
-      }
-      g.putImageData(D, 0, 0);
-    }, { transparent: true, depthWrite: false, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60 });
+    return this.#tryk(
+      `sne ${o.navn} ${H} ${farve}`,
+      W,
+      H,
+      (g) => {
+        if (o.navn === 'krabbe' || o.navn === 'logo') {
+          const b = Math.min(W * 0.96, H * (o.navn === 'logo' ? 1.25 : 1.45));
+          krabbe(g, W / 2, H / 2, b, farve, o.navn === 'logo' ? 'samlet' : 'krabbe');
+        } else {
+          g.fillStyle = farve;
+          g.font = `900 ${H}px "Archivo Black", "Arial Black", sans-serif`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          // bogstaverne strækkes, så de fylder hele fladen
+          const t = o.navn.toUpperCase(),
+            b = g.measureText(t).width;
+          g.translate(W / 2, H * 0.54);
+          g.scale((W * 0.96) / b, 1.22);
+          g.fillText(t, 0, 0);
+        }
+        // farven er sprøjtet på sne: ujævn og lidt slidt
+        g.globalCompositeOperation = 'destination-out';
+        const n = this.noise,
+          D = g.getImageData(0, 0, W, H);
+        for (let i = 3; i < D.data.length; i += 4) {
+          if (!D.data[i]) continue;
+          const q = (i - 3) / 4,
+            x = q % W,
+            y = (q / W) | 0;
+          D.data[i] *= clamp(0.86 + n(x * 0.02, y * 0.02) * 0.16 + n(x * 0.21, y * 0.21) * 0.14, 0, 1);
+        }
+        g.putImageData(D, 0, 0);
+      },
+      {
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.85,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -60,
+      },
+    );
   }
 
   /** Krabbens øje: et rundt vindue i en kuppel. Det vender op ad bakken mod rytteren og lyser om natten. */
@@ -748,7 +933,10 @@ export class World {
       d = V((ind / l) * t * F.r, F.h * Math.sqrt(1 - t * t), (t * F.r) / l),
       G = new Group(),
       ring = new Mesh(new TorusGeometry(r, r * 0.13, 14, 48), this.mDark),
-      ror = new Mesh(new CylinderGeometry(r * 1.02, r * 1.1, r * 0.9, 48, 1, true), this.mRamp0 ??= new MeshStandardMaterial({ color: 0x1a2130, roughness: 0.7, side: DoubleSide })),
+      ror = new Mesh(
+        new CylinderGeometry(r * 1.02, r * 1.1, r * 0.9, 48, 1, true),
+        (this.mRamp0 ??= new MeshStandardMaterial({ color: 0x1a2130, roughness: 0.7, side: DoubleSide })),
+      ),
       glas = new Mesh(new CircleGeometry(r * 0.99, 48), this.#oejeMat());
     ror.rotation.x = Math.PI / 2;
     ror.position.z = -r * 0.42;
@@ -760,33 +948,39 @@ export class World {
     this.course.add(G);
   }
   #oejeMat() {
-    const m = this.#tryk('oeje', 512, 512, (g) => {
-      const q = g.createRadialGradient(256, 256, 20, 256, 256, 256);
-      q.addColorStop(0, '#0b1c4a');
-      q.addColorStop(0.42, '#0f4fd6');
-      q.addColorStop(0.8, '#37b6ff');
-      q.addColorStop(1, '#0a2a6b');
-      g.fillStyle = q;
-      g.fillRect(0, 0, 512, 512);
-      // striber ud fra midten, og en smal pupil som en krabbes
-      g.strokeStyle = 'rgba(255,255,255,.16)';
-      g.lineWidth = 3;
-      for (let i = 0; i < 40; i++) {
-        const a = (i / 40) * 6.2832;
+    const m = this.#tryk(
+      'oeje',
+      512,
+      512,
+      (g) => {
+        const q = g.createRadialGradient(256, 256, 20, 256, 256, 256);
+        q.addColorStop(0, '#0b1c4a');
+        q.addColorStop(0.42, '#0f4fd6');
+        q.addColorStop(0.8, '#37b6ff');
+        q.addColorStop(1, '#0a2a6b');
+        g.fillStyle = q;
+        g.fillRect(0, 0, 512, 512);
+        // striber ud fra midten, og en smal pupil som en krabbes
+        g.strokeStyle = 'rgba(255,255,255,.16)';
+        g.lineWidth = 3;
+        for (let i = 0; i < 40; i++) {
+          const a = (i / 40) * 6.2832;
+          g.beginPath();
+          g.moveTo(256 + Math.cos(a) * 110, 256 + Math.sin(a) * 110);
+          g.lineTo(256 + Math.cos(a) * (190 + (i % 3) * 18), 256 + Math.sin(a) * (190 + (i % 3) * 18));
+          g.stroke();
+        }
+        g.fillStyle = '#05070c';
         g.beginPath();
-        g.moveTo(256 + Math.cos(a) * 110, 256 + Math.sin(a) * 110);
-        g.lineTo(256 + Math.cos(a) * (190 + (i % 3) * 18), 256 + Math.sin(a) * (190 + (i % 3) * 18));
-        g.stroke();
-      }
-      g.fillStyle = '#05070c';
-      g.beginPath();
-      g.ellipse(256, 256, 62, 128, 0, 0, 6.2832);
-      g.fill();
-      g.fillStyle = '#ffffff';
-      g.beginPath();
-      g.arc(330, 172, 30, 0, 6.2832);
-      g.fill();
-    }, { roughness: 0.18, metalness: 0.1 });
+        g.ellipse(256, 256, 62, 128, 0, 0, 6.2832);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(330, 172, 30, 0, 6.2832);
+        g.fill();
+      },
+      { roughness: 0.18, metalness: 0.1 },
+    );
     if (!m.emissiveMap) {
       m.emissiveMap = m.map;
       m.emissive.set(0xffffff);
@@ -826,8 +1020,10 @@ export class World {
     const w = k.halfL - 0.4,
       kn = k.knuckle;
     strip(kn - 0.15, kn + 0.15, -w, w, 2, 40, 1.9);
-    for (let i = 1; i * 5 < k.P.landLen * 0.75; i++) for (const s of [-1, 1]) strip(kn + i * 5 - 0.1, kn + i * 5 + 0.1, s * w, s * (w - 1.6), 2, 6, 0.85);
-    for (const s of [-1, 1]) strip(kn, kn + k.P.landLen * 0.75, s * w - 0.06, s * w + 0.06, Math.ceil(k.P.landLen * 1.5), 1, 0.8);
+    for (let i = 1; i * 5 < k.P.landLen * 0.75; i++)
+      for (const s of [-1, 1]) strip(kn + i * 5 - 0.1, kn + i * 5 + 0.1, s * w, s * (w - 1.6), 2, 6, 0.85);
+    for (const s of [-1, 1])
+      strip(kn, kn + k.P.landLen * 0.75, s * w - 0.06, s * w + 0.06, Math.ceil(k.P.landLen * 1.5), 1, 0.8);
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(Float32Array.from(p), 3));
     g.setAttribute('normal', new BufferAttribute(Float32Array.from(nr), 3));
@@ -841,7 +1037,9 @@ export class World {
   #rail(r) {
     if (r.rampK) this.#ramp(r.rampK, true);
     const steel = (this.mSteel ??= new MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.95, roughness: 0.26 })),
-      paint = (this.mPaint ??= [0x111418, 0xd7263d, 0xf4a300, 0x1f6feb, 0x18a558].map((c) => new MeshStandardMaterial({ color: c, metalness: 0.25, roughness: 0.42 }))),
+      paint = (this.mPaint ??= [0x111418, 0xd7263d, 0xf4a300, 0x1f6feb, 0x18a558].map(
+        (c) => new MeshStandardMaterial({ color: c, metalness: 0.25, roughness: 0.42 }),
+      )),
       col = paint[this.terrain.rails.indexOf(r) % paint.length],
       up = V(0, 1, 0),
       geoS = [],
@@ -887,7 +1085,10 @@ export class World {
           idx = [],
           M = kv + 1;
         for (let i = i0; i <= i1; i++) {
-          const f = P[Math.min(P.length - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize(),
+          const f = P[Math.min(P.length - 1, i + 1)]
+              .clone()
+              .sub(P[Math.max(0, i - 1)])
+              .normalize(),
             x = f.clone().cross(up).normalize(),
             y = x.clone().cross(f);
           for (let j = 0; j <= kv; j++) {
@@ -898,16 +1099,25 @@ export class World {
             nr.push(n.x, n.y, n.z);
           }
         }
-        for (let i = 0; i < i1 - i0; i++) for (let j = 0; j < kv; j++) idx.push(i * M + j, i * M + M + j, i * M + j + 1, i * M + j + 1, i * M + M + j, i * M + M + j + 1);
+        for (let i = 0; i < i1 - i0; i++)
+          for (let j = 0; j < kv; j++)
+            idx.push(i * M + j, i * M + M + j, i * M + j + 1, i * M + j + 1, i * M + M + j, i * M + M + j + 1);
         const g = new BufferGeometry();
         g.setAttribute('position', new BufferAttribute(Float32Array.from(p), 3));
         g.setAttribute('normal', new BufferAttribute(Float32Array.from(nr), 3));
         g.setIndex(idx);
         list.push(g.toNonIndexed());
         // endestykkerne
-        for (const [i, d] of [[i0, -1], [i1, 1]]) {
+        for (const [i, d] of [
+          [i0, -1],
+          [i1, 1],
+        ]) {
           if (i !== 0 && i !== P.length - 1) continue;
-          const f = P[Math.min(P.length - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize().multiplyScalar(d),
+          const f = P[Math.min(P.length - 1, i + 1)]
+              .clone()
+              .sub(P[Math.max(0, i - 1)])
+              .normalize()
+              .multiplyScalar(d),
             o = (i - i0) * M * 3,
             m = P[i].clone().addScaledVector(up, -r.hw),
             q = [];
@@ -918,7 +1128,13 @@ export class World {
           }
           const c = new BufferGeometry();
           c.setAttribute('position', new BufferAttribute(Float32Array.from(q), 3));
-          c.setAttribute('normal', new BufferAttribute(Float32Array.from({ length: q.length }, (_, k) => [f.x, f.y, f.z][k % 3]), 3));
+          c.setAttribute(
+            'normal',
+            new BufferAttribute(
+              Float32Array.from({ length: q.length }, (_, k) => [f.x, f.y, f.z][k % 3]),
+              3,
+            ),
+          );
           list.push(c);
         }
       };
@@ -981,7 +1197,8 @@ export class World {
           geoS,
         );
       const n = Math.max(2, Math.round(r.len / 2.2));
-      for (let i = 0; i <= n; i++) post(P[Math.min(P.length - 1, Math.round((i / n) * (P.length - 1)))], r.hw * 1.5, 0.09, geoP);
+      for (let i = 0; i <= n; i++)
+        post(P[Math.min(P.length - 1, Math.round((i / n) * (P.length - 1)))], r.hw * 1.5, 0.09, geoP);
     }
     const bue = r.o.shape === 'rainbow' && r.o.v; // parkens store regnbue er helt sort
     const lang = r.o.shape === 'long';
@@ -1053,7 +1270,9 @@ export class World {
     const im = new InstancedMesh(g, this.mTree, L.length),
       M = new Matrix4(),
       q = new Quaternion();
-    L.forEach(([x, y, z, h, a], i) => im.setMatrixAt(i, M.compose(V(x, y, z), q.setFromAxisAngle(_u.set(0, 1, 0), a), V(h * 1.05, h, h * 1.05))));
+    L.forEach(([x, y, z, h, a], i) =>
+      im.setMatrixAt(i, M.compose(V(x, y, z), q.setFromAxisAngle(_u.set(0, 1, 0), a), V(h * 1.05, h, h * 1.05))),
+    );
     im.frustumCulled = false;
     this.course.add(im);
   }
@@ -1170,7 +1389,11 @@ export class World {
     G.add(this.chairs);
     // projektører til natkørsel
     this.lamps = new Group();
-    const lampM = (this.mLamp = new MeshStandardMaterial({ color: 0x2a2f36, emissive: 0xfff1d8, emissiveIntensity: this.T?.night ? 7 : 0 }));
+    const lampM = (this.mLamp = new MeshStandardMaterial({
+      color: 0x2a2f36,
+      emissive: 0xfff1d8,
+      emissiveIntensity: this.T?.night ? 7 : 0,
+    }));
     for (const { x, s, d } of T.masts) {
       const y3 = T.base(x, s),
         m1 = new Mesh(new CylinderGeometry(0.07, 0.11, 9, 8), dark);
@@ -1218,19 +1441,31 @@ export class World {
       orange = sd > 0,
       bund = orange ? '#ff5a1f' : '#12161c',
       saer = orange ? '#12161c' : '#ff5a1f';
-    const m = this.#tryk(`flag ${txt} ${sd} ${H}`, W, H, (g) => {
-      g.fillStyle = bund;
-      g.fillRect(0, 0, W, H);
-      krabbe(g, W / 2 + 2, 128, 226, orange ? { krop: '#f4f1ea', bag: '#12161c', oeje: '#ff5a1f' } : { krop: '#ff5a1f', oeje: '#f4f1ea' });
-      vinkler(g, W, H - 104, saer);
-      g.translate(W / 2, (H + 128) / 2);
-      g.rotate(-Math.PI / 2);
-      g.fillStyle = '#f4f1ea';
-      g.font = '900 176px "Archivo Black", "Arial Black", sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(txt, 0, 12, H - 400);
-    }, { side: DoubleSide, roughness: 0.7 });
+    const m = this.#tryk(
+      `flag ${txt} ${sd} ${H}`,
+      W,
+      H,
+      (g) => {
+        g.fillStyle = bund;
+        g.fillRect(0, 0, W, H);
+        krabbe(
+          g,
+          W / 2 + 2,
+          128,
+          226,
+          orange ? { krop: '#f4f1ea', bag: '#12161c', oeje: '#ff5a1f' } : { krop: '#ff5a1f', oeje: '#f4f1ea' },
+        );
+        vinkler(g, W, H - 104, saer);
+        g.translate(W / 2, (H + 128) / 2);
+        g.rotate(-Math.PI / 2);
+        g.fillStyle = '#f4f1ea';
+        g.font = '900 176px "Archivo Black", "Arial Black", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(txt, 0, 12, H - 400);
+      },
+      { side: DoubleSide, roughness: 0.7 },
+    );
     if (this.T) this.#flagLys();
     return m;
   }
@@ -1238,45 +1473,59 @@ export class World {
   #signMat(txt, lb) {
     const W = 2048,
       H = Math.round(W / lb);
-    return this.#tryk(`skilt ${txt} ${H}`, W, H, (g) => {
-      g.fillStyle = '#12161c';
-      g.fillRect(0, 0, W, H);
-      g.fillStyle = '#ff5a1f';
-      g.fillRect(0, H * 0.9, W, H * 0.1);
-      if (/^crab park$/i.test(txt)) {
-        const b = Math.min(W * 0.62, H * 3.05);
-        krabbe(g, W / 2, H * 0.47, b, '#f4f1ea', 'ord');
-        // tre klinger til hver side, tykkest inde ved ordet, som snittene i krabbens skjold
+    return this.#tryk(
+      `skilt ${txt} ${H}`,
+      W,
+      H,
+      (g) => {
+        g.fillStyle = '#12161c';
+        g.fillRect(0, 0, W, H);
         g.fillStyle = '#ff5a1f';
-        for (const s of [-1, 1])
-          for (let i = 0; i < 3; i++) {
-            const x0 = W / 2 + s * (b / 2 + H * (0.2 + i * 0.1)),
-              x1 = W / 2 + s * W * (0.485 - i * 0.05),
-              y = H * (0.2 + i * 0.21);
-            g.beginPath();
-            g.moveTo(x0, y);
-            g.quadraticCurveTo((x0 + x1) / 2, y - H * 0.01, x1, y - H * 0.035);
-            g.quadraticCurveTo((x0 + x1) / 2, y + H * 0.09, x0 + s * H * 0.05, y + H * 0.13);
-            g.fill();
-          }
-      } else {
-        g.fillStyle = '#f4f1ea';
-        g.font = `900 ${H * 0.6}px "Archivo Black", "Arial Black", sans-serif`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(txt.toUpperCase(), W / 2, H * 0.49, W * 0.92);
-      }
-    }, { roughness: 0.6 });
+        g.fillRect(0, H * 0.9, W, H * 0.1);
+        if (/^crab park$/i.test(txt)) {
+          const b = Math.min(W * 0.62, H * 3.05);
+          krabbe(g, W / 2, H * 0.47, b, '#f4f1ea', 'ord');
+          // tre klinger til hver side, tykkest inde ved ordet, som snittene i krabbens skjold
+          g.fillStyle = '#ff5a1f';
+          for (const s of [-1, 1])
+            for (let i = 0; i < 3; i++) {
+              const x0 = W / 2 + s * (b / 2 + H * (0.2 + i * 0.1)),
+                x1 = W / 2 + s * W * (0.485 - i * 0.05),
+                y = H * (0.2 + i * 0.21);
+              g.beginPath();
+              g.moveTo(x0, y);
+              g.quadraticCurveTo((x0 + x1) / 2, y - H * 0.01, x1, y - H * 0.035);
+              g.quadraticCurveTo((x0 + x1) / 2, y + H * 0.09, x0 + s * H * 0.05, y + H * 0.13);
+              g.fill();
+            }
+        } else {
+          g.fillStyle = '#f4f1ea';
+          g.font = `900 ${H * 0.6}px "Archivo Black", "Arial Black", sans-serif`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(txt.toUpperCase(), W / 2, H * 0.49, W * 0.92);
+        }
+      },
+      { roughness: 0.6 },
+    );
   }
   #krabbeMat() {
-    return this.#tryk('krabbe', 1024, 1024, (g) => krabbe(g, 512, 512, 980, { krop: '#ff5a1f', bag: '#12161c', oeje: '#f4f1ea' }), { alphaTest: 0.5, roughness: 0.6 });
+    return this.#tryk(
+      'krabbe',
+      1024,
+      1024,
+      (g) => krabbe(g, 512, 512, 980, { krop: '#ff5a1f', bag: '#12161c', oeje: '#f4f1ea' }),
+      { alphaTest: 0.5, roughness: 0.6 },
+    );
   }
 
   // ------------------------------------------------------------------ bjerge
   #farMaterial() {
     const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
     m.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = transformed; vNW = normal;');
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vNW;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = transformed; vNW = normal;');
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
@@ -1341,10 +1590,23 @@ export class World {
         d = Math.hypot(ex, es),
         inner = T.base(clamp(x, -400, 400), clamp(s, -110, 900)) + T.powder(clamp(x, -400, 400), z),
         open = clamp((s - len + 240) / Math.max(1, R), 0, 1), // udsigten ned i dalen holdes fri
-        amp = smooth(60, 2600, d) * lerp(1250, 620, smooth(0.35, 0.95, open)) * lerp(1, smooth(1800, 5200, R), smooth(0.4, 0.9, open)),
-        base = lerp(inner, lerp(260, yEnd - 260, smooth(0.0, 0.75, open)) * smooth(0, 1400, d) + inner * (1 - smooth(0, 1400, d)), smooth(0, 500, d));
+        amp =
+          smooth(60, 2600, d) *
+          lerp(1250, 620, smooth(0.35, 0.95, open)) *
+          lerp(1, smooth(1800, 5200, R), smooth(0.4, 0.9, open)),
+        base = lerp(
+          inner,
+          lerp(260, yEnd - 260, smooth(0.0, 0.75, open)) * smooth(0, 1400, d) + inner * (1 - smooth(0, 1400, d)),
+          smooth(0, 500, d),
+        );
       if (d < 1) return inner - 5 - ned;
-      return base + amp * (ridged(x / 2100, z / 2100) * 1.05 - 0.28) + smooth(40, 400, d) * n(x / 160, z / 160) * 16 - 5 * (1 - smooth(0, 40, d)) - ned * (1 - smooth(0, 90, d));
+      return (
+        base +
+        amp * (ridged(x / 2100, z / 2100) * 1.05 - 0.28) +
+        smooth(40, 400, d) * n(x / 160, z / 160) * 16 -
+        5 * (1 - smooth(0, 40, d)) -
+        ned * (1 - smooth(0, 90, d))
+      );
     });
     for (let r = 0; r < rings; r++)
       for (let a = 0; a < sec; a++) {
@@ -1482,9 +1744,17 @@ function treeGeometry(kind, layers, seg) {
 function treeMaterial() {
   const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, side: DoubleSide });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float snow; varying float vS; varying vec3 vL; varying float vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = snow; vL = position; vN = normal.y;');
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float snow; varying float vS; varying vec3 vL; varying float vN;',
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = snow; vL = position; vN = normal.y;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vS; varying vec3 vL; varying float vN;\nfloat hh(vec3 p){ return fract(sin(dot(floor(p), vec3(12.9898,78.233,37.719))) * 43758.5453); }')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying float vS; varying vec3 vL; varying float vN;\nfloat hh(vec3 p){ return fract(sin(dot(floor(p), vec3(12.9898,78.233,37.719))) * 43758.5453); }',
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>

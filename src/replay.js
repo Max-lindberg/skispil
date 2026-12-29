@@ -1,5 +1,14 @@
 import { Quaternion, Vector3 } from 'three';
-import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, WebMOutputFormat, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec } from 'mediabunny';
+import {
+  AudioBufferSource,
+  BufferTarget,
+  CanvasSource,
+  Mp4OutputFormat,
+  Output,
+  WebMOutputFormat,
+  getFirstEncodableAudioCodec,
+  getFirstEncodableVideoCodec,
+} from 'mediabunny';
 import { Sound } from './audio.js';
 import { FX } from './render/spray.js';
 
@@ -21,7 +30,8 @@ export class FxSound {
       p = this.p;
     s.update(F, t, rate);
     if (p) {
-      if (F[FX.rail] && !p[FX.rail] && this.railT > 0.15) s.hit(F[FX.rail] > 1.5 ? 'boxOn' : 'railOn', 0.4 + clamp(F[FX.speed] / 20, 0, 0.6), t);
+      if (F[FX.rail] && !p[FX.rail] && this.railT > 0.15)
+        s.hit(F[FX.rail] > 1.5 ? 'boxOn' : 'railOn', 0.4 + clamp(F[FX.speed] / 20, 0, 0.6), t);
       if (F[FX.ground] && !p[FX.ground] && p[FX.airT] > 0.16 && !F[FX.rail]) {
         const n = terrain.sample(pos[0], pos[2], _s),
           vn = -(p[FX.vx] * n.nx + p[FX.vy] * n.ny + p[FX.vz] * n.nz);
@@ -62,7 +72,7 @@ export class Replay {
   record(S, F) {
     if (S.length !== this.ns) this.clear();
     if (this.n && F[0] - this.data[this.#at(this.n - 1) + this.ns] < 1 / 75) return;
-    const i = this.n < this.cap ? this.n++ : (this.start = (this.start + 1) % this.cap, this.cap - 1),
+    const i = this.n < this.cap ? this.n++ : ((this.start = (this.start + 1) % this.cap), this.cap - 1),
       o = this.#at(i);
     this.data.set(S, o);
     this.data.set(F, o + this.ns);
@@ -129,7 +139,12 @@ export class Replay {
     g.mode = 'replay';
     // find starten på det seneste løb, højst 14 s tilbage
     let i = this.n - 1;
-    while (i > 0 && this.t1 - this.t(i) < 14 && Math.hypot(...[0, 1, 2].map((q) => this.data[this.#at(i) + q] - this.data[this.#at(i - 1) + q])) < 2.2) i--;
+    while (
+      i > 0 &&
+      this.t1 - this.t(i) < 14 &&
+      Math.hypot(...[0, 1, 2].map((q) => this.data[this.#at(i) + q] - this.data[this.#at(i - 1) + q])) < 2.2
+    )
+      i--;
     this.in = this.t(i);
     this.out = this.t1;
     this.seek(this.in);
@@ -201,7 +216,13 @@ export class Replay {
           n = K[Math.min(K.length - 1, j + 1)];
         return n.t > p.t && p !== K[j] && n !== K[j] ? (n.p[q] - p.p[q]) / (n.t - p.t) : 0;
       },
-      P = [0, 1, 2].map((q) => (2 * u3 - 3 * u2 + 1) * a.p[q] + (u3 - 2 * u2 + u) * d * tan(i, q) + (3 * u2 - 2 * u3) * b.p[q] + (u3 - u2) * d * tan(Math.min(K.length - 1, i + 1), q));
+      P = [0, 1, 2].map(
+        (q) =>
+          (2 * u3 - 3 * u2 + 1) * a.p[q] +
+          (u3 - 2 * u2 + u) * d * tan(i, q) +
+          (3 * u2 - 2 * u3) * b.p[q] +
+          (u3 - u2) * d * tan(Math.min(K.length - 1, i + 1), q),
+      );
     cam.position.set(...P);
     const s = u2 * (3 - 2 * u);
     cam.quaternion.fromArray(a.q).slerp(_q.fromArray(b.q), s);
@@ -285,21 +306,42 @@ export class Replay {
       r = g.renderer,
       dur = (this.out - this.in) / this.speed,
       N = Math.max(2, Math.floor(dur * fps)),
-      old = { ratio: r.getPixelRatio(), size: r.getSize(new Vector2()), aspect: g.camera.aspect, playing: this.playing, time: this.time };
+      old = {
+        ratio: r.getPixelRatio(),
+        size: r.getSize(new Vector2()),
+        aspect: g.camera.aspect,
+        playing: this.playing,
+        time: this.time,
+      };
     this.playing = false;
     this.busy = true;
     try {
-      const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: w, height: h, bitrate: 24e6 });
+      const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], {
+        width: w,
+        height: h,
+        bitrate: 24e6,
+      });
       if (!codec) throw new Error('This browser cannot make videos. Use Chrome.');
       const mp4 = codec !== 'vp8',
-        output = new Output({ format: mp4 ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(), target: new BufferTarget() });
+        output = new Output({
+          format: mp4 ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(),
+          target: new BufferTarget(),
+        });
       r.setPixelRatio(1);
       r.setSize(w, h, false);
       g.camera.aspect = w / h;
-      const src = new CanvasSource(r.domElement, { codec, bitrate: Math.round((w * h * fps) / 5.2), keyFrameInterval: 2 });
+      const src = new CanvasSource(r.domElement, {
+        codec,
+        bitrate: Math.round((w * h * fps) / 5.2),
+        keyFrameInterval: 2,
+      });
       output.addVideoTrack(src, { frameRate: fps });
       // lyd
-      const acodec = await getFirstEncodableAudioCodec(mp4 ? ['aac', 'opus'] : ['opus'], { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 });
+      const acodec = await getFirstEncodableAudioCodec(mp4 ? ['aac', 'opus'] : ['opus'], {
+        numberOfChannels: 2,
+        sampleRate: 48000,
+        bitrate: 192000,
+      });
       let asrc = null,
         fxs = null,
         actx = null;
@@ -341,7 +383,17 @@ export class Replay {
       }
       await output.finalize();
       onProgress(1);
-      return { blob: new Blob([output.target.buffer], { type: mp4 ? 'video/mp4' : 'video/webm' }), ext: mp4 ? 'mp4' : 'webm', codec, acodec, frames: N, w, h, fps, sek: N / fps };
+      return {
+        blob: new Blob([output.target.buffer], { type: mp4 ? 'video/mp4' : 'video/webm' }),
+        ext: mp4 ? 'mp4' : 'webm',
+        codec,
+        acodec,
+        frames: N,
+        w,
+        h,
+        fps,
+        sek: N / fps,
+      };
     } finally {
       r.setPixelRatio(old.ratio);
       r.setSize(old.size.x, old.size.y, false);
@@ -362,7 +414,17 @@ export class Replay {
     const u = new Uint8Array(out.buffer);
     let s = '';
     for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
-    return JSON.stringify({ format: 'skispil-replay', version: 1, gear: this.g.gear, rider: this.g.cfg[this.g.gear], look: this.g.look, map: this.g.map, ns: this.ns, keys: this.keys, data: btoa(s) });
+    return JSON.stringify({
+      format: 'skispil-replay',
+      version: 1,
+      gear: this.g.gear,
+      rider: this.g.cfg[this.g.gear],
+      look: this.g.look,
+      map: this.g.map,
+      ns: this.ns,
+      keys: this.keys,
+      data: btoa(s),
+    });
   }
   fromFile(o) {
     if (o?.format !== 'skispil-replay') throw new Error('The file is not a replay.');

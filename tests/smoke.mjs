@@ -6,7 +6,12 @@ import { open } from './web.mjs';
 const t0 = Date.now(),
   tid = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`,
   // ?kold springer det usynlige løb under indlæsningen over. Det gør kun de første billeder hurtigere, og uden grafikkort tager det flere minutter
-  { page, log, close } = await open({ w: 960, h: 540, url: new URL('../dist/index.html?kold', import.meta.url).href, bane: 'egen' });
+  { page, log, close } = await open({
+    w: 960,
+    h: 540,
+    url: new URL('../dist/index.html?kold', import.meta.url).href,
+    bane: 'egen',
+  });
 page.setDefaultTimeout(240000);
 let fejl = 0;
 const say = (ok, navn, txt = '') => {
@@ -39,7 +44,11 @@ if (klar) {
       window.step(1 / 60);
       return { m: -g.sim.rider.com.z - fra, styrt: g.sim.ctrl.crashed };
     }, navn);
-    say(!r.styrt && r.m > 15, `kør fra ${navn}`, r.styrt ? `styrt efter ${r.m.toFixed(0)} m` : `${r.m.toFixed(0)} m på 6 sekunder`);
+    say(
+      !r.styrt && r.m > 15,
+      `kør fra ${navn}`,
+      r.styrt ? `styrt efter ${r.m.toFixed(0)} m` : `${r.m.toFixed(0)} m på 6 sekunder`,
+    );
   }
   if (process.argv[2]) await page.screenshot({ path: process.argv[2] });
 }

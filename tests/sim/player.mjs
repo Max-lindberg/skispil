@@ -1,6 +1,15 @@
 // "Spilleren" i prøverne. Uden afhængigheder, så den kan bruges både i Node og inde i Chrome.
 /** Pindens stilling i windup. Kastet er den modsatte. */
-export const WIND = { spin: [-1, 0], left: [1, 0], back: [0, 1], front: [0, -1], cork: [-0.75, 0.7], corkF: [-0.75, -0.7], pop: [0, 0], none: [0, 0] };
+export const WIND = {
+  spin: [-1, 0],
+  left: [1, 0],
+  back: [0, 1],
+  front: [0, -1],
+  cork: [-0.75, 0.7],
+  corkF: [-0.75, -0.7],
+  pop: [0, 0],
+  none: [0, 0],
+};
 
 /**
  * En "spiller", der vrider op på vej mod kanten, slipper `tau` sekunder før den, holder pinden i svævet og slipper alt ved landingen.
@@ -19,7 +28,8 @@ export function thrower(dir, tau, amp = 1, X = {}) {
       if (K && lip.t < tau) {
         state = 'throw';
         f.t0 = s.time;
-      } else return K && lip.t < (X.wind ?? 1.4) ? { tx: w[0] * amp, ty: w[1] * amp, crouch: dir === 'pop' ? 1 : 0 } : {};
+      } else
+        return K && lip.t < (X.wind ?? 1.4) ? { tx: w[0] * amp, ty: w[1] * amp, crouch: dir === 'pop' ? 1 : 0 } : {};
     }
     if (state === 'throw') {
       if (!c.grounded) air = Math.max(air, c.airT);
@@ -93,7 +103,9 @@ export function folder(dir, tau, amp, fold, X = {}) {
         t = fl(c.travel.clone()),
         w = r.L.dot(ax) / (3.3 * r.inertiK),
         e = Math.atan2(sk.clone().cross(t).dot(ax), sk.dot(t)) - w * (T - 0.02);
-      passer = T < 0.45 + Math.PI / Math.max(2, Math.abs(r.wb.dot(ax))) && Math.abs(e - Math.round(e / Math.PI) * Math.PI) < 0.3; // han holder den længst muligt og slipper, sidste gang skiene kommer til at passe
+      passer =
+        T < 0.45 + Math.PI / Math.max(2, Math.abs(r.wb.dot(ax))) &&
+        Math.abs(e - Math.round(e / Math.PI) * Math.PI) < 0.3; // han holder den længst muligt og slipper, sidste gang skiene kommer til at passe
     }
     if (passer && a - log.fra >= (X.mindst ?? 0.25)) klar ??= a;
     if (!X.hold && ((klar !== null && a >= klar + (X.fejl ?? 0)) || T < (X.senest ?? 0.42))) {

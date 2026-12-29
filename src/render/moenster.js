@@ -1,4 +1,11 @@
-import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping, UnsignedByteType } from 'three';
+import {
+  DataArrayTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RGBAFormat,
+  RepeatWrapping,
+  UnsignedByteType,
+} from 'three';
 
 /**
  * Trykte stoffer: woodland, grunge, egeløv og sten. Hvert mønster er en flise, der kan gentages uden kant og dækker 62 × 62 cm stof.
@@ -127,7 +134,12 @@ const TEGN = {
     const a = stoej(6, 9, 31, 3),
       b = stoej(6, 9, 77, 3),
       lag = (fx, fy, s) => vrid(stoej(fx, fy, s, 4, 0.46), a, b, 0.085);
-    return saml(maske(lag(3, 6, 5), 0.42, 26), maske(lag(3, 6, 12), 0.3, 26), maske(lag(4, 9, 23), 0.2, 26), stoej(60, 60, 3, 2).map((v) => 0.5 + v * 0.09));
+    return saml(
+      maske(lag(3, 6, 5), 0.42, 26),
+      maske(lag(3, 6, 12), 0.3, 26),
+      maske(lag(4, 9, 23), 0.2, 26),
+      stoej(60, 60, 3, 2).map((v) => 0.5 + v * 0.09),
+    );
   },
   /** Mørkt og slidt som våd bark: lyse, lodrette stænk samlet i klatter på 10-20 cm, og næsten sort jord imellem. */
   grunge() {
@@ -135,7 +147,12 @@ const TEGN = {
       jord = plus(stoej(44, 17, 9, 3, 0.62), 1, klat, 0.85),
       staenk = plus(stoej(60, 23, 17, 3, 0.62), 1, klat, 1.15),
       glimt = plus(stoej(84, 34, 29, 2, 0.6), 1, klat, 1.15);
-    return saml(maske(jord, 0.46, 5), maske(staenk, 0.2, 6), maske(glimt, 0.07, 7), stoej(70, 36, 53, 3, 0.62).map((v) => 0.5 + v * 0.55));
+    return saml(
+      maske(jord, 0.46, 5),
+      maske(staenk, 0.2, 6),
+      maske(glimt, 0.07, 7),
+      stoej(70, 36, 53, 3, 0.62).map((v) => 0.5 + v * 0.55),
+    );
   },
   /** Klippe: lag på lag af grå og sandfarvet sten med mørke revner. */
   sten() {
@@ -143,7 +160,12 @@ const TEGN = {
       b = stoej(5, 7, 67, 3),
       R = vrid(stoej(5, 11, 71, 5, 0.55), a, b, 0.09),
       revne = R.map((v, i) => -Math.abs(v + a[i] * 0.12));
-    return saml(maske(vrid(stoej(4, 10, 73, 5, 0.6), a, b, 0.07), 0.34, 11), maske(vrid(stoej(4, 9, 79, 5, 0.6), b, a, 0.07), 0.22, 11), maske(revne, 0.13, 60), stoej(26, 60, 83, 4, 0.6).map((v) => 0.5 + v * 0.42));
+    return saml(
+      maske(vrid(stoej(4, 10, 73, 5, 0.6), a, b, 0.07), 0.34, 11),
+      maske(vrid(stoej(4, 9, 79, 5, 0.6), b, a, 0.07), 0.22, 11),
+      maske(revne, 0.13, 60),
+      stoej(26, 60, 83, 4, 0.6).map((v) => 0.5 + v * 0.42),
+    );
   },
   oak,
 };
@@ -254,20 +276,39 @@ function oak() {
         T.stroke();
       }
     });
-    if (dyb > 0) for (let i = 0; i < 4; i++) {
-      const j = 3 + Math.floor(R() * 10);
-      gren(x + p[j][0], y + p[j][1], a + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.6), l * (0.3 + R() * 0.25), p[j][2] * 0.5, dyb - 1);
-    }
+    if (dyb > 0)
+      for (let i = 0; i < 4; i++) {
+        const j = 3 + Math.floor(R() * 10);
+        gren(
+          x + p[j][0],
+          y + p[j][1],
+          a + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.6),
+          l * (0.3 + R() * 0.25),
+          p[j][2] * 0.5,
+          dyb - 1,
+        );
+      }
   };
-  for (const [x, y, a, l, b] of [[120, 980, -1.25, 1150, 40], [640, 1010, -1.75, 1000, 30], [900, 300, -2.5, 700, 24], [420, 420, 0.4, 620, 20]]) gren(x, y, a, l, b, 2);
+  for (const [x, y, a, l, b] of [
+    [120, 980, -1.25, 1150, 40],
+    [640, 1010, -1.75, 1000, 30],
+    [900, 300, -2.5, 700, 24],
+    [420, 420, 0.4, 620, 20],
+  ])
+    gren(x, y, a, l, b, 2);
   /** Et egeblad: bugtet kant, midterribbe, sideribber og en mørk halvdel. */
   const blad = (x, y, a, l, farve, lys) => {
     const n = 34,
-      kant = (s) => Array.from({ length: n + 1 }, (_, i) => {
-        const t = i / n,
-          w = 0.3 * Math.sin(Math.PI * t ** 0.82) ** 0.75 * (0.66 + 0.34 * Math.sin(t * 21 + (s > 0 ? 0.6 : 1.5))) * (1 - 0.12 * t);
-        return [s * w * l, -t * l];
-      }),
+      kant = (s) =>
+        Array.from({ length: n + 1 }, (_, i) => {
+          const t = i / n,
+            w =
+              0.3 *
+              Math.sin(Math.PI * t ** 0.82) ** 0.75 *
+              (0.66 + 0.34 * Math.sin(t * 21 + (s > 0 ? 0.6 : 1.5))) *
+              (1 - 0.12 * t);
+          return [s * w * l, -t * l];
+        }),
       H = kant(1),
       V = kant(-1),
       form = (g, S) => {
@@ -294,10 +335,11 @@ function oak() {
       T.beginPath();
       T.moveTo(0, l * 0.12);
       T.lineTo(0, -l * 0.96);
-      for (let i = 1; i < 5; i++) for (const s of [-1, 1]) {
-        T.moveTo(0, -l * (i * 0.18 - 0.04));
-        T.lineTo(s * l * 0.17, -l * (i * 0.18 + 0.08));
-      }
+      for (let i = 1; i < 5; i++)
+        for (const s of [-1, 1]) {
+          T.moveTo(0, -l * (i * 0.18 - 0.04));
+          T.lineTo(s * l * 0.17, -l * (i * 0.18 + 0.08));
+        }
       T.stroke();
     });
   };
@@ -305,7 +347,15 @@ function oak() {
     const x = R() * N,
       y = R() * N;
     // løvet sidder i klynger
-    for (let k = 0, m = 1 + Math.floor(R() * 3); k < m; k++) blad(x + (R() - 0.5) * 90, y + (R() - 0.5) * 90, R() * 6.283, 60 + R() * 88, R() < 0.62 ? 1 : R() < 0.55 ? 3 : 2, 105 + Math.floor(R() * 70));
+    for (let k = 0, m = 1 + Math.floor(R() * 3); k < m; k++)
+      blad(
+        x + (R() - 0.5) * 90,
+        y + (R() - 0.5) * 90,
+        R() * 6.283,
+        60 + R() * 88,
+        R() < 0.62 ? 1 : R() < 0.55 ? 3 : 2,
+        105 + Math.floor(R() * 70),
+      );
   }
   const f = F.getImageData(0, 0, N, N).data,
     t = T.getImageData(0, 0, N, N).data,
@@ -325,7 +375,16 @@ const klar = new Set();
 export function moenstre() {
   if (!tex) {
     tex = new DataArrayTexture(new Uint8Array(N * N * 4 * 4), N, N, 4);
-    Object.assign(tex, { format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: 8 });
+    Object.assign(tex, {
+      format: RGBAFormat,
+      type: UnsignedByteType,
+      wrapS: RepeatWrapping,
+      wrapT: RepeatWrapping,
+      minFilter: LinearMipmapLinearFilter,
+      magFilter: LinearFilter,
+      generateMipmaps: true,
+      anisotropy: 8,
+    });
     tex.needsUpdate = true;
   }
   return tex;

@@ -31,10 +31,23 @@ const ev = run(
     each: (s) => {
       if (s.time < start || frames.length >= (X.n ?? 32)) return;
       const c = s.ctrl;
-      frames.push(frame(s, `${f(s.time - (spil.t0 < 1e8 ? spil.t0 : start))}s ${c.phase} ${f(c.load, 1)}g L${f(s.rider.L.length(), 0)} ${f(c.speed, 0)}m/s`));
+      frames.push(
+        frame(
+          s,
+          `${f(s.time - (spil.t0 < 1e8 ? spil.t0 : start))}s ${c.phase} ${f(c.load, 1)}g L${f(s.rider.L.length(), 0)} ${f(c.speed, 0)}m/s`,
+        ),
+      );
     },
     stop: () => frames.length >= (X.n ?? 32),
   },
 );
-console.log(ev.filter((e) => e.type !== 'spawn').map((e) => `${f(e.t)} ${e.type} ${e.why ?? ''} ${e.navn ?? ''} ${e.trick ? e.trick.text + ' kval ' + f(e.trick.quality) : ''}`).join('\n'));
+console.log(
+  ev
+    .filter((e) => e.type !== 'spawn')
+    .map(
+      (e) =>
+        `${f(e.t)} ${e.type} ${e.why ?? ''} ${e.navn ?? ''} ${e.trick ? e.trick.text + ' kval ' + f(e.trick.quality) : ''}`,
+    )
+    .join('\n'),
+);
 console.log(await sheet(frames, out, X.cols ?? 8));

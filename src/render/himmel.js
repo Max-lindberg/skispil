@@ -1,4 +1,23 @@
-import { BackSide, BufferAttribute, BufferGeometry, Camera, Color, GLSL3, HalfFloatType, LinearFilter, Mesh, NoBlending, RGBAFormat, RawShaderMaterial, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget } from 'three';
+import {
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  Camera,
+  Color,
+  GLSL3,
+  HalfFloatType,
+  LinearFilter,
+  Mesh,
+  NoBlending,
+  RGBAFormat,
+  RawShaderMaterial,
+  RepeatWrapping,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
+  WebGLRenderTarget,
+} from 'three';
 
 /**
  * Himlen. Skyerne er ægte rumfang: lyset følges ind gennem dem mod solen. Det er dyrt, så de regnes én gang pr. lysstemning og gemmes i en kuppel.
@@ -13,7 +32,8 @@ float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.3
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1,0)), f.x), mix(h2(i + vec2(0,1)), h2(i + vec2(1,1)), f.x), f.y); }
 float fb2(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n2(p); p = mat2(1.62, 1.18, -1.18, 1.62) * p + 11.3; a *= 0.5; } return s / 0.97; }
 vec3 retning(vec2 uv){ float a = (uv.x - 0.5) * 6.2831853, e = uv.y * uv.y * 1.5707963; return vec3(sin(a) * cos(e), sin(e), cos(a) * cos(e)); }`;
-const VS = 'in vec3 position; out vec2 uv; void main(){ uv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+const VS =
+    'in vec3 position; out vec2 uv; void main(){ uv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   HOVED = 'precision highp float; in vec2 uv; out vec4 ud;\n';
 
 // Skyerne: højder og afstande i kilometer over pisten
@@ -87,11 +107,26 @@ export class Himmel {
   constructor(renderer) {
     this.r = renderer;
     this.u = {
-      uTop: { value: new Color() }, uHor: { value: new Color() }, uSunC: { value: new Color() }, uSun: { value: new Vector3(0, 1, 0) }, uBaelte: { value: new Color(0, 0, 0) },
-      uTime: { value: 0 }, uNight: { value: 0 }, uDis: { value: 0.3 }, uDome: { value: null }, uNord: { value: null },
+      uTop: { value: new Color() },
+      uHor: { value: new Color() },
+      uSunC: { value: new Color() },
+      uSun: { value: new Vector3(0, 1, 0) },
+      uBaelte: { value: new Color(0, 0, 0) },
+      uTime: { value: 0 },
+      uNight: { value: 0 },
+      uDis: { value: 0.3 },
+      uDome: { value: null },
+      uNord: { value: null },
     };
     const T = (w, h) => {
-      const t = new WebGLRenderTarget(w, h, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false });
+      const t = new WebGLRenderTarget(w, h, {
+        type: HalfFloatType,
+        format: RGBAFormat,
+        minFilter: LinearFilter,
+        magFilter: LinearFilter,
+        depthBuffer: false,
+        generateMipmaps: false,
+      });
       t.texture.wrapS = RepeatWrapping;
       return t;
     };
@@ -99,9 +134,31 @@ export class Himmel {
     this.nord = T(640, 256);
     this.u.uDome.value = this.dome.texture;
     this.u.uNord.value = this.nord.texture;
-    this.uS = { uSun: this.u.uSun, uSunC: this.u.uSunC, uTop: this.u.uTop, uHor: this.u.uHor, uDaek: { value: 0.4 }, uSi: { value: 1 }, uNight: this.u.uNight, uBase: { value: 1.3 }, uTyk: { value: 1.5 }, uSeed: { value: 3 }, uSlør: { value: 0.6 }, uNed: { value: 0.2 } };
+    this.uS = {
+      uSun: this.u.uSun,
+      uSunC: this.u.uSunC,
+      uTop: this.u.uTop,
+      uHor: this.u.uHor,
+      uDaek: { value: 0.4 },
+      uSi: { value: 1 },
+      uNight: this.u.uNight,
+      uBase: { value: 1.3 },
+      uTyk: { value: 1.5 },
+      uSeed: { value: 3 },
+      uSlør: { value: 0.6 },
+      uNed: { value: 0.2 },
+    };
     this.uN = { uT: this.u.uTime, uK: { value: 1 } };
-    const pas = (fs, uniforms) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: VS, fragmentShader: HOVED + fs, uniforms, depthTest: false, depthWrite: false, blending: NoBlending });
+    const pas = (fs, uniforms) =>
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: VS,
+        fragmentShader: HOVED + fs,
+        uniforms,
+        depthTest: false,
+        depthWrite: false,
+        blending: NoBlending,
+      });
     this.mSky = pas(SKYER.replaceAll('uSlør', 'uSloer'), { ...this.uS, uSloer: this.uS.uSlør });
     this.mNord = pas(NORD, this.uN);
     this.cam = new Camera();
@@ -119,7 +176,8 @@ export class Himmel {
         depthTest: false,
         fog: false,
         uniforms: this.u,
-        vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
+        vertexShader:
+          'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
         fragmentShader: `varying vec3 vD; uniform vec3 uTop, uHor, uSunC, uSun, uBaelte; uniform float uTime, uNight, uDis; uniform sampler2D uDome, uNord;
           float h3(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
           vec3 stjerner(vec3 d, float n, float gr){ // små skiver i et net på himlen, med hver sin størrelse, farve og blinken
@@ -188,7 +246,14 @@ export class Himmel {
 }
 
 /** Luften mellem kameraet og fjeldene: tættest i dalen, og varm og lysende ind mod solen. Deles af alle materialer i scenen. */
-export const LUFT = { uLSol: { value: new Vector3(0, 1, 0) }, uLSolC: { value: new Vector3(1, 1, 1) }, uLTop: { value: new Vector3() }, uLB: { value: 0.0022 }, uLH: { value: 0 }, uLG: { value: 0.5 } };
+export const LUFT = {
+  uLSol: { value: new Vector3(0, 1, 0) },
+  uLSolC: { value: new Vector3(1, 1, 1) },
+  uLTop: { value: new Vector3() },
+  uLB: { value: 0.0022 },
+  uLH: { value: 0 },
+  uLG: { value: 0.5 },
+};
 export function luft(m) {
   if (!m || m.userData.luft || !m.isMeshStandardMaterial) return m;
   m.userData.luft = true;
@@ -197,15 +262,20 @@ export function luft(m) {
   m.onBeforeCompile = function (s, r) {
     f.call(this, s, r);
     Object.assign(s.uniforms, LUFT);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLSol, uLSolC, uLTop; uniform float uLB, uLH, uLG;').replace(
-      '#include <fog_fragment>',
-      `#ifdef USE_FOG
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uLSol, uLSolC, uLTop; uniform float uLB, uLH, uLG;',
+      )
+      .replace(
+        '#include <fog_fragment>',
+        `#ifdef USE_FOG
       { vec3 wd = (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float fd = length(wd); wd /= max(fd, 1e-4);
         float a = clamp((cameraPosition.y - uLH) * uLB, -1.5, 6.0), k = clamp(wd.y * fd * uLB, -6.0, 12.0), od = fogDensity * fd * exp(-a) * (abs(k) < 1e-3 ? 1.0 : (1.0 - exp(-k)) / k), f = 1.0 - exp(-od);
         float ph = max(dot(wd, uLSol), 0.0); vec3 c = mix(fogColor, uLTop, clamp(wd.y * 2.2, 0.0, 0.5)) + uLSolC * uLG * (0.55 * pow(ph, 5.0) + 0.75 * pow(ph, 26.0));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, c, f); }
       #endif`,
-    );
+      );
   };
   m.customProgramCacheKey = () => key;
   m.needsUpdate = true;

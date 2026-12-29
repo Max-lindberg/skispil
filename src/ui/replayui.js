@@ -18,7 +18,8 @@ export class ReplayUI {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     game.canvas.addEventListener('pointermove', (e) => {
-      if (this.root && e.buttons && rp.mode === 'free') rp.fly(0, { x: 0, y: 0, z: 0 }, e.movementX * 0.0035, e.movementY * 0.0035);
+      if (this.root && e.buttons && rp.mode === 'free')
+        rp.fly(0, { x: 0, y: 0, z: 0 }, e.movementX * 0.0035, e.movementY * 0.0035);
     });
     game.canvas.addEventListener(
       'wheel',
@@ -40,12 +41,39 @@ export class ReplayUI {
     this.ui.hud.classList.add('off');
     const R = this.rp,
       b = (t, f, o = {}) => h('button', { onclick: f, ...o }, t);
-    this.bar = h('div.bar', null, h('div.tr'), (this.rg = h('div.rg')), (this.kw = h('div')), (this.i1 = h('div.io', { title: 'Trim start' })), (this.i2 = h('div.io', { title: 'Trim end' })), (this.hd = h('div.hd')));
+    this.bar = h(
+      'div.bar',
+      null,
+      h('div.tr'),
+      (this.rg = h('div.rg')),
+      (this.kw = h('div')),
+      (this.i1 = h('div.io', { title: 'Trim start' })),
+      (this.i2 = h('div.io', { title: 'Trim end' })),
+      (this.hd = h('div.hd')),
+    );
     this.time = h('span.t');
     this.play = b('Pause', () => this.toggle(), { style: 'min-width:74px' });
     this.modes = h('div.g.uden-tast');
-    this.views = h('select', { 'aria-label': 'Camera', style: 'width:auto', onchange: (e) => ((this.g.cam.view = e.target.value), this.g.cam.reset()) }, Object.entries(VIEWS).map(([k, n]) => h('option', { value: k, selected: this.g.cam.view === k }, n)));
-    this.fov = h('input', { type: 'range', min: 12, max: 95, step: 1, 'aria-label': 'Zoom', oninput: (e) => ((R.free.fov = +e.target.value), this.sel && ((this.sel.fov = +e.target.value), (R.dirty = true))) });
+    this.views = h(
+      'select',
+      {
+        'aria-label': 'Camera',
+        style: 'width:auto',
+        onchange: (e) => ((this.g.cam.view = e.target.value), this.g.cam.reset()),
+      },
+      Object.entries(VIEWS).map(([k, n]) => h('option', { value: k, selected: this.g.cam.view === k }, n)),
+    );
+    this.fov = h('input', {
+      type: 'range',
+      min: 12,
+      max: 95,
+      step: 1,
+      'aria-label': 'Zoom',
+      oninput: (e) => (
+        (R.free.fov = +e.target.value),
+        this.sel && ((this.sel.fov = +e.target.value), (R.dirty = true))
+      ),
+    });
     this.trk = b('Look at the rider', () => ((R.track = !R.track), this.sync()));
     this.root = h(
       'div.rp',
@@ -56,7 +84,13 @@ export class ReplayUI {
         null,
         this.play,
         this.time,
-        h('div.g', null, [0.1, 0.25, 0.5, 1].map((s) => b(`${nf(s, s < 1 ? (s === 0.25 ? 2 : 1) : 0)}×`, () => ((R.speed = s), this.sync()), { 'data-s': s }))),
+        h(
+          'div.g',
+          null,
+          [0.1, 0.25, 0.5, 1].map((s) =>
+            b(`${nf(s, s < 1 ? (s === 0.25 ? 2 : 1) : 0)}×`, () => ((R.speed = s), this.sync()), { 'data-s': s }),
+          ),
+        ),
         this.modes,
         this.views,
         this.trk,
@@ -69,7 +103,11 @@ export class ReplayUI {
         b('Close', () => this.close()),
       ),
     );
-    this.fly = h('div.fly', { hidden: true }, 'Drag to look around · WASD to fly · Q and E for down and up · Shift is fast · K sets a camera point');
+    this.fly = h(
+      'div.fly',
+      { hidden: true },
+      'Drag to look around · WASD to fly · Q and E for down and up · Shift is fast · K sets a camera point',
+    );
     this.el.append(this.root, this.fly);
     this.#drag();
     this.sync();
@@ -106,7 +144,9 @@ export class ReplayUI {
     const R = this.rp;
     if (R.mode === 'follow') this.mode('free');
     this.sel = R.addKey();
-    this.ui.toast(`Camera point ${R.keys.length}. ${R.keys.length < 2 ? 'Skip ahead, move the camera and set another' : 'Choose Camera points to watch the ride'}`);
+    this.ui.toast(
+      `Camera point ${R.keys.length}. ${R.keys.length < 2 ? 'Skip ahead, move the camera and set another' : 'Choose Camera points to watch the ride'}`,
+    );
     this.sync();
   }
   #key(e) {
@@ -192,7 +232,23 @@ export class ReplayUI {
     if (!this.root) return;
     const R = this.rp;
     this.play.textContent = R.playing ? 'Pause' : 'Play';
-    this.modes.replaceChildren(...[['follow', 'Follow'], ['free', 'Free'], ['keys', 'Camera points']].map(([k, n]) => h('button', { className: R.mode === k ? 'sel' : '', disabled: k === 'keys' && !R.keys.length, onclick: () => this.mode(k) }, n)));
+    this.modes.replaceChildren(
+      ...[
+        ['follow', 'Follow'],
+        ['free', 'Free'],
+        ['keys', 'Camera points'],
+      ].map(([k, n]) =>
+        h(
+          'button',
+          {
+            className: R.mode === k ? 'sel' : '',
+            disabled: k === 'keys' && !R.keys.length,
+            onclick: () => this.mode(k),
+          },
+          n,
+        ),
+      ),
+    );
     this.views.hidden = R.mode !== 'follow';
     this.trk.hidden = R.mode === 'follow';
     this.trk.className = R.track ? 'sel' : '';
@@ -201,7 +257,9 @@ export class ReplayUI {
     if (this.sel) this.fov.value = this.sel.fov;
     else this.fov.value = R.free.fov;
     for (const b of this.root.querySelectorAll('[data-s]')) b.className = +b.dataset.s === R.speed ? 'sel' : '';
-    this.kw.replaceChildren(...R.keys.map((k) => h('div.ky' + (k === this.sel ? '.sel' : ''), { style: `left:${this.x(k.t)}%` })));
+    this.kw.replaceChildren(
+      ...R.keys.map((k) => h('div.ky' + (k === this.sel ? '.sel' : ''), { style: `left:${this.x(k.t)}%` })),
+    );
     this.i1.style.left = `calc(${this.x(R.in)}% - 9px)`;
     this.i2.style.left = `${this.x(R.out)}%`;
     this.rg.style.left = `${this.x(R.in)}%`;
@@ -240,14 +298,40 @@ export class ReplayUI {
     const p = h('i'),
       st = h('span', null, `${nf((R.out - R.in) / R.speed, 1)} seconds at 60 frames per second, with sound`),
       go = h('button.hot', { onclick: () => run() }, 'Make video'),
-      sz = h('select', { onchange: (e) => (size = e.target.value) }, [['1920x1080', '1080p'], ['2560x1440', '1440p'], ['3840x2160', '4K'], ['1080x1920', 'Vertical for phones']].map(([v, n]) => h('option', { value: v }, n))),
-      box = h('div.box', null, h('div', null, h('h2', null, 'Make video'), st, sz, h('div.prog', null, p), h('div.row', null, go, h('button', { onclick: () => ((stop = true), R.busy || box.remove()) }, 'Close'))));
+      sz = h(
+        'select',
+        { onchange: (e) => (size = e.target.value) },
+        [
+          ['1920x1080', '1080p'],
+          ['2560x1440', '1440p'],
+          ['3840x2160', '4K'],
+          ['1080x1920', 'Vertical for phones'],
+        ].map(([v, n]) => h('option', { value: v }, n)),
+      ),
+      box = h(
+        'div.box',
+        null,
+        h(
+          'div',
+          null,
+          h('h2', null, 'Make video'),
+          st,
+          sz,
+          h('div.prog', null, p),
+          h('div.row', null, go, h('button', { onclick: () => ((stop = true), R.busy || box.remove()) }, 'Close')),
+        ),
+      );
     this.el.append(box);
     const run = async () => {
       go.disabled = sz.disabled = true;
       const [w, hh] = size.split('x').map(Number);
       try {
-        const v = await R.video({ w, h: hh, stop: () => stop, onProgress: (k) => ((p.style.width = `${k * 100}%`), (st.textContent = `${nf(k * 100)} % done`)) });
+        const v = await R.video({
+          w,
+          h: hh,
+          stop: () => stop,
+          onProgress: (k) => ((p.style.width = `${k * 100}%`), (st.textContent = `${nf(k * 100)} % done`)),
+        });
         if (v) {
           this.lastVideo = v;
           download(`crab-park-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${v.ext}`, v.blob);

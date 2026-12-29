@@ -6,7 +6,12 @@ import { defaults } from '../../src/core/config.js';
 import * as Input from '../../src/input.js';
 
 export const J = await loadJolt();
-export const newSim = (o = {}) => new Sim(J, { rider: defaultRider(o.gear ?? 'ski'), tweaks: { ...defaults(), ...(o.tw ?? {}) }, ...(o.map ? { map: o.map } : {}) });
+export const newSim = (o = {}) =>
+  new Sim(J, {
+    rider: defaultRider(o.gear ?? 'ski'),
+    tweaks: { ...defaults(), ...(o.tw ?? {}) },
+    ...(o.map ? { map: o.map } : {}),
+  });
 
 /** Folden kommer af pindene, præcis som i spillet. Så kan en spiller i prøverne også folde ved et uheld. */
 const foldAf = Input.foldAf ?? (() => 0);
@@ -34,13 +39,22 @@ export function run(sim, T, script, { stop, each, every = 1 / 60 } = {}) {
 
 export { WIND, folder, pinde, thrower } from './player.mjs';
 import { thrower } from './player.mjs';
-export const spawnOf = (sim, navn, X = {}) => ({ ...sim.terrain.map.spawns.find((s) => s.navn === navn), ...(X.v !== undefined ? { v: X.v } : {}), ...(X.s !== undefined ? { s: X.s } : {}), ...(X.x !== undefined ? { x: X.x } : {}) });
+export const spawnOf = (sim, navn, X = {}) => ({
+  ...sim.terrain.map.spawns.find((s) => s.navn === navn),
+  ...(X.v !== undefined ? { v: X.v } : {}),
+  ...(X.s !== undefined ? { s: X.s } : {}),
+  ...(X.x !== undefined ? { x: X.x } : {}),
+});
 
 /** Ét kast fra et startpunkt til landingen er stået (eller styrtet). */
 export function kast(sim, sp, dir, tau, amp = 1, X = {}) {
   sim.respawn(sp);
   const spil = thrower(dir, tau, amp, X);
-  const ev = run(sim, X.T ?? 16, spil, { stop: (s, t, e) => e.some((x) => x.type === 'crash') || (e.some((x) => x.type === 'land' && x.trick.air > 0.6) && s.ctrl.landT > 1.2) });
+  const ev = run(sim, X.T ?? 16, spil, {
+    stop: (s, t, e) =>
+      e.some((x) => x.type === 'crash') ||
+      (e.some((x) => x.type === 'land' && x.trick.air > 0.6) && s.ctrl.landT > 1.2),
+  });
   const land = ev.find((e) => e.type === 'land' && e.trick.air > 0.6),
     cr = ev.find((e) => e.type === 'crash'),
     b = ev.find((e) => e.type === 'bail');
@@ -55,4 +69,17 @@ export function status(sim) {
 export { DT, emptyInput };
 
 /** Tom, jævn bakke til sneprøver: ingen hop eller rails at ramme. */
-export const bakke = (grader = 20, half = 200) => ({ format: 'skispil-bane', version: 1, name: 'prøve', seed: 3, pisteHalf: half, powder: 0.42, profile: [[0, grader], [900, grader]], spawns: [{ navn: 'Start', x: 0, s: 10, v: 8 }], objects: [] });
+export const bakke = (grader = 20, half = 200) => ({
+  format: 'skispil-bane',
+  version: 1,
+  name: 'prøve',
+  seed: 3,
+  pisteHalf: half,
+  powder: 0.42,
+  profile: [
+    [0, grader],
+    [900, grader],
+  ],
+  spawns: [{ navn: 'Start', x: 0, s: 10, v: 8 }],
+  objects: [],
+});

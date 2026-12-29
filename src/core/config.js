@@ -4,11 +4,35 @@
  */
 export const TWEAKS = {
   // Kroppens kræfter
-  muscle: { v: 1, min: 0.4, max: 2, step: 0.05, g: 'Body', navn: 'Muscle strength', hjælp: 'How much torque the joints can pull with' },
-  throwPower: { v: 1, min: 0.3, max: 2, step: 0.05, g: 'Body', navn: 'Throw power', hjælp: 'Upper body strength in windup and throw' },
+  muscle: {
+    v: 1,
+    min: 0.4,
+    max: 2,
+    step: 0.05,
+    g: 'Body',
+    navn: 'Muscle strength',
+    hjælp: 'How much torque the joints can pull with',
+  },
+  throwPower: {
+    v: 1,
+    min: 0.3,
+    max: 2,
+    step: 0.05,
+    g: 'Body',
+    navn: 'Throw power',
+    hjælp: 'Upper body strength in windup and throw',
+  },
   popPower: { v: 1, min: 0.4, max: 1.8, step: 0.05, g: 'Body', navn: 'Leg spring' },
   twistRange: { v: 1, min: 0.5, max: 1.3, step: 0.05, g: 'Body', navn: 'Twist flexibility' },
-  gripForce: { v: 1, min: 0.2, max: 3, step: 0.05, g: 'Body', navn: 'Grip strength', hjælp: 'How hard the hand holds on to the ski' },
+  gripForce: {
+    v: 1,
+    min: 0.2,
+    max: 3,
+    step: 0.05,
+    g: 'Body',
+    navn: 'Grip strength',
+    hjælp: 'How hard the hand holds on to the ski',
+  },
   // Hjælp
   balance: {
     v: 1,
@@ -65,7 +89,16 @@ export const STANCE = {
 export const SKIS = {
   park: { navn: 'Park skis', length: 1.78, tip: 0.122, waist: 0.092, tail: 0.119, flex: 1, rocker: 3, mass: 1.75 },
   pow: { navn: 'Powder skis', length: 1.86, tip: 0.146, waist: 0.118, tail: 0.14, flex: 0.85, rocker: 6, mass: 2.1 },
-  carve: { navn: 'Carving skis', length: 1.68, tip: 0.122, waist: 0.072, tail: 0.104, flex: 1.5, rocker: 0.5, mass: 2.2 },
+  carve: {
+    navn: 'Carving skis',
+    length: 1.68,
+    tip: 0.122,
+    waist: 0.072,
+    tail: 0.104,
+    flex: 1.5,
+    rocker: 0.5,
+    mass: 2.2,
+  },
   noodle: { navn: 'Noodle skis', length: 1.74, tip: 0.126, waist: 0.096, tail: 0.124, flex: 0.5, rocker: 4, mass: 1.6 },
 };
 export const BOARDS = {

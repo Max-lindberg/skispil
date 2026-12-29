@@ -11,5 +11,7 @@ for (const dir of dirs.split(','))
     const info = T
       ? `${(T.text || '-').padEnd(18)} spin ${f(T.spinRaw, 0).padStart(5)} flip ${f(T.flipRaw, 0).padStart(5)} luft ${f(T.air)} L ${f(T.L, 1).padStart(5)} skæv ${f(T.tilt, 0).padStart(3)} side ${f(T.side, 0).padStart(4)} frem ${f(T.fwd, 0).padStart(4)} fejl ${f((T.Lerr / Math.max(1, T.L)) * 100, 1).padStart(4)}% dist ${f(T.dist, 1)}`
       : 'intet';
-    console.log(`${gear} ${spot.padEnd(6)} ${dir.padEnd(5)}${amp.padStart(4)} ${f(tau)} v${f(q.v, 1).padStart(5)} ${info} ${q.land ? 'LANDET ' : 'styrt ' + q.why} ${f(T?.quality)}${T?.grabs?.length ? ' ' + T.grabs.map((g) => g.navn + ' ' + f(g.t)).join(',') : ''}`);
+    console.log(
+      `${gear} ${spot.padEnd(6)} ${dir.padEnd(5)}${amp.padStart(4)} ${f(tau)} v${f(q.v, 1).padStart(5)} ${info} ${q.land ? 'LANDET ' : 'styrt ' + q.why} ${f(T?.quality)}${T?.grabs?.length ? ' ' + T.grabs.map((g) => g.navn + ' ' + f(g.t)).join(',') : ''}`,
+    );
   }

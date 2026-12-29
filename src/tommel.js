@@ -111,5 +111,15 @@ export function felter(v, h, knap, vendt = false) {
     [bx, by] = ret(h.x, h.y),
     [lx, ly] = pind(ax, ay, 1.3),
     [rx, ry] = pind(bx, by);
-  return { lean: lx, fore: -ly, tx: rx, ty: ry * (vendt ? 1 : -1), fold: foldAf(lodret(-ay), lodret(-by)), crouch: knap.pop, handL: knap.handL, handR: knap.handR, brake: knap.brake };
+  return {
+    lean: lx,
+    fore: -ly,
+    tx: rx,
+    ty: ry * (vendt ? 1 : -1),
+    fold: foldAf(lodret(-ay), lodret(-by)),
+    crouch: knap.pop,
+    handL: knap.handL,
+    handR: knap.handR,
+    brake: knap.brake,
+  };
 }

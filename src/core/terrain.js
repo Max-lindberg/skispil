@@ -16,12 +16,56 @@ export const KICKERS = {
     landLen: 12,
     landWidth: 9,
   },
-  M: { navn: 'Medium', angle: 20, radius: 18, straight: 2.0, width: 5.5, gap: 9, drop: 0.4, deck: 6, land: 29, landLen: 20, landWidth: 14 },
-  L: { navn: 'Large', angle: 26, radius: 27, straight: 2.6, width: 7, gap: 16, drop: 0.7, deck: 7, land: 33, landLen: 32, landWidth: 18 },
-  XXL: { navn: 'XXL', angle: 31, radius: 40, straight: 3.6, width: 9.5, gap: 25, drop: 1.0, deck: 8, land: 37, landLen: 55, landWidth: 24 },
+  M: {
+    navn: 'Medium',
+    angle: 20,
+    radius: 18,
+    straight: 2.0,
+    width: 5.5,
+    gap: 9,
+    drop: 0.4,
+    deck: 6,
+    land: 29,
+    landLen: 20,
+    landWidth: 14,
+  },
+  L: {
+    navn: 'Large',
+    angle: 26,
+    radius: 27,
+    straight: 2.6,
+    width: 7,
+    gap: 16,
+    drop: 0.7,
+    deck: 7,
+    land: 33,
+    landLen: 32,
+    landWidth: 18,
+  },
+  XXL: {
+    navn: 'XXL',
+    angle: 31,
+    radius: 40,
+    straight: 3.6,
+    width: 9.5,
+    gap: 25,
+    drop: 1.0,
+    deck: 8,
+    land: 37,
+    landLen: 55,
+    landWidth: 24,
+  },
 };
 
-export const RAIL_SHAPES = { flat: 'Straight', down: 'Down', kink: 'Kink', dfd: 'Down-flat-down', rainbow: 'Rainbow', curve: 'Curve', long: 'Long tube' };
+export const RAIL_SHAPES = {
+  flat: 'Straight',
+  down: 'Down',
+  kink: 'Kink',
+  dfd: 'Down-flat-down',
+  rainbow: 'Rainbow',
+  curve: 'Curve',
+  long: 'Long tube',
+};
 
 export const DEFAULT_MAP = {
   format: 'skispil-bane',
@@ -70,11 +114,71 @@ export const DEFAULT_MAP = {
     { type: 'kicker', size: 'XXL', x: 12, s: 268, yaw: 0 },
     { type: 'rail', shape: 'flat', profile: 'box', w: 0.42, len: 7, h: 0.42, x: -8, s: 44, yaw: 0, ramp: true },
     { type: 'rail', shape: 'flat', profile: 'tube', w: 0.11, len: 8, h: 0.5, x: -16, s: 44, yaw: 0, ramp: true },
-    { type: 'rail', shape: 'down', profile: 'tube', w: 0.12, len: 11, h: 1.0, h2: 0.55, x: -8, s: 88, yaw: 0, ramp: true },
-    { type: 'rail', shape: 'rainbow', profile: 'box', w: 0.34, len: 9, h: 0.45, arc: 0.55, x: -17, s: 90, yaw: 0, ramp: true },
-    { type: 'rail', shape: 'kink', profile: 'tube', w: 0.12, len: 14, h: 1.0, h2: 0.6, x: -8, s: 136, yaw: 0, ramp: true },
-    { type: 'rail', shape: 'curve', profile: 'box', w: 0.38, len: 11, h: 0.5, bend: 38, x: -24, s: 138, yaw: 0, ramp: true }, // til side for den linje, man ruller ad fra «Rails»: i 16 m/s er kurven for skarp til at tage uden at styre
-    { type: 'rail', shape: 'down', profile: 'tube', w: 0.12, len: 18, h: 1.2, h2: 0.7, x: -11, s: 200, yaw: 0, ramp: true },
+    {
+      type: 'rail',
+      shape: 'down',
+      profile: 'tube',
+      w: 0.12,
+      len: 11,
+      h: 1.0,
+      h2: 0.55,
+      x: -8,
+      s: 88,
+      yaw: 0,
+      ramp: true,
+    },
+    {
+      type: 'rail',
+      shape: 'rainbow',
+      profile: 'box',
+      w: 0.34,
+      len: 9,
+      h: 0.45,
+      arc: 0.55,
+      x: -17,
+      s: 90,
+      yaw: 0,
+      ramp: true,
+    },
+    {
+      type: 'rail',
+      shape: 'kink',
+      profile: 'tube',
+      w: 0.12,
+      len: 14,
+      h: 1.0,
+      h2: 0.6,
+      x: -8,
+      s: 136,
+      yaw: 0,
+      ramp: true,
+    },
+    {
+      type: 'rail',
+      shape: 'curve',
+      profile: 'box',
+      w: 0.38,
+      len: 11,
+      h: 0.5,
+      bend: 38,
+      x: -24,
+      s: 138,
+      yaw: 0,
+      ramp: true,
+    }, // til side for den linje, man ruller ad fra «Rails»: i 16 m/s er kurven for skarp til at tage uden at styre
+    {
+      type: 'rail',
+      shape: 'down',
+      profile: 'tube',
+      w: 0.12,
+      len: 18,
+      h: 1.2,
+      h2: 0.7,
+      x: -11,
+      s: 200,
+      yaw: 0,
+      ramp: true,
+    },
     { type: 'kicker', size: 'S', x: 28, s: 34, yaw: 0 }, // øverst til højre, hvor farten passer til den. Nede ved s 240 kom man med 90 km/t og ramte siden af den
   ],
 };
@@ -113,20 +217,39 @@ export class Terrain {
     const O = map.objects,
       bakke = (x, s) => this.base(x, s);
     this.#spande([], []);
-    const F = O.flatMap((o) => (o.type === 'bord' ? [bygBord(o, bakke)] : o.type === 'kuppel' ? [bygKuppel(o, bakke)] : []));
+    const F = O.flatMap((o) =>
+      o.type === 'bord' ? [bygBord(o, bakke)] : o.type === 'kuppel' ? [bygKuppel(o, bakke)] : [],
+    );
     this.#spande(F, []);
-    const L = O.filter((o) => o.type === 'laebe').map((o) => bygLaebe(o, bakke, (x, s) => this.bund(x, s), (x, s) => (this.bund(x, s), this.gr)));
+    const L = O.filter((o) => o.type === 'laebe').map((o) =>
+      bygLaebe(
+        o,
+        bakke,
+        (x, s) => this.bund(x, s),
+        (x, s) => (this.bund(x, s), this.gr),
+      ),
+    );
     for (const k of L) {
       // afsættet hører til det bord, det står op ad, og skærer kun i det
       this.bund(k.o.x + k.n * 0.4, k.o.s + k.c * 0.4);
       k.gr = this.gr;
       // det bord, der ligger bag kanten, bestemmer, hvor langt der er til knækket
       const [bx, bs] = [k.o.x + k.n * 1.5, k.o.s + k.c * 1.5],
-        b = F.filter((q) => q.type === 'bord').map((q) => [q, sted(q, q.kn, q.midt)]).filter(([q, p]) => Math.hypot(p[0] - bx, p[1] - bs) < q.top + q.halfL + 4).sort((q, r) => Math.hypot(q[1][0] - bx, q[1][1] - bs) - Math.hypot(r[1][0] - bx, r[1][1] - bs))[0],
+        b = F.filter((q) => q.type === 'bord')
+          .map((q) => [q, sted(q, q.kn, q.midt)])
+          .filter(([q, p]) => Math.hypot(p[0] - bx, p[1] - bs) < q.top + q.halfL + 4)
+          .sort((q, r) => Math.hypot(q[1][0] - bx, q[1][1] - bs) - Math.hypot(r[1][0] - bx, r[1][1] - bs))[0],
         gap = b ? Math.max(2, (b[1][0] - k.o.x) * k.n + (b[1][1] - k.o.s) * k.c) : 12;
       Object.assign(k, {
         kind: 'kicker',
-        P: { navn: k.o.navn ?? 'Jump', angle: k.o.vinkel ?? 26, gap, landLen: b?.[0].landLen ?? 30, width: k.o.w, straight: k.o.lige ?? 2.4 },
+        P: {
+          navn: k.o.navn ?? 'Jump',
+          angle: k.o.vinkel ?? 26,
+          gap,
+          landLen: b?.[0].landLen ?? 30,
+          width: k.o.w,
+          straight: k.o.lige ?? 2.4,
+        },
         halfW: k.b0,
         halfL: b?.[0].halfL ?? k.b0,
         sideR: k.vl,
@@ -155,7 +278,8 @@ export class Terrain {
       k.skV = bord(bred(-1));
       k.skH = bord(bred(1));
       // er der en anden bane lige ved siden af? Yderst er der kun sidesporet
-      const nabo = (d) => L.some((q) => q !== k && q.gr === k.gr && Math.abs((q.o.x - k.o.x) * d - k.halfW - q.halfW) < 1.5);
+      const nabo = (d) =>
+        L.some((q) => q !== k && q.gr === k.gr && Math.abs((q.o.x - k.o.x) * d - k.halfW - q.halfW) < 1.5);
       k.naboV = nabo(-1);
       k.naboH = nabo(1);
     }
@@ -165,7 +289,24 @@ export class Terrain {
       knaek = (x, s, yaw, halfW, landLen, navn, o) => {
         const c = Math.cos(yaw),
           n = Math.sin(yaw);
-        this.knaek.push({ o, kind: 'kicker', huck: true, x0: x - n * LANG, s0: s - c * LANG, c, n, yaw, L: LANG, halfW, halfL: halfW, lipRel: 0, P: { navn: navn ?? 'Knuckle', gap: 0, landLen, angle: 0 }, lip: { x, z: -s, y: this.ground(x, s) }, knuckle: LANG, end: LANG + landLen });
+        this.knaek.push({
+          o,
+          kind: 'kicker',
+          huck: true,
+          x0: x - n * LANG,
+          s0: s - c * LANG,
+          c,
+          n,
+          yaw,
+          L: LANG,
+          halfW,
+          halfL: halfW,
+          lipRel: 0,
+          P: { navn: navn ?? 'Knuckle', gap: 0, landLen, angle: 0 },
+          lip: { x, z: -s, y: this.ground(x, s) },
+          knuckle: LANG,
+          end: LANG + landLen,
+        });
       };
     for (const f of F)
       if (f.type === 'bord' && f.o.huck !== false) {
@@ -173,7 +314,8 @@ export class Terrain {
           [x, s] = sted(f, u, f.midt);
         knaek(x, s, f.R ? f.yaw + u / f.R : f.yaw, f.halfL, f.landLen, f.o.navn, f.o);
       }
-    for (const o of O) if (o.type === 'knaek') knaek(o.x, o.s, (o.yaw || 0) * DEG, (o.w ?? 20) / 2, o.landLen ?? 25, o.navn, o);
+    for (const o of O)
+      if (o.type === 'knaek') knaek(o.x, o.s, (o.yaw || 0) * DEG, (o.w ?? 20) / 2, o.landLen ?? 25, o.navn, o);
   }
 
   /** Hver form ligger i de 16 m lange felter, den når ind over, så et opslag kun ser på dem i nærheden. Borde med samme `gr` hører sammen. */
@@ -188,7 +330,10 @@ export class Terrain {
       const k = (f.gr = f.o.gr ?? i);
       G.has(k) ? G.get(k).push(f) : G.set(k, [f]);
     });
-    this.spande = Array.from({ length: n }, (_, i) => ({ borde: [...G.values()].map((g) => g.filter((f) => i16(f, i))).filter((g) => g.length), laeber: L.filter((f) => i16(f, i)) }));
+    this.spande = Array.from({ length: n }, (_, i) => ({
+      borde: [...G.values()].map((g) => g.filter((f) => i16(f, i))).filter((g) => g.length),
+      laeber: L.filter((f) => i16(f, i)),
+    }));
   }
   #spand(s) {
     return this.spande[clamp(Math.floor((s - S0) / 16), 0, this.spande.length - 1)];
@@ -292,10 +437,13 @@ export class Terrain {
       if (d < 60) this.obstacles.push({ x, z: -s, r: 0.09 + h * 0.012, h: 3.4, navn: 'træ' });
     }
     this.masts = [];
-    for (let s = 20; s < this.len - (this.map.len ? 50 : 100); s += 60) for (const d of [-1, 1]) this.masts.push({ x: d * (this.half + 3), s, d }); // uden for kanten: kommer man ind fra puddersneen uden at styre, følger man kanten 1-2 m inde på pisten
+    for (let s = 20; s < this.len - (this.map.len ? 50 : 100); s += 60)
+      for (const d of [-1, 1]) this.masts.push({ x: d * (this.half + 3), s, d }); // uden for kanten: kommer man ind fra puddersneen uden at styre, følger man kanten 1-2 m inde på pisten
     for (const m of this.masts) this.obstacles.push({ x: m.x, z: -m.s, r: 0.12, h: 6, navn: 'mast' });
-    for (let s = -20; s < this.len; s += 62) this.obstacles.push({ x: this.half + 21, z: -s, r: 0.26, h: 6, navn: 'mast' });
-    for (const o of this.map.objects) if (o.type === 'mast') this.obstacles.push({ x: o.x, z: -o.s, r: 0.3, h: 12, navn: 'mast', inde: true });
+    for (let s = -20; s < this.len; s += 62)
+      this.obstacles.push({ x: this.half + 21, z: -s, r: 0.26, h: 6, navn: 'mast' });
+    for (const o of this.map.objects)
+      if (o.type === 'mast') this.obstacles.push({ x: o.x, z: -o.s, r: 0.3, h: 12, navn: 'mast', inde: true });
     for (const o of this.obstacles) o.y = o.inde ? this.ground(o.x, -o.z) : this.base(o.x, -o.z);
     this.inde = this.obstacles.some((o) => o.inde); // står der noget midt på pisten, man kan ramme?
   }
@@ -307,7 +455,13 @@ export class Terrain {
     this.pm = new Float64Array(n);
     const ang = (s) => {
       if (s <= pts[0][0]) return pts[0][1];
-      for (let i = 1; i < pts.length; i++) if (s <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], jaevn ? jaevnt((s - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0])) : smooth(pts[i - 1][0], pts[i][0], s));
+      for (let i = 1; i < pts.length; i++)
+        if (s <= pts[i][0])
+          return lerp(
+            pts[i - 1][1],
+            pts[i][1],
+            jaevn ? jaevnt((s - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0])) : smooth(pts[i - 1][0], pts[i][0], s),
+          );
       return pts[pts.length - 1][1];
     };
     for (let i = 0; i < n; i++) this.pm[i] = -Math.tan(ang(S0 + i) * DEG);
@@ -328,10 +482,10 @@ export class Terrain {
         const b = new Float64Array(n);
         let sum = 0,
           m = 0;
-        for (let i = 0; i < r; i++) (sum += a[i]), m++;
+        for (let i = 0; i < r; i++) ((sum += a[i]), m++);
         for (let i = 0; i < n; i++) {
-          if (i + r < n) (sum += a[i + r]), m++;
-          if (i - r - 1 >= 0) (sum -= a[i - r - 1]), m--;
+          if (i + r < n) ((sum += a[i + r]), m++);
+          if (i - r - 1 >= 0) ((sum -= a[i - r - 1]), m--);
           b[i] = sum / m;
         }
         a = b;
@@ -366,7 +520,11 @@ export class Terrain {
         i = Math.floor(f);
       g = (lerp(this.pb[i], this.pb[i + 1], f - i) - lerp(this.ph[i], this.ph[i + 1], f - i)) * smooth(1, 30, d);
     }
-    return g + bank * (this.map.side ?? 1) * smooth(-60, 30, s) + w * (fbm(this.noise, x * 0.04, s * 0.04, 2) * 1.5 + this.noise(x * 0.13, s * 0.13) * 0.12);
+    return (
+      g +
+      bank * (this.map.side ?? 1) * smooth(-60, 30, s) +
+      w * (fbm(this.noise, x * 0.04, s * 0.04, 2) * 1.5 + this.noise(x * 0.13, s * 0.13) * 0.12)
+    );
   }
 
   /** Grundhøjde uden hop. */
@@ -480,7 +638,11 @@ export class Terrain {
             const fald = (this.ground(ax.x0, ax.s0) - this.ground(ax.x0 + ax.n * o.len, ax.s0 + ax.c * o.len)) / o.len,
               a = h * 0.5,
               b = Math.min(h + 0.4, a + fald * 0.8 * 0.28 * o.len);
-            return t < 0.36 ? lerp(h, a, t / 0.36) : t < 0.64 ? lerp(a, b, (t - 0.36) / 0.28) : lerp(b, h2, (t - 0.64) / 0.36);
+            return t < 0.36
+              ? lerp(h, a, t / 0.36)
+              : t < 0.64
+                ? lerp(a, b, (t - 0.36) / 0.28)
+                : lerp(b, h2, (t - 0.64) / 0.36);
           }
           case 'rainbow':
             return h + (o.arc ?? 0.8) * Math.sin(Math.PI * t);
@@ -489,7 +651,9 @@ export class Terrain {
         }
       },
       // de store rails (med `v`) har runde knæk på et par meter, så han kan suge dem op i fart
-      rel = o.v ? (t) => [-1, -0.5, 0, 0.5, 1].reduce((a, q) => a + rel0(clamp(t + (q * 1.1) / o.len, 0, 1)), 0) / 5 : rel0;
+      rel = o.v
+        ? (t) => [-1, -0.5, 0, 0.5, 1].reduce((a, q) => a + rel0(clamp(t + (q * 1.1) / o.len, 0, 1)), 0) / 5
+        : rel0;
     const st = o.len / n,
       bend = o.shape === 'curve' ? (o.bend ?? 35) * DEG : 0;
     // Et rail er lige i rummet: følg en ret linje mellem jordpunkterne i enderne, ikke hver bule.
@@ -578,7 +742,11 @@ export class Terrain {
         reach: 4,
         end: L,
       };
-      r.rampK.lip = { x: ax.x0 - ax.n * gap, z: -(ax.s0 - ax.c * gap), y: this.ground(ax.x0 - ax.n * gap, ax.s0 - ax.c * gap) + top };
+      r.rampK.lip = {
+        x: ax.x0 - ax.n * gap,
+        z: -(ax.s0 - ax.c * gap),
+        y: this.ground(ax.x0 - ax.n * gap, ax.s0 - ax.c * gap) + top,
+      };
     }
     return r;
   }

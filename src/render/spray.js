@@ -1,10 +1,37 @@
-import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector3 } from 'three';
+import {
+  BufferAttribute,
+  DynamicDrawUsage,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  ShaderMaterial,
+  Vector3,
+} from 'three';
 
 /**
  * Det, øret og øjet skal bruge ud over kroppenes sted: tryk, sideglid, puddersne, rail og fart. Gemmes sammen med replay.
  * Felter: se FX. Pr. ski: tryk (N), sideglid (m/s), dybde (m), kant (0-1), glideretning x/z.
  */
-export const FX = { t: 0, phase: 1, speed: 2, ground: 3, rail: 4, railN: 5, load: 6, airT: 7, grabL: 8, grabR: 9, ski: 10, vx: 22, vy: 23, vz: 24, wind: 25, throwX: 26, throwY: 27, N: 28 };
+export const FX = {
+  t: 0,
+  phase: 1,
+  speed: 2,
+  ground: 3,
+  rail: 4,
+  railN: 5,
+  load: 6,
+  airT: 7,
+  grabL: 8,
+  grabR: 9,
+  ski: 10,
+  vx: 22,
+  vy: 23,
+  vz: 24,
+  wind: 25,
+  throwX: 26,
+  throwY: 27,
+  N: 28,
+};
 const PH = { ride: 0, wind: 1, throw: 2, air: 3, rail: 4, crash: 5 };
 
 export function readFx(sim, o = new Float32Array(FX.N)) {
@@ -68,7 +95,12 @@ export class Spray {
     g.setAttribute('ia', this.aa);
     g.setAttribute('iv', this.av);
     g.instanceCount = MAX;
-    this.u = { uSun: { value: new Vector3(0, 1, 0) }, uC: { value: new Vector3(1, 1, 1) }, uA: { value: new Vector3(0.6, 0.7, 0.85) }, uS: { value: new Vector3(1, 1, 1) } };
+    this.u = {
+      uSun: { value: new Vector3(0, 1, 0) },
+      uC: { value: new Vector3(1, 1, 1) },
+      uA: { value: new Vector3(0.6, 0.7, 0.85) },
+      uS: { value: new Vector3(1, 1, 1) },
+    };
     const m = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -136,7 +168,11 @@ export class Spray {
       if (load < 25) continue;
       const kg = Math.min(2.6, load / 500),
         edge = F[k + 3],
-        rate = kg * (Math.max(0, slip - 0.35) * 95 + pow * sp * 260 + sp * 3.2 + Math.max(0, edge - 0.12) * sp * 95) * (F[4] ? 0 : 1) + hit * 20000;
+        rate =
+          kg *
+            (Math.max(0, slip - 0.35) * 95 + pow * sp * 260 + sp * 3.2 + Math.max(0, edge - 0.12) * sp * 95) *
+            (F[4] ? 0 : 1) +
+          hit * 20000;
       this.carry[i] += Math.min(rate * dt, 340);
       let c = Math.floor(this.carry[i]);
       this.carry[i] -= c;
@@ -166,7 +202,11 @@ export class Spray {
           px,
           S[q + 1] + 0.01 + R() * 0.03,
           pz,
-          F[22] * carry + ox * R() + sx * (0.45 + R() * 0.7) + (powd || hit ? side * -F[24] * 0.05 + (R() - 0.5) * 2.2 * (hit + 0.5) : 0) + along,
+          F[22] * carry +
+            ox * R() +
+            sx * (0.45 + R() * 0.7) +
+            (powd || hit ? side * -F[24] * 0.05 + (R() - 0.5) * 2.2 * (hit + 0.5) : 0) +
+            along,
           Math.max(F[23] * carry, -2.5) + up,
           F[24] * carry + oz * R() + sz * (0.45 + R() * 0.7) + (powd || hit ? (R() - 0.5) * 2.2 * (hit + 0.5) : 0),
           big ? 0.55 + R() * (powd ? 1.3 : 0.9) : 0.35 + R() * 0.6,
@@ -227,7 +267,13 @@ export class Snowfall {
     g.setAttribute('s', new InstancedBufferAttribute(s, 4));
     g.instanceCount = n;
     this.n = n;
-    this.u = { uT: { value: 0 }, uP: { value: new Vector3() }, uW: { value: new Vector3() }, uK: { value: 0.2 }, uC: { value: new Vector3(1, 1, 1) } };
+    this.u = {
+      uT: { value: 0 },
+      uP: { value: new Vector3() },
+      uW: { value: new Vector3() },
+      uK: { value: 0.2 },
+      uC: { value: new Vector3(1, 1, 1) },
+    };
     const m = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -236,7 +282,8 @@ export class Snowfall {
         void main(){ q = position.xy; vec3 B = vec3(26., 15., 26.); vec3 w = vec3(uW.x, 0., uW.z) * uT + vec3(sin(uT * .7 + s.w * 40.) * .5, -uT * (0.5 + s.w * 0.9), cos(uT * .6 + s.w * 30.) * .5);
           vec3 p = mod(s.xyz * B + w - uP, B) - B * .5 + uP; vec4 c = viewMatrix * vec4(p, 1.); float d = -c.z; al = step(s.w, uK) * smoothstep(.4, 1.6, d) * smoothstep(13., 8., d);
           c.xy += position.xy * (0.007 + 0.017 * fract(s.w * 17.)); gl_Position = al > 0. ? projectionMatrix * c : vec4(0., 0., 2., 1.); }`,
-      fragmentShader: 'varying vec2 q; varying float al; uniform vec3 uC; void main(){ float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(uC, al * (1. - r) * .85); }',
+      fragmentShader:
+        'varying vec2 q; varying float al; uniform vec3 uC; void main(){ float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(uC, al * (1. - r) * .85); }',
     });
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;

@@ -34,9 +34,12 @@ function starter(G) {
       ['pudder', park, -51, 345, 0],
       ['pudder på skrå', park, 66, 190, -40],
       ...park.terrain.kickers.map((k) => [`15 m før ${k.P.navn}`, park, k.x0 - k.n * 15, k.s0 - k.c * 15, k.o.yaw, k]),
-      ...park.terrain.kickers.filter((k) => k.P.navn === 'XXL').map((k) => ['på vej op ad XXL', park, k.x0 + k.n * k.L * 0.3, k.s0 + k.c * k.L * 0.3, k.o.yaw, k]),
+      ...park.terrain.kickers
+        .filter((k) => k.P.navn === 'XXL')
+        .map((k) => ['på vej op ad XXL', park, k.x0 + k.n * k.L * 0.3, k.s0 + k.c * k.L * 0.3, k.o.yaw, k]),
     ];
-  for (const [navn, sim, x, s, yaw, k] of STED) if (!kun || navn.includes(kun)) for (const v of [0, 10, 20, 40, 60, 80, LOFT]) start(sim, navn, x, s, yaw, k, v, G);
+  for (const [navn, sim, x, s, yaw, k] of STED)
+    if (!kun || navn.includes(kun)) for (const v of [0, 10, 20, 40, 60, 80, LOFT]) start(sim, navn, x, s, yaw, k, v, G);
 }
 
 const RO = 0.35, // sekunder, hvor starten skal være rolig
@@ -62,7 +65,8 @@ function maaler({ rider: r, ctrl: c, terrain: T }, G) {
     const b = p[1].fald ?? 0;
     return p[1].v - p[0].v - (((p[0].fald ?? b) + b) / 2) * G * 0.36;
   };
-  m.tekst = () => `efter 0,1 s ${f(m.tab(), 1)}, tryk ${f(m.ned, 1)}-${f(m.op, 1)} g, vipper ${f(m.vip, 1)} rad/s, ${f(m.err, 0)} grader fra balancen`;
+  m.tekst = () =>
+    `efter 0,1 s ${f(m.tab(), 1)}, tryk ${f(m.ned, 1)}-${f(m.op, 1)} g, vipper ${f(m.vip, 1)} rad/s, ${f(m.err, 0)} grader fra balancen`;
   m.foelg = (t) => {
     if (!p[1] && t >= 0.1) p.push(nu());
     if (t <= 0 || t > RO) return;
@@ -86,7 +90,11 @@ function start(sim, navn, x, s, yaw, k, v, G) {
   sim.respawn({ navn: 'Marker', x, s, yaw, v: v / 3.6, fart: v / 3.6 });
   const t0 = sim.time,
     m = maaler(sim, G),
-    cr = run(sim, 3, () => ({}), { every: 1 / 480, stop: (q, t, e) => e.some((z) => z.type === 'crash'), each: (q, t) => m.foelg(t) }).find((e) => e.type === 'crash'),
+    cr = run(sim, 3, () => ({}), {
+      every: 1 / 480,
+      stop: (q, t, e) => e.some((z) => z.type === 'crash'),
+      each: (q, t) => m.foelg(t),
+    }).find((e) => e.type === 'crash'),
     tid = sim.time - t0,
     h = k ? fald(sim, x, s, k, v / 3.6, G) : 0;
   // Så meget må trykket svinge i forhold til hans vægt. Fra stilstand flytter han en tredjedel af den fra det ene ben til det andet. Ved lav tyngde regnes med jordens, for hans vægt er lille, men benene er de samme
@@ -97,10 +105,20 @@ function start(sim, navn, x, s, yaw, k, v, G) {
   // Er bakken urolig dér, eller bremser luft og sne meget, afgør kontrollen det: starten må ikke være dårligere end for én, der kommer kørende til samme sted med samme fart
   if ((!fart || !rolig) && (K = koerende(sim, x, s, yaw, v, G))) {
     if (!fart && (fart = m.tab() <= 1 && m.tab() >= K.tab() - 0.5)) bremset++;
-    rolig ||= m.op <= K.op + mer && m.ned >= Math.min(K.ned, Math.max(0.15, K.ned - mer)) && m.vip <= Math.max(0.8, K.vip + 0.3) && m.err <= Math.max(20, K.err + 5);
+    rolig ||=
+      m.op <= K.op + mer &&
+      m.ned >= Math.min(K.ned, Math.max(0.15, K.ned - mer)) &&
+      m.vip <= Math.max(0.8, K.vip + 0.3) &&
+      m.err <= Math.max(20, K.err + 5);
   }
-  const fejl = [!(fart && Math.abs(m.v - v) < 0.5) && 'farten', !rolig && 'uro', cr && h <= 1.5 && 'styrt'].filter(Boolean);
-  say(!fejl.length, `${navn}, ${v} km/t`, `viser ${f(m.v, 1)}, ${m.tekst()}, ${f(m.fra)} g fra bakkens eget${K ? ` | én, der kommer kørende: ${K.tekst()}` : ''}${k ? ` | hoppet svarer til et fald på ${f(h, 1)} m` : ''}${cr ? ` | faldt (${cr.why}) efter ${f(tid, 1)} s` : ''}${fejl.length ? ` <- ${fejl.join(', ')}` : ''}`);
+  const fejl = [!(fart && Math.abs(m.v - v) < 0.5) && 'farten', !rolig && 'uro', cr && h <= 1.5 && 'styrt'].filter(
+    Boolean,
+  );
+  say(
+    !fejl.length,
+    `${navn}, ${v} km/t`,
+    `viser ${f(m.v, 1)}, ${m.tekst()}, ${f(m.fra)} g fra bakkens eget${K ? ` | én, der kommer kørende: ${K.tekst()}` : ''}${k ? ` | hoppet svarer til et fald på ${f(h, 1)} m` : ''}${cr ? ` | faldt (${cr.why}) efter ${f(tid, 1)} s` : ''}${fejl.length ? ` <- ${fejl.join(', ')}` : ''}`,
+  );
 }
 
 /** Kontrollen: én, der starter 10 m længere oppe og kommer kørende til stedet med samme fart og retning. Svarer null, hvis det ikke kan lade sig gøre (fra stilstand kommer ingen kørende). */
@@ -114,7 +132,14 @@ function koerende(sim, x, s, yaw, v, G) {
     dx = 0,
     vej = 10;
   for (let om = 0; om < 14 && vej > 2; om++) {
-    sim.respawn({ navn: '', x: x - ux * vej + us * dx, s: s - us * vej - ux * dx, yaw: y0, v: v0 / 3.6, fart: v0 / 3.6 });
+    sim.respawn({
+      navn: '',
+      x: x - ux * vej + us * dx,
+      s: s - us * vej - ux * dx,
+      yaw: y0,
+      v: v0 / 3.6,
+      fart: v0 / 3.6,
+    });
     let m = null,
       t0 = 0,
       side = 0,
@@ -157,7 +182,11 @@ function fald(sim, x, s, k, v, G) {
   if (v2 < 4) return 0; // når ikke op over kanten
   const th = (k.P.angle * Math.PI) / 180,
     u = Math.sqrt(v2 * (9.81 / G)); // samme bane som ved jordens tyngde med denne fart
-  return ballistic(T, { x: k.lip.x, y: k.lip.y + 0.05, z: k.lip.z }, { x: k.n * u * Math.cos(th), y: u * Math.sin(th), z: -k.c * u * Math.cos(th) }).efh;
+  return ballistic(
+    T,
+    { x: k.lip.x, y: k.lip.y + 0.05, z: k.lip.z },
+    { x: k.n * u * Math.cos(th), y: u * Math.sin(th), z: -k.c * u * Math.cos(th) },
+  ).efh;
 }
 
 // ------------------------------------------------------------------ det, der gemmes
@@ -172,7 +201,11 @@ function gemt() {
   if (!M) return say(false, 'mærket gemmes', 'der er ingen kode til det');
   const { TRIN, find, gem, laes, nyt, saetFart, skru } = M,
     xxl = DEFAULT_MAP.spawns.find((q) => q.navn === 'XXL');
-  say(TRIN === 2 && LOFT >= xxl.v * 3.6, 'trin og loft', `trin ${TRIN} km/t, loft ${LOFT} km/t, XXL starter med ${f(xxl.v * 3.6, 0)}`);
+  say(
+    TRIN === 2 && LOFT >= xxl.v * 3.6,
+    'trin og loft',
+    `trin ${TRIN} km/t, loft ${LOFT} km/t, XXL starter med ${f(xxl.v * 3.6, 0)}`,
+  );
   const m = nyt(sim),
     trin = [];
   saetFart(m, 37);
@@ -181,7 +214,11 @@ function gemt() {
   trin.push((skru(m, -1), M.kmt(m)));
   saetFart(m, LOFT);
   trin.push((skru(m, 1), M.kmt(m)));
-  say(trin.join() === [38, 40, 38, 36, 34, 0, LOFT].join(), 'skrues i lige tal og stopper ved enderne', `37 → ${trin.slice(0, 5).join(', ')}, bunden ${trin[5]}, toppen ${trin[6]}`);
+  say(
+    trin.join() === [38, 40, 38, 36, 34, 0, LOFT].join(),
+    'skrues i lige tal og stopper ved enderne',
+    `37 → ${trin.slice(0, 5).join(', ')}, bunden ${trin[5]}, toppen ${trin[6]}`,
+  );
 
   // gem, luk, åbn: alt er der igen
   const L = [];
@@ -192,17 +229,31 @@ function gemt() {
   const igen = laes(JSON.parse(JSON.stringify(L))),
     g = find(igen, sim.terrain);
   sim.respawn(g ?? undefined);
-  say(!!g && Math.abs(kmt() - 64) < 0.5 && Math.abs(sim.rider.feet.x - eget.x) < 0.2 && Math.abs(-sim.rider.feet.z - eget.s) < 0.2 && g.sat === eget.sat, 'er der igen efter genindlæsning', `${f(kmt(), 1)} km/t ved x ${f(sim.rider.feet.x, 1)}, s ${f(-sim.rider.feet.z, 1)} (sat ved ${f(eget.x, 1)}, ${f(eget.s, 1)})`);
+  say(
+    !!g &&
+      Math.abs(kmt() - 64) < 0.5 &&
+      Math.abs(sim.rider.feet.x - eget.x) < 0.2 &&
+      Math.abs(-sim.rider.feet.z - eget.s) < 0.2 &&
+      g.sat === eget.sat,
+    'er der igen efter genindlæsning',
+    `${f(kmt(), 1)} km/t ved x ${f(sim.rider.feet.x, 1)}, s ${f(-sim.rider.feet.z, 1)} (sat ved ${f(eget.x, 1)}, ${f(eget.s, 1)})`,
+  );
 
   // ødelagte værdier må aldrig vælte spillet
   const skidt = [undefined, null, 'x', 7, true, [], {}, NaN, Infinity, -1e9, 1e300, '12', [1], { a: 1 }],
-    lister = [...skidt, ...Object.keys(eget).flatMap((k) => skidt.map((v) => [{ ...eget, [k]: v }])), [null, 3, eget, 'x']];
+    lister = [
+      ...skidt,
+      ...Object.keys(eget).flatMap((k) => skidt.map((v) => [{ ...eget, [k]: v }])),
+      [null, 3, eget, 'x'],
+    ];
   let brudt = 0,
     fundet = 0,
     foer = null;
   for (const q of lister)
     try {
-      for (const z of laes(q)) if (!(z.fart >= 0 && z.fart <= LOFT / 3.6 && z.sat >= 0 && z.sat <= LOFT / 3.6)) throw new Error(`farten blev ${z.fart}`);
+      for (const z of laes(q))
+        if (!(z.fart >= 0 && z.fart <= LOFT / 3.6 && z.sat >= 0 && z.sat <= LOFT / 3.6))
+          throw new Error(`farten blev ${z.fart}`);
       const z = find(laes(q), sim.terrain);
       if (!z) continue;
       fundet++;
@@ -213,15 +264,27 @@ function gemt() {
       brudt++;
       foer ??= `${JSON.stringify(q)}: ${e.message}`;
     }
-  say(!brudt && fundet > 0, 'ødelagte gemte værdier', `${lister.length} forsøg, ${fundet} kunne stadig bruges, ${brudt} gik galt${foer ? ` (${foer})` : ''}`);
+  say(
+    !brudt && fundet > 0,
+    'ødelagte gemte værdier',
+    `${lister.length} forsøg, ${fundet} kunne stadig bruges, ${brudt} gik galt${foer ? ` (${foer})` : ''}`,
+  );
 
   // en anden bane, og den samme bane bygget om
-  const bane = (navn, ...objekter) => ({ ...structuredClone(DEFAULT_MAP), name: navn, objects: [...structuredClone(DEFAULT_MAP.objects), ...objekter] }),
+  const bane = (navn, ...objekter) => ({
+      ...structuredClone(DEFAULT_MAP),
+      name: navn,
+      objects: [...structuredClone(DEFAULT_MAP.objects), ...objekter],
+    }),
     paa = (b) => (sim.setMap(b), find(igen, sim.terrain)),
     hop = structuredClone(DEFAULT_MAP.objects.find((o) => o.type === 'kicker')),
     rail = structuredClone(DEFAULT_MAP.objects.find((o) => o.type !== 'kicker')),
     navn = DEFAULT_MAP.name;
-  say(!paa(bane('en anden')) && !!paa(bane(navn)), 'hører til sin egen bane', 'væk på en anden bane, tilbage på den første');
+  say(
+    !paa(bane('en anden')) && !!paa(bane(navn)),
+    'hører til sin egen bane',
+    'væk på en anden bane, tilbage på den første',
+  );
   const ved = (o, ds, dx = 0) => ({ ...o, x: eget.x + dx, s: eget.s + ds }),
     res = [];
   for (const [t, b, skal] of [
@@ -242,7 +305,13 @@ function gemt() {
     }
     if (!godt) res.push(t);
   }
-  say(!res.length, 'banen er bygget om', res.length ? `forkert ved: ${res.join(', ')}` : 'mærket er væk, når der bygges oven på det, bliver, når der bygges et andet sted, og kommer igen');
+  say(
+    !res.length,
+    'banen er bygget om',
+    res.length
+      ? `forkert ved: ${res.join(', ')}`
+      : 'mærket er væk, når der bygges oven på det, bliver, når der bygges et andet sted, og kommer igen',
+  );
 }
 /** Står han dybere end sneen (pudder må han gerne synke i)? */
 function underSneen(sim) {
@@ -252,4 +321,6 @@ function underSneen(sim) {
 
 if (del === 'gemt') gemt();
 else starter(+del);
-console.log(`${gear} ${del === 'gemt' ? 'gemte mærker' : `tyngde ${del}`}: ${ok}/${n}${bremset ? `. Ved ${bremset} af dem bremser luft og sne med over 1 km/t på 0,1 s, og mindst lige så meget for én, der kommer kørende` : ''}`);
+console.log(
+  `${gear} ${del === 'gemt' ? 'gemte mærker' : `tyngde ${del}`}: ${ok}/${n}${bremset ? `. Ved ${bremset} af dem bremser luft og sne med over 1 km/t på 0,1 s, og mindst lige så meget for én, der kommer kørende` : ''}`,
+);

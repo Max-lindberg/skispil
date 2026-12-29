@@ -129,7 +129,18 @@ export class Railhjaelp {
   #svaev(pop) {
     const { rail, v } = this.c.rail,
       e = rail.seg.at(-1);
-    return clamp(ballistic(this.c.terrain, { x: e.ax + e.dx * e.l, y: e.ay + e.dy * e.l + 0.05, z: e.az + e.dz * e.l }, { x: e.dx * v, y: e.dy * v + pop, z: e.dz * v }, 0.004, 1 / 40, 4).t, 0.2, 1.5);
+    return clamp(
+      ballistic(
+        this.c.terrain,
+        { x: e.ax + e.dx * e.l, y: e.ay + e.dy * e.l + 0.05, z: e.az + e.dz * e.l },
+        { x: e.dx * v, y: e.dy * v + pop, z: e.dz * v },
+        0.004,
+        1 / 40,
+        4,
+      ).t,
+      0.2,
+      1.5,
+    );
   }
 
   /** Højre pind: den gælder, mens den føres ud, og når den holdes stille. På vej hjem gælder den ikke, så skiene bliver stående, når den slippes. */
@@ -141,7 +152,8 @@ export class Railhjaelp {
       this.stille = 0;
     } else this.stille += dt;
     if (a <= 0.12) this.laast = false;
-    this.styrer = a > 0.12 && !this.laast && (x * this.hold <= 0 || a >= Math.abs(this.hold) - 0.03 || this.stille > 0.1);
+    this.styrer =
+      a > 0.12 && !this.laast && (x * this.hold <= 0 || a >= Math.abs(this.hold) - 0.03 || this.stille > 0.1);
     if (this.styrer) this.hold = x;
     else if (a <= 0.12) this.hold = 0;
   }
@@ -185,7 +197,10 @@ export class Railhjaelp {
     const s = d || Math.sign(Math.sin(this.th)) || 1,
       paaTvaers = Math.abs(Math.cos(this.th)) < 0.64,
       bryst = Math.cos(this.#vinkel(rl.seg[0], c.r.axis(2, 2, bv).negate()));
-    this.base = (paaTvaers && Math.abs(bryst) > 0.5 ? bryst : Math.cos(paaTvaers ? this.th - s * KVART : this.th)) >= 0 ? 0 : Math.PI;
+    this.base =
+      (paaTvaers && Math.abs(bryst) > 0.5 ? bryst : Math.cos(paaTvaers ? this.th - s * KVART : this.th)) >= 0
+        ? 0
+        : Math.PI;
     this.kast = 0;
   }
 
@@ -203,7 +218,14 @@ export class Railhjaelp {
         // Hvilken side? Pinden først, så den vej kroppen allerede hænger, og ellers den vej, han kigger
         const h = this.#side(paa.dir),
           y = (c.r.com.x - paa.dir.ax) * h.x + (c.r.com.z - paa.dir.az) * h.z;
-        this.hop = Math.abs(l) > 0.12 ? Math.sign(l) : Math.abs(Math.sin(this.nu)) > 0.4 ? Math.sign(Math.sin(this.nu)) : Math.abs(y) > 0.03 ? Math.sign(y) : -c.hvT || 1;
+        this.hop =
+          Math.abs(l) > 0.12
+            ? Math.sign(l)
+            : Math.abs(Math.sin(this.nu)) > 0.4
+              ? Math.sign(Math.sin(this.nu))
+              : Math.abs(y) > 0.03
+                ? Math.sign(y)
+                : -c.hvT || 1;
       }
       this.ud = this.hop;
     } else if (!this.hop) {
@@ -257,7 +279,11 @@ export class Railhjaelp {
       z = p.z + v.z * K.trinT,
       w = 0.17;
     if (!T.rails.some((rl) => rl.rampK && this.#ved(rl.rampK, x, z))) return undefined;
-    return clamp((T.height(x - b.x * w, z - b.z * w) - T.height(x + b.x * w, z + b.z * w)) / (2 * w) - (b.y || 0), -1.2, 1.2);
+    return clamp(
+      (T.height(x - b.x * w, z - b.z * w) - T.height(x + b.x * w, z + b.z * w)) / (2 * w) - (b.y || 0),
+      -1.2,
+      1.2,
+    );
   }
 
   /** Er stedet på eller lige ved siden af en snerampe? */
@@ -289,7 +315,8 @@ export class Railhjaelp {
         vl = v.x * h.x + v.z * h.z,
         va = v.x * ux + v.z * uz;
       if (va < 2.5) continue;
-      const w = (1 - smooth(K.sideM - 0.15, K.sideM, Math.abs(lat))) * (1 - smooth(K.vink * 0.7, K.vink, Math.abs(vl / va)));
+      const w =
+        (1 - smooth(K.sideM - 0.15, K.sideM, Math.abs(lat))) * (1 - smooth(K.vink * 0.7, K.vink, Math.abs(vl / va)));
       if (w <= 0) continue;
       this.sigte = w * (1 - smooth(0.08, 0.15, Math.abs(input.lean))) * smooth(0.1, 0.4, this.pindT); // rører han pinden, vil han noget andet
       this.mod = { rl, d };
@@ -324,7 +351,8 @@ export class Railhjaelp {
     const c = this.c,
       { com: p, vcom: v } = c.r;
     let side; // så langt til højre for et rail kører han
-    if (this.pindT >= 0.45 && this.siden >= 1 && !c.throwing && c.speed >= 4) for (const rl of c.terrain.rails) side ??= this.#langs(rl, p);
+    if (this.pindT >= 0.45 && this.siden >= 1 && !c.throwing && c.speed >= 4)
+      for (const rl of c.terrain.rails) side ??= this.#langs(rl, p);
     if (side === undefined || c.steerRail * side > 0) {
       this.egen = null; // linjen mod næste hop må gerne føre ham væk fra railet, men aldrig ind mod det
       return;
@@ -395,7 +423,8 @@ export class Railhjaelp {
     if (!this.ud && !this.snur && paa && this.rest < K.snurT && c.popT <= 0) this.#snurAf(Math.sign(input.tx));
     if (this.snur) return -this.snur.d * this.snur.w * smooth(0, 0.8, c.throwT / c.thrDur);
     this.maal = this.th;
-    if (this.ud) this.maal = this.#lige() + this.ud * K.udV; // på vej af: skiene lige, så de kan slippe railet
+    if (this.ud)
+      this.maal = this.#lige() + this.ud * K.udV; // på vej af: skiene lige, så de kan slippe railet
     else if (this.rest < K.slutT && !paa && (c.railAng > 25 * DEG || this.ret)) {
       // For enden begynder han at rette skiene ud, i ét roligt træk: de skal først være lige, når han lander
       this.ret ??= this.#svaev(0.3);

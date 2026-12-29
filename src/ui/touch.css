@@ -1,104 +1,470 @@
 /* Telefon og tablet. html.touch sættes af touch.js, når skærmen styres med fingrene. Alt andet er som på en computer. */
-:root { --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
+:root {
+  --st: env(safe-area-inset-top, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --sl: env(safe-area-inset-left, 0px);
+}
 
 /* Åbnet fra hjemmeskærmen på iPhone er der en stribe i bunden, siden ikke når, mens telefonen står op */
-@media (pointer: coarse) { html, body { background: #12161c; } }
+@media (pointer: coarse) {
+  html,
+  body {
+    background: #12161c;
+  }
+}
 
 /* Siden må hverken rulle, zoome eller markere tekst, når tomlerne arbejder */
-html.touch, .touch body { touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-.touch body { position: fixed; inset: 0; }
-.touch body, .lag, .vend { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-.touch #c { touch-action: none; }
-.touch input, .touch textarea { user-select: text; -webkit-user-select: text; }
+html.touch,
+.touch body {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.touch body {
+  position: fixed;
+  inset: 0;
+}
+.touch body,
+.lag,
+.vend {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch #c {
+  touch-action: none;
+}
+.touch input,
+.touch textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
 
 /* ---------- tomlerne */
-.lag { position: fixed; inset: 0; padding: var(--st) var(--sr) var(--sb) var(--sl); touch-action: none; overflow: hidden; --r: clamp(36px, 13.8dvmin, 66px); --kn: clamp(48px, 18dvmin, 92px); } /* dvmin og ikke vmin: på iPhone regner vmin med skærmen uden Safaris linjer, og så ligger knapperne oven i hinanden */
-.lag[hidden] { display: none; }
-.pind { position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); pointer-events: none; opacity: 0.62; transition: opacity 0.2s, transform 0.18s ease-out; }
-.pind.paa { opacity: 1; transition: opacity 0.05s; }
-.pind.v { border: 2.5px solid rgba(18, 22, 28, 0.6); background: rgba(18, 22, 28, 0.26); border-radius: 50%; }
-.pind.v i { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23%; border-radius: 50%; background: #f4f1ea; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); }
-.pind > span { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); white-space: nowrap; font: 700 12px/1 var(--txt); color: var(--paper); background: var(--ink); padding: 5px 8px; border-radius: 5px; opacity: 0; transition: opacity 0.2s; }
-.lag.laer .pind:not(.paa) > span { opacity: 1; }
-.pind .twist [id='tw-l'], .pind .twist [id='tw-r'] { display: none; } /* lufferne viser det samme */
-.pind .twist { left: -10%; top: -10%; right: auto; bottom: auto; width: 120%; height: 120%; } /* ringen i viseren er 100 af 120, så den passer præcis om --r */
-.klynge { position: absolute; bottom: calc(var(--sb) + var(--r) * 3.24 + 12px); display: flex; gap: 12px; }
-.klynge.v { left: calc(var(--sl) + 16px); }
-.klynge.h { right: calc(var(--sr) + 16px); }
-.kn { display: grid; place-items: center; width: var(--kn); height: var(--kn); padding: 0; border-radius: 50%; color: var(--paper); background: rgba(18, 22, 28, 0.5); border: 2.5px solid rgba(244, 241, 234, 0.5); touch-action: none; transition: background 0.08s, transform 0.06s, opacity 0.2s; }
-.kn b { font: 400 calc(var(--kn) * 0.215) / 1 var(--black); letter-spacing: -0.01em; }
-.kn.k-brake b { font-size: calc(var(--kn) * 0.165); }
-.kn svg { width: 56%; height: 56%; }
+.lag {
+  position: fixed;
+  inset: 0;
+  padding: var(--st) var(--sr) var(--sb) var(--sl);
+  touch-action: none;
+  overflow: hidden;
+  --r: clamp(36px, 13.8dvmin, 66px);
+  --kn: clamp(48px, 18dvmin, 92px);
+} /* dvmin og ikke vmin: på iPhone regner vmin med skærmen uden Safaris linjer, og så ligger knapperne oven i hinanden */
+.lag[hidden] {
+  display: none;
+}
+.pind {
+  position: absolute;
+  left: calc(var(--r) * -1);
+  top: calc(var(--r) * -1);
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  pointer-events: none;
+  opacity: 0.62;
+  transition:
+    opacity 0.2s,
+    transform 0.18s ease-out;
+}
+.pind.paa {
+  opacity: 1;
+  transition: opacity 0.05s;
+}
+.pind.v {
+  border: 2.5px solid rgba(18, 22, 28, 0.6);
+  background: rgba(18, 22, 28, 0.26);
+  border-radius: 50%;
+}
+.pind.v i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  height: 46%;
+  margin: -23%;
+  border-radius: 50%;
+  background: #f4f1ea;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+.pind > span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 5px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 700 12px/1 var(--txt);
+  color: var(--paper);
+  background: var(--ink);
+  padding: 5px 8px;
+  border-radius: 5px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.lag.laer .pind:not(.paa) > span {
+  opacity: 1;
+}
+.pind .twist [id='tw-l'],
+.pind .twist [id='tw-r'] {
+  display: none;
+} /* lufferne viser det samme */
+.pind .twist {
+  left: -10%;
+  top: -10%;
+  right: auto;
+  bottom: auto;
+  width: 120%;
+  height: 120%;
+} /* ringen i viseren er 100 af 120, så den passer præcis om --r */
+.klynge {
+  position: absolute;
+  bottom: calc(var(--sb) + var(--r) * 3.24 + 12px);
+  display: flex;
+  gap: 12px;
+}
+.klynge.v {
+  left: calc(var(--sl) + 16px);
+}
+.klynge.h {
+  right: calc(var(--sr) + 16px);
+}
+.kn {
+  display: grid;
+  place-items: center;
+  width: var(--kn);
+  height: var(--kn);
+  padding: 0;
+  border-radius: 50%;
+  color: var(--paper);
+  background: rgba(18, 22, 28, 0.5);
+  border: 2.5px solid rgba(244, 241, 234, 0.5);
+  touch-action: none;
+  transition:
+    background 0.08s,
+    transform 0.06s,
+    opacity 0.2s;
+}
+.kn b {
+  font: 400 calc(var(--kn) * 0.215) / 1 var(--black);
+  letter-spacing: -0.01em;
+}
+.kn.k-brake b {
+  font-size: calc(var(--kn) * 0.165);
+}
+.kn svg {
+  width: 56%;
+  height: 56%;
+}
 /* På en telefon hænger :hover fast på den knap, man sidst rørte, så farverne her skal vinde over den */
-.lag .kn:hover { background: rgba(18, 22, 28, 0.5); }
-.lag .kn.paa { background: var(--hot); color: #160700; border-color: var(--hot); transform: scale(0.94); }
-.lag .kn.fat { background: var(--ok); border-color: var(--ok); }
-.klynge.h .kn, .lag.luft .klynge.v .kn { opacity: 0.6; }
-.lag.luft .klynge.h .kn, .klynge .kn.paa { opacity: 1; }
-.lag .top { position: absolute; top: calc(var(--st) + 10px); display: flex; gap: 10px; }
-.lag .top.v { left: calc(var(--sl) + 14px); }
-.lag .top.h { right: calc(var(--sr) + 14px); }
-.lag .top .kn { width: 44px; height: 44px; border-width: 0; border-radius: 10px; opacity: 0.85; }
-.lag .top .kn svg { width: 24px; height: 24px; }
+.lag .kn:hover {
+  background: rgba(18, 22, 28, 0.5);
+}
+.lag .kn.paa {
+  background: var(--hot);
+  color: #160700;
+  border-color: var(--hot);
+  transform: scale(0.94);
+}
+.lag .kn.fat {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.klynge.h .kn,
+.lag.luft .klynge.v .kn {
+  opacity: 0.6;
+}
+.lag.luft .klynge.h .kn,
+.klynge .kn.paa {
+  opacity: 1;
+}
+.lag .top {
+  position: absolute;
+  top: calc(var(--st) + 10px);
+  display: flex;
+  gap: 10px;
+}
+.lag .top.v {
+  left: calc(var(--sl) + 14px);
+}
+.lag .top.h {
+  right: calc(var(--sr) + 14px);
+}
+.lag .top .kn {
+  width: 44px;
+  height: 44px;
+  border-width: 0;
+  border-radius: 10px;
+  opacity: 0.85;
+}
+.lag .top .kn svg {
+  width: 24px;
+  height: 24px;
+}
 
 /* ---------- vend telefonen */
-.vend { display: none; }
-@media (orientation: portrait) and (max-width: 600px) {
-  .touch .vend { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 20px; background: var(--ink); color: var(--paper); text-align: center; padding: 30px; }
+.vend {
+  display: none;
 }
-.vend svg { width: 116px; height: 116px; color: var(--hot); animation: vend 2.6s cubic-bezier(0.6, 0, 0.3, 1) infinite; }
-.vend strong { font: 400 24px/1.15 var(--black); letter-spacing: -0.02em; max-width: 11em; }
-.vend button { font-size: 17px; padding: 13px 24px; }
-.vend p { max-width: 19em; margin: 0; color: var(--dim); font-size: 15px; line-height: 1.4; }
-@keyframes vend { 0%, 22% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch .vend {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 20px;
+    background: var(--ink);
+    color: var(--paper);
+    text-align: center;
+    padding: 30px;
+  }
+}
+.vend svg {
+  width: 116px;
+  height: 116px;
+  color: var(--hot);
+  animation: vend 2.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+.vend strong {
+  font: 400 24px/1.15 var(--black);
+  letter-spacing: -0.02em;
+  max-width: 11em;
+}
+.vend button {
+  font-size: 17px;
+  padding: 13px 24px;
+}
+.vend p {
+  max-width: 19em;
+  margin: 0;
+  color: var(--dim);
+  font-size: 15px;
+  line-height: 1.4;
+}
+@keyframes vend {
+  0%,
+  22% {
+    transform: rotate(0);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
 
 /* ---------- HUD: midten er til rytteren, siderne til tomlerne */
-.touch .hint { display: none; }
-.touch .speed { left: calc(var(--sl) + 70px); bottom: auto; top: calc(var(--st) + 18px); gap: 5px; } /* ved siden af menuknappen, for nederst står skiene */
-.touch .speed b { font-size: 34px; }
-.touch .speed i { font-size: 12px; }
-.touch .coach { top: calc(var(--st) + 8px); max-width: min(430px, 50vw); padding: 7px 14px; font-size: 14px; line-height: 1.3; }
-.touch .call { top: calc(var(--st) + 66px); }
-.touch .call h2 { font-size: clamp(26px, 8.6dvmin, 60px); }
-.touch .call p { margin-top: 5px; font-size: 14px; padding: 5px 10px; }
-.touch .live { top: calc(var(--st) + 66px); }
-.touch .live b { font-size: 26px; padding: 6px 11px 7px; }
-.touch .toast { right: auto; left: 50%; top: auto; bottom: calc(var(--sb) + 10px); transform: translateX(-50%); width: max-content; max-width: min(400px, 46vw); padding: 9px 14px; text-align: center; }
-.touch .fps { right: calc(var(--sr) + 128px); top: calc(var(--st) + 24px); font-size: 12px; }
+.touch .hint {
+  display: none;
+}
+.touch .speed {
+  left: calc(var(--sl) + 70px);
+  bottom: auto;
+  top: calc(var(--st) + 18px);
+  gap: 5px;
+} /* ved siden af menuknappen, for nederst står skiene */
+.touch .speed b {
+  font-size: 34px;
+}
+.touch .speed i {
+  font-size: 12px;
+}
+.touch .coach {
+  top: calc(var(--st) + 8px);
+  max-width: min(430px, 50vw);
+  padding: 7px 14px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.touch .call {
+  top: calc(var(--st) + 66px);
+}
+.touch .call h2 {
+  font-size: clamp(26px, 8.6dvmin, 60px);
+}
+.touch .call p {
+  margin-top: 5px;
+  font-size: 14px;
+  padding: 5px 10px;
+}
+.touch .live {
+  top: calc(var(--st) + 66px);
+}
+.touch .live b {
+  font-size: 26px;
+  padding: 6px 11px 7px;
+}
+.touch .toast {
+  right: auto;
+  left: 50%;
+  top: auto;
+  bottom: calc(var(--sb) + 10px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(400px, 46vw);
+  padding: 9px 14px;
+  text-align: center;
+}
+.touch .fps {
+  right: calc(var(--sr) + 128px);
+  top: calc(var(--st) + 24px);
+  font-size: 12px;
+}
 
 /* ---------- menuer: alt skal kunne rammes med en finger */
-.touch button { touch-action: manipulation; }
-.touch button:hover { background: var(--ink3); }
-.touch button.sel:hover, .touch .menu nav button.on:hover { background: var(--paper); }
-.touch button.hot:hover { background: var(--hot); }
-.touch .menu .vaelg:hover, .touch .menu .farve:hover, .touch .menu .pick:hover { background: var(--ink2); }
-.touch .menu .pick.sel:hover { background: var(--paper); }
-.touch .menu section, .touch .ed aside { touch-action: pan-y; overscroll-behavior: contain; padding-bottom: calc(var(--sb) + 40px); }
-.touch .menu .row { gap: 8px; }
-.touch .menu .row button, .touch .menu .list button, .touch .menu .pair button { min-height: 44px; padding: 10px 15px; font-size: 15px; }
-.touch .menu .sw { min-height: 0; width: 44px; height: 44px; padding: 0; }
-.touch .menu .vaelg, .touch .menu .farve { min-height: 44px; }
-.touch input[type='range'] { height: 36px; touch-action: pan-y; }
-.touch input[type='range']::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -11.5px; }
-.touch input[type='text'], .touch select, .touch textarea { font-size: 16px; } /* under 16 zoomer iPhone ind, når man trykker i feltet */
-.hjem { display: grid; gap: 3px; padding: 11px 14px; margin-bottom: 14px; border-radius: 8px; background: var(--ink3); }
-.hjem span { color: var(--dim); }
+.touch button {
+  touch-action: manipulation;
+}
+.touch button:hover {
+  background: var(--ink3);
+}
+.touch button.sel:hover,
+.touch .menu nav button.on:hover {
+  background: var(--paper);
+}
+.touch button.hot:hover {
+  background: var(--hot);
+}
+.touch .menu .vaelg:hover,
+.touch .menu .farve:hover,
+.touch .menu .pick:hover {
+  background: var(--ink2);
+}
+.touch .menu .pick.sel:hover {
+  background: var(--paper);
+}
+.touch .menu section,
+.touch .ed aside {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding-bottom: calc(var(--sb) + 40px);
+}
+.touch .menu .row {
+  gap: 8px;
+}
+.touch .menu .row button,
+.touch .menu .list button,
+.touch .menu .pair button {
+  min-height: 44px;
+  padding: 10px 15px;
+  font-size: 15px;
+}
+.touch .menu .sw {
+  min-height: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.touch .menu .vaelg,
+.touch .menu .farve {
+  min-height: 44px;
+}
+.touch input[type='range'] {
+  height: 36px;
+  touch-action: pan-y;
+}
+.touch input[type='range']::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -11.5px;
+}
+.touch input[type='text'],
+.touch select,
+.touch textarea {
+  font-size: 16px;
+} /* under 16 zoomer iPhone ind, når man trykker i feltet */
+.hjem {
+  display: grid;
+  gap: 3px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: var(--ink3);
+}
+.hjem span {
+  color: var(--dim);
+}
 
 /* En telefon på tværs er kun ca. 390 punkter høj. Fanerne ligger øverst, så der er plads til både indholdet og rytteren. */
 @media (max-height: 560px) {
-  .touch .menu { width: min(100vw, calc(var(--sl) + 500px)); padding-left: var(--sl); grid-template: 54px minmax(0, 1fr) / minmax(0, 1fr); }
-  .touch .menu nav { flex-direction: row; align-items: center; gap: 2px; padding: 0 12px 0 0; overflow: auto hidden; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: none; }
-  .touch .menu nav::-webkit-scrollbar { display: none; }
-  .touch .menu nav h1, .touch .menu nav .sp, .touch .menu section > h2 { display: none; }
-  .touch .menu nav button { flex: none; height: 44px; padding: 0 13px; border-radius: 8px; white-space: nowrap; }
+  .touch .menu {
+    width: min(100vw, calc(var(--sl) + 500px));
+    padding-left: var(--sl);
+    grid-template: 54px minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .touch .menu nav {
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    padding: 0 12px 0 0;
+    overflow: auto hidden;
+    touch-action: pan-x;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .touch .menu nav::-webkit-scrollbar {
+    display: none;
+  }
+  .touch .menu nav h1,
+  .touch .menu nav .sp,
+  .touch .menu section > h2 {
+    display: none;
+  }
+  .touch .menu nav button {
+    flex: none;
+    height: 44px;
+    padding: 0 13px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
   /* den sidste knap er Resume. Den står altid fremme til venstre som en trekant */
-  .touch .menu nav button:last-child { order: -1; position: sticky; left: 0; z-index: 1; width: 62px; height: 54px; padding: 0; margin-right: 6px; border-radius: 0; background: var(--hot); font-size: 0; }
-  .touch .menu nav button:last-child::before { content: ''; display: block; width: 0; margin: 0 auto; border-left: 17px solid #160700; border-block: 10.5px solid transparent; transform: translateX(2px); }
-  .touch .menu section { padding: 16px 18px calc(var(--sb) + 28px); }
-  .touch .rp { bottom: calc(var(--sb) + 6px); width: calc(100vw - var(--sl) - var(--sr) - 20px); padding: 6px 12px 9px; }
-  .touch .rp .bar { margin-bottom: 4px; }
-  .touch .rp .ctl { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
-  .touch .rp .ctl > *, .touch .rp .ctl button { flex: none; min-height: 40px; }
+  .touch .menu nav button:last-child {
+    order: -1;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 62px;
+    height: 54px;
+    padding: 0;
+    margin-right: 6px;
+    border-radius: 0;
+    background: var(--hot);
+    font-size: 0;
+  }
+  .touch .menu nav button:last-child::before {
+    content: '';
+    display: block;
+    width: 0;
+    margin: 0 auto;
+    border-left: 17px solid #160700;
+    border-block: 10.5px solid transparent;
+    transform: translateX(2px);
+  }
+  .touch .menu section {
+    padding: 16px 18px calc(var(--sb) + 28px);
+  }
+  .touch .rp {
+    bottom: calc(var(--sb) + 6px);
+    width: calc(100vw - var(--sl) - var(--sr) - 20px);
+    padding: 6px 12px 9px;
+  }
+  .touch .rp .bar {
+    margin-bottom: 4px;
+  }
+  .touch .rp .ctl {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    touch-action: pan-x;
+    scrollbar-width: none;
+  }
+  .touch .rp .ctl > *,
+  .touch .rp .ctl button {
+    flex: none;
+    min-height: 40px;
+  }
 }
 /* I et replay på glas er der ingen taster at flyve kameraet med, så kun det, der virker, er fremme */
-.touch .rp .uden-tast { display: none !important; }
+.touch .rp .uden-tast {
+  display: none !important;
+}

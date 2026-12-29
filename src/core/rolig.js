@@ -20,13 +20,19 @@ export function rolig(sim, stil, M0, at, v, n, f, right) {
   const { ctrl: c, tw, terrain } = sim,
     pow = terrain.powder(at.x, at.z),
     // hoppets tryk (i m/s²), når sneen krummer op foran en kicker, og et lettere tryk over en bule
-    pres = clamp(krumning(terrain, at, f, pow ? 2 : 1) * v.lengthSq(), -0.6 * tw.gravity * n.y, 3 * Math.max(9.81, tw.gravity)),
+    pres = clamp(
+      krumning(terrain, at, f, pow ? 2 : 1) * v.lengthSq(),
+      -0.6 * tw.gravity * n.y,
+      3 * Math.max(9.81, tw.gravity),
+    ),
     M = M0.clone(),
     p = at.clone();
   c.glider = smooth(0.5, 0.9, -f.y / Math.max(0.03, Math.sqrt(1 - n.y * n.y))); // peger skiene ned ad bakken, er han på vej fra første øjeblik (se #balance i controller.js)
   for (let i = 0; i < 3; i++) {
     // kroppen peger den vej, styringen vil have den, og skiene kommer med på kant
-    M.copy(M0).premultiply(_q.setFromAxisAngle(f, clamp(Math.atan2(c.aDes.dot(right), Math.max(0.2, c.aDes.dot(n))), -0.55, 0.55)));
+    M.copy(M0).premultiply(
+      _q.setFromAxisAngle(f, clamp(Math.atan2(c.aDes.dot(right), Math.max(0.2, c.aDes.dot(n))), -0.55, 0.55)),
+    );
     stil(M, p);
   }
   iDybden(sim, M, p, v, pow, tw.gravity * n.y + pres);
@@ -88,7 +94,12 @@ function paaStedet(sim, v, n, pres) {
         e = j * 4;
       P.Set(r.pos[a] + dp.x, r.pos[a + 1] + dp.y, r.pos[a + 2] + dp.z);
       Q.Set(r.rot[e], r.rot[e + 1], r.rot[e + 2], r.rot[e + 3]);
-      if (!slut) V.Set(v.x + (r.vel[a] + dv.x - v.x) * k - n.x * ned, v.y + (r.vel[a + 1] + dv.y - v.y) * k - n.y * ned, v.z + (r.vel[a + 2] + dv.z - v.z) * k - n.z * ned);
+      if (!slut)
+        V.Set(
+          v.x + (r.vel[a] + dv.x - v.x) * k - n.x * ned,
+          v.y + (r.vel[a + 1] + dv.y - v.y) * k - n.y * ned,
+          v.z + (r.vel[a + 2] + dv.z - v.z) * k - n.z * ned,
+        );
       else V.Set(v.x, v.y, v.z); // til sidst er farten præcis den valgte
       W.Set(r.ang[a] * k, r.ang[a + 1] * k, r.ang[a + 2] * k);
       bi.SetPositionRotationAndVelocity(r.bodies[j].GetID(), P, Q, V, W);

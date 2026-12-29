@@ -200,7 +200,10 @@ export class Fold {
       const sh = r.sk.off.shoulder[i],
         l = _h.distanceTo(sh),
         m = (r.sk.upper + r.sk.grip) * 0.985;
-      if (l > m) _h.sub(sh).multiplyScalar(m / l).add(sh);
+      if (l > m)
+        _h.sub(sh)
+          .multiplyScalar(m / l)
+          .add(sh);
       P.hand[i].lerp(_h, kh);
       _h.copy((h < 0 ? ALBUE : RIBBEN)[this.flip ? 0 : 1]);
       P.pole[i].lerp(_h.setX(sg * _h.x), kh);

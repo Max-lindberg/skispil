@@ -18,16 +18,77 @@ export const lodret = (v) => Math.sign(v) * clamp((Math.abs(v) - 0.1) / 0.8, 0, 
 export const foldAf = (v, h) => (v * h < 0 ? Math.sign(v) * Math.min(Math.abs(v), Math.abs(h)) : 0);
 
 /** Knapperne i den rækkefølge, browseren giver dem ("standard mapping"). Den er ens for PS4, PS5 og Xbox. */
-export const PAD = { cross: 0, circle: 1, square: 2, triangle: 3, l1: 4, r1: 5, l2: 6, r2: 7, create: 8, options: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15, ps: 16, touch: 17 };
-const PS = { cross: '✕', circle: '○', square: '□', triangle: '△', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', create: 'Share', options: 'Options', l3: 'L3', r3: 'R3', up: '↑', down: '↓', left: '←', right: '→', touch: 'Touchpad' };
+export const PAD = {
+  cross: 0,
+  circle: 1,
+  square: 2,
+  triangle: 3,
+  l1: 4,
+  r1: 5,
+  l2: 6,
+  r2: 7,
+  create: 8,
+  options: 9,
+  l3: 10,
+  r3: 11,
+  up: 12,
+  down: 13,
+  left: 14,
+  right: 15,
+  ps: 16,
+  touch: 17,
+};
+const PS = {
+  cross: '✕',
+  circle: '○',
+  square: '□',
+  triangle: '△',
+  l1: 'L1',
+  r1: 'R1',
+  l2: 'L2',
+  r2: 'R2',
+  create: 'Share',
+  options: 'Options',
+  l3: 'L3',
+  r3: 'R3',
+  up: '↑',
+  down: '↓',
+  left: '←',
+  right: '→',
+  touch: 'Touchpad',
+};
 /** Det, der står på den controller, man har i hånden. */
 export const PADS = {
   ps4: { navn: 'PS4-controller', k: PS },
   ps5: { navn: 'PS5-controller', k: { ...PS, create: 'Create' } },
-  xbox: { navn: 'Xbox-controller', k: { ...PS, cross: 'A', circle: 'B', square: 'X', triangle: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', create: 'View', options: 'Menu', l3: 'LS', r3: 'RS' } },
+  xbox: {
+    navn: 'Xbox-controller',
+    k: {
+      ...PS,
+      cross: 'A',
+      circle: 'B',
+      square: 'X',
+      triangle: 'Y',
+      l1: 'LB',
+      r1: 'RB',
+      l2: 'LT',
+      r2: 'RT',
+      create: 'View',
+      options: 'Menu',
+      l3: 'LS',
+      r3: 'RS',
+    },
+  },
   andet: { navn: 'Controller', k: PS },
 };
-export const padType = (id = '') => (/05c4|09cc|0ba0|dualshock/i.test(id) ? 'ps4' : /0ce6|0df2|dualsense/i.test(id) ? 'ps5' : /045e|xbox|xinput/i.test(id) ? 'xbox' : 'andet');
+export const padType = (id = '') =>
+  /05c4|09cc|0ba0|dualshock/i.test(id)
+    ? 'ps4'
+    : /0ce6|0df2|dualsense/i.test(id)
+      ? 'ps5'
+      : /045e|xbox|xinput/i.test(id)
+        ? 'xbox'
+        : 'andet';
 
 const NUL = { value: 0, pressed: false },
   RAA = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 12, 13];
@@ -36,8 +97,21 @@ function paaPlads(p) {
   if (p.mapping === 'standard' || !/054c/i.test(p.id)) return p;
   const buttons = RAA.map((i) => p.buttons[i] ?? NUL),
     h = Math.round(((p.axes[9] ?? 9) + 1) * 3.5); // krydset kommer som én akse: 0 = op, 2 = højre, 4 = ned, 6 = venstre, og de ulige er på skrå
-  if (h >= 0 && h < 8) for (const [i, r] of [[12, 0], [15, 2], [13, 4], [14, 6]]) if (Math.min((h - r + 8) % 8, (r - h + 8) % 8) < 2) buttons[i] = { value: 1, pressed: true };
-  return { id: p.id, index: p.index, vibrationActuator: p.vibrationActuator, axes: [p.axes[0], p.axes[1], p.axes[2], p.axes[5] ?? p.axes[3]], buttons };
+  if (h >= 0 && h < 8)
+    for (const [i, r] of [
+      [12, 0],
+      [15, 2],
+      [13, 4],
+      [14, 6],
+    ])
+      if (Math.min((h - r + 8) % 8, (r - h + 8) % 8) < 2) buttons[i] = { value: 1, pressed: true };
+  return {
+    id: p.id,
+    index: p.index,
+    vibrationActuator: p.vibrationActuator,
+    axes: [p.axes[0], p.axes[1], p.axes[2], p.axes[5] ?? p.axes[3]],
+    buttons,
+  };
 }
 
 /**
@@ -57,7 +131,8 @@ export class Input {
     this.enabled = true;
     addEventListener('keydown', (e) => {
       if (e.target.closest?.('input,select,textarea')) return;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && this.enabled) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && this.enabled)
+        e.preventDefault();
       if (!e.repeat) this.fire('key:' + e.code, e);
       this.keys.add(e.code);
       this.last = 'tast';
@@ -120,7 +195,8 @@ export class Input {
     const b = (i) => p.buttons[i]?.value ?? p.buttons[i] ?? 0,
       [lx, ly] = pind(p.axes[0], p.axes[1], 1.3),
       [rx, ry] = pind(p.axes[2], p.axes[3]);
-    if (Math.abs(lx) + Math.abs(ly) + Math.abs(rx) + Math.abs(ry) > 0.05 || p.buttons.some((q) => (q.value ?? q) > 0.3)) this.last = 'pad';
+    if (Math.abs(lx) + Math.abs(ly) + Math.abs(rx) + Math.abs(ry) > 0.05 || p.buttons.some((q) => (q.value ?? q) > 0.3))
+      this.last = 'pad';
     if (this.last === 'pad') {
       o.lean = lx;
       o.fore = -ly;
@@ -145,6 +221,13 @@ export class Input {
     weak *= this.ryst;
     if (strong + weak < 0.02) return;
     if (this.last === 'touch') return void navigator.vibrate?.(Math.round(ms * clamp(strong + weak, 0, 1) * 0.4));
-    this.pad()?.vibrationActuator?.playEffect?.('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) })?.catch?.(() => {});
+    this.pad()
+      ?.vibrationActuator?.playEffect?.('dual-rumble', {
+        startDelay: 0,
+        duration: ms,
+        strongMagnitude: clamp(strong, 0, 1),
+        weakMagnitude: clamp(weak, 0, 1),
+      })
+      ?.catch?.(() => {});
   }
 }

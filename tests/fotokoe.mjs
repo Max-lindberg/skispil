@@ -10,9 +10,13 @@ for (const [x, ud] of Q) {
   for (let i = 0; i < 4 && !ok; i++) {
     // vent på et roligt øjeblik, dog højst to minutter
     for (let v = 0; v < 12 && loadavg()[0] > 60; v++) spawnSync('sleep', ['10']);
-    const t = Date.now(), r = spawnSync('node', ['tests/toejfoto.mjs', x, ud], { encoding: 'utf8', timeout: 900000 }), s = r.stdout + r.stderr;
+    const t = Date.now(),
+      r = spawnSync('node', ['tests/toejfoto.mjs', x, ud], { encoding: 'utf8', timeout: 900000 }),
+      s = r.stdout + r.stderr;
     ok = r.status === 0 && !/window\.\w+ is not a function|Target .*closed/.test(s); // «blev aldrig klar» alene er kun en langsom start: billederne er taget
-    console.log(`${ud} forsøg ${i + 1}: ${ok ? 'ok' : 'FEJL'} på ${Math.round((Date.now() - t) / 1000)} s, belastning ${loadavg()[0].toFixed(0)}\n${s.slice(-900)}`);
+    console.log(
+      `${ud} forsøg ${i + 1}: ${ok ? 'ok' : 'FEJL'} på ${Math.round((Date.now() - t) / 1000)} s, belastning ${loadavg()[0].toFixed(0)}\n${s.slice(-900)}`,
+    );
   }
   if (!ok) fejl++;
 }

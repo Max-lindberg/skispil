@@ -1,4 +1,13 @@
-import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
+import {
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  Float32BufferAttribute,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { krabbe } from './logo.js';
 import { brugMoenster, moenstre } from './moenster.js';
@@ -44,7 +53,25 @@ export const REM = {
 
 // ------------------------------------------------------------------ formen
 /** Halvdelen af omridset: x = meter ud ad glassets bue, y = højde. Næsten flad foroven, bredest på midten og et spidst hak til næsen. */
-const OMRIDS = [[0, 0.063], [0.022, 0.0628], [0.044, 0.0608], [0.0625, 0.0553], [0.0765, 0.0448], [0.0858, 0.029], [0.0893, 0.0115], [0.088, -0.0065], [0.0822, -0.0225], [0.0715, -0.0363], [0.057, -0.0452], [0.042, -0.0468], [0.03, -0.0412], [0.0212, -0.0295], [0.0145, -0.0168], [0.0078, -0.0068], [0, -0.0032]];
+const OMRIDS = [
+  [0, 0.063],
+  [0.022, 0.0628],
+  [0.044, 0.0608],
+  [0.0625, 0.0553],
+  [0.0765, 0.0448],
+  [0.0858, 0.029],
+  [0.0893, 0.0115],
+  [0.088, -0.0065],
+  [0.0822, -0.0225],
+  [0.0715, -0.0363],
+  [0.057, -0.0452],
+  [0.042, -0.0468],
+  [0.03, -0.0412],
+  [0.0212, -0.0295],
+  [0.0145, -0.0168],
+  [0.0078, -0.0068],
+  [0, -0.0032],
+];
 const HA = 0.0965, // glasfladen set ovenfra er en ellipse: bredde og dybde
   HB = 0.074,
   HZ = -0.0655,
@@ -84,18 +111,33 @@ function flade(u, v) {
 }
 /** Punkter hele vejen rundt med lige stor afstand og retningen væk fra glasset. */
 const RUNDT = (() => {
-  const H = [...OMRIDS, ...OMRIDS.slice(1, -1).reverse().map(([x, y]) => [-x, y])],
+  const H = [
+      ...OMRIDS,
+      ...OMRIDS.slice(1, -1)
+        .reverse()
+        .map(([x, y]) => [-x, y]),
+    ],
     n = H.length,
     T = [];
   for (let i = 0; i < n; i++) {
     const [a, b, c, d] = [H[(i + n - 1) % n], H[i], H[(i + 1) % n], H[(i + 2) % n]];
     for (let j = 0; j < 24; j++) {
       const t = j / 24;
-      T.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3)));
+      T.push(
+        [0, 1].map(
+          (k) =>
+            0.5 *
+            (2 * b[k] +
+              (c[k] - a[k]) * t +
+              (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t +
+              (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3),
+        ),
+      );
     }
   }
   const L = [0];
-  for (let i = 0; i < T.length; i++) L.push(L[i] + len(T[(i + 1) % T.length][0] - T[i][0], T[(i + 1) % T.length][1] - T[i][1]));
+  for (let i = 0; i < T.length; i++)
+    L.push(L[i] + len(T[(i + 1) % T.length][0] - T[i][0], T[(i + 1) % T.length][1] - T[i][1]));
   const ud = [],
     M = 144;
   for (let j = 0, i = 0; j < M; j++) {
@@ -119,7 +161,20 @@ const RUNDT = (() => {
 })();
 const BRED = 0.0098;
 /** Stellets tværsnit: [ud fra omridset, frem fra glasfladen]. Fra læben ved glasset, over forkanten og ned ad siden. */
-const PROFIL = [[-1, -0.004], [-1, 0.0022], [-0.86, 0.0044], [-0.55, 0.0058], [-0.22, 0.0052], [-0.03, 0.003], [0.03, -0.001], [0.05, -0.0075], [-0.06, -0.0088], [-0.06, -0.0108], [0.05, -0.0122], [0.02, -0.0195]];
+const PROFIL = [
+  [-1, -0.004],
+  [-1, 0.0022],
+  [-0.86, 0.0044],
+  [-0.55, 0.0058],
+  [-0.22, 0.0052],
+  [-0.03, 0.003],
+  [0.03, -0.001],
+  [0.05, -0.0075],
+  [-0.06, -0.0088],
+  [-0.06, -0.0108],
+  [0.05, -0.0122],
+  [0.02, -0.0195],
+];
 
 const net = (P, uv, idx, ekstra) => {
   const g = new BufferGeometry();
@@ -188,7 +243,8 @@ export function retro(ansigt, hat) {
     if (!ramt && j < M) huller++;
     dybest = Math.max(dybest, t);
     // et stykke ind, så huden trykker mod skummet, også hvor det rammer næsen på skrå
-    for (let k = 0; k < 20 && (k < 4 || hoved(A[0] + D[0] * t, A[1] + D[1] * t, A[2] + D[2] * t) > -0.003); k++) t += 0.001;
+    for (let k = 0; k < 20 && (k < 4 || hoved(A[0] + D[0] * t, A[1] + D[1] * t, A[2] + D[2] * t) > -0.003); k++)
+      t += 0.001;
     for (let i = 0; i < ringe; i++) {
       const q = i / (ringe - 1),
         ud = 0.0028 * Math.sin(q * Math.PI); // skummet buler lidt ud
@@ -217,7 +273,8 @@ export function retro(ansigt, hat) {
       let b = 0.05;
       for (let j = 0; j < M; j++) {
         const [a, c] = [I[j], I[(j + 1) % M]];
-        if (a[1] > 0.02 && c[1] > 0.02 && (a[0] - u) * (c[0] - u) <= 0 && a[0] !== c[0]) b = a[1] + ((c[1] - a[1]) * (u - a[0])) / (c[0] - a[0]);
+        if (a[1] > 0.02 && c[1] > 0.02 && (a[0] - u) * (c[0] - u) <= 0 && a[0] !== c[0])
+          b = a[1] + ((c[1] - a[1]) * (u - a[0])) / (c[0] - a[0]);
       }
       return b;
     };
@@ -293,7 +350,11 @@ function remForm(hat) {
       }
       Q.push([sx * Math.max(r, 0.05), cz * Math.max(r, 0.05), y, a]);
     }
-    for (const [i, t] of [[0, -1], [n, 1]]) [Q[i][0], Q[i][1]] = [Math.sin(t * v0) * r0, Math.cos(t * v0) * r0];
+    for (const [i, t] of [
+      [0, -1],
+      [n, 1],
+    ])
+      [Q[i][0], Q[i][1]] = [Math.sin(t * v0) * r0, Math.cos(t * v0) * r0];
     // stram som en elastik: spring over alt, der ligger inde i en ret linje mellem to naboer
     const K = [];
     for (const p of Q) {
@@ -325,7 +386,15 @@ function remForm(hat) {
         uv = [],
         idx = [],
         // ydersiden og de to kanter; indersiden ses aldrig
-        F = [[-1, 0], [-1, 1], [-0.94, 1.25], [0, 1.25], [0.94, 1.25], [1, 1], [1, 0]],
+        F = [
+          [-1, 0],
+          [-1, 1],
+          [-0.94, 1.25],
+          [0, 1.25],
+          [0.94, 1.25],
+          [1, 1],
+          [1, 0],
+        ],
         m = F.length;
       for (let i = fra; i <= til; i++) {
         const c = linjer[2][i],
@@ -363,7 +432,10 @@ const stenPaa = (m, farver, skala) => {
     Object.assign(s.uniforms, u);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uMoen; uniform vec3 uS[4];')
-      .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec4 q = texture(uMoen, vec3(vUv * ${skala.toFixed(2)}, 3.0)); vec3 w = clamp((q.rgb - 0.5) * 2.0 + 0.5, 0.0, 1.0); float r = max(0.0, 1.0 - w.r - w.g - w.b); diffuseColor.rgb = (uS[0] * r + uS[1] * w.r + uS[2] * w.g + uS[3] * w.b) / max(r + w.r + w.g + w.b, 0.001) * 2.0 * q.a; }`);
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>\n{ vec4 q = texture(uMoen, vec3(vUv * ${skala.toFixed(2)}, 3.0)); vec3 w = clamp((q.rgb - 0.5) * 2.0 + 0.5, 0.0, 1.0); float r = max(0.0, 1.0 - w.r - w.g - w.b); diffuseColor.rgb = (uS[0] * r + uS[1] * w.r + uS[2] * w.g + uS[3] * w.b) / max(r + w.r + w.g + w.b, 0.001) * 2.0 * q.a; }`,
+      );
   };
   m.customProgramCacheKey = () => 'sten' + skala;
   return m;
@@ -383,14 +455,28 @@ export function glasMateriale(g) {
   const q = GLAS[g.glas] ?? GLAS.egen,
     midt = new Color(q.midt ?? g.lens),
     kant = new Color(q.kant ?? g.kant ?? g.lens),
-    m = new MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.9, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03 }),
+    m = new MeshPhysicalMaterial({
+      color: 0xffffff,
+      metalness: 0.9,
+      roughness: 0.07,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+    }),
     u = { uMidt: { value: midt }, uKantF: { value: kant }, uSpejl: { value: q.spejl } };
   m.envMapIntensity = 1.1;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ned; attribute float kant; varying vec3 vG; varying float vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = vec3(uv, ned); vK = kant;');
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float ned; attribute float kant; varying vec3 vG; varying float vK;',
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = vec3(uv, ned); vK = kant;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vG; varying float vK; uniform vec3 uMidt, uKantF; uniform float uSpejl; float hul, laebe;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vG; varying float vK; uniform vec3 uMidt, uKantF; uniform float uSpejl; float hul, laebe;',
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -443,7 +529,8 @@ function remTegning(g) {
         b = 14 + R() * 60;
       k.beginPath();
       k.moveTo(x, y);
-      for (let j = 1; j < 9; j++) k.lineTo(x + Math.sin(j * 0.8) * b * (0.6 + R() * 0.7), y + Math.cos(j * 0.8) * b * 0.3 * (0.5 + R() * 0.8));
+      for (let j = 1; j < 9; j++)
+        k.lineTo(x + Math.sin(j * 0.8) * b * (0.6 + R() * 0.7), y + Math.cos(j * 0.8) * b * 0.3 * (0.5 + R() * 0.8));
       k.fill();
     }
   }
@@ -457,7 +544,15 @@ function remTegning(g) {
       }
       k.fillStyle = c2;
       let x = 96;
-      for (const [b, luft] of [[118, 22], [46, 18], [30, 16], [18, 14], [11, 13], [7, 12], [4, 11]]) {
+      for (const [b, luft] of [
+        [118, 22],
+        [46, 18],
+        [30, 16],
+        [18, 14],
+        [11, 13],
+        [7, 12],
+        [4, 11],
+      ]) {
         k.beginPath();
         k.moveTo(x, H);
         k.lineTo(x + b, H);
@@ -483,4 +578,9 @@ export function remMateriale(g) {
   return new MeshStandardMaterial({ map: t, roughness: 0.9 });
 }
 /** Til tests/toejark.mjs. */
-export const ark = () => Object.fromEntries(Object.keys(REM).filter((k) => k !== 'egen').map((k) => [k, () => remTegning({ rem: k })]));
+export const ark = () =>
+  Object.fromEntries(
+    Object.keys(REM)
+      .filter((k) => k !== 'egen')
+      .map((k) => [k, () => remTegning({ rem: k })]),
+  );

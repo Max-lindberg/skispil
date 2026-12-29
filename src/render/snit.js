@@ -28,9 +28,48 @@ export function kant(sk, j) {
  * haand = manchettens radius, rib = hvor meget kanten forneden samler, slut = hvor langt ned ad armen ærmet går (1 = håndled).
  */
 export const TOPPE = {
-  hoodie: { w: [0.046, 0.054], d: [0.034, 0.04], aerme: [[0.026, 0.026], [0.022, 0.026], [0.024, 0.024]], haand: 0.05, rib: 0.13, slut: 1, hals: 'krave', fald: 0.005 },
-  tee: { w: [0.05, 0.056], d: [0.032, 0.038], aerme: [[0.024, 0.028], [0.024, 0.028], [0.026, 0.028]], haand: 0, rib: 0, slut: 0.47, hals: 'rund', fald: 0 },
-  langærmet: { w: [0.042, 0.05], d: [0.028, 0.036], aerme: [[0.018, 0.024], [0.016, 0.024], [0.016, 0.02]], haand: 0.054, rib: 0, slut: 1, hals: 'rund', fald: 0.004 },
+  hoodie: {
+    w: [0.046, 0.054],
+    d: [0.034, 0.04],
+    aerme: [
+      [0.026, 0.026],
+      [0.022, 0.026],
+      [0.024, 0.024],
+    ],
+    haand: 0.05,
+    rib: 0.13,
+    slut: 1,
+    hals: 'krave',
+    fald: 0.005,
+  },
+  tee: {
+    w: [0.05, 0.056],
+    d: [0.032, 0.038],
+    aerme: [
+      [0.024, 0.028],
+      [0.024, 0.028],
+      [0.026, 0.028],
+    ],
+    haand: 0,
+    rib: 0,
+    slut: 0.47,
+    hals: 'rund',
+    fald: 0,
+  },
+  langærmet: {
+    w: [0.042, 0.05],
+    d: [0.028, 0.036],
+    aerme: [
+      [0.018, 0.024],
+      [0.016, 0.024],
+      [0.016, 0.02],
+    ],
+    haand: 0.054,
+    rib: 0,
+    slut: 1,
+    hals: 'rund',
+    fald: 0.004,
+  },
 };
 
 /** Halsåbningen på en rund hals: midten og de to halve akser. Shaderen tegner ribben efter samme mål. */
@@ -50,7 +89,8 @@ const langs = (x, y, z, A) => {
   return [t, len(px - A.d[0] * q, py - A.d[1] * q, pz - A.d[2] * q)];
 };
 /** Folder, der ligger på skrå rundt om et rør: der, hvor for langt stof samler sig over håndled og støvler. */
-const folder = (t, x, z, n, l = 0.09) => Math.sin((t * 6.2832) / l + 1.15 * Math.sin(Math.atan2(z, x) + n * 2.1) + n * 1.7);
+const folder = (t, x, z, n, l = 0.09) =>
+  Math.sin((t * 6.2832) / l + 1.15 * Math.sin(Math.atan2(z, x) + n * 2.1) + n * 1.7);
 
 /**
  * Hvor meget overdelens forkant følger lårene [venstre, højre]. Den ligger i skødet: når lårene løftes i et greb, tager de den med op.
@@ -105,7 +145,10 @@ export function overdel(type, sk, o, P, pt) {
       over = y - hem;
     // lige ned fra brystet, lidt løft over ribben, og ribben strammer
     let b = 1 - 0.09 * ss(0.74, 1.05, t);
-    if (T.rib) b *= (1 + 0.035 * ss(0.16, 0.09, over) * ss(ribH - 0.012, ribH + 0.03, over)) * (1 - T.rib * cinch * ss(ribH + 0.016, ribH - 0.012, over));
+    if (T.rib)
+      b *=
+        (1 + 0.035 * ss(0.16, 0.09, over) * ss(ribH - 0.012, ribH + 0.03, over)) *
+        (1 - T.rib * cinch * ss(ribH + 0.016, ribH - 0.012, over));
     else b *= 1 + 0.045 * fit * (1 - t) - cinch * 0.12 * ss(0.1, 0.0, over);
     let d = oval(x, z - 0.004, W * b, (z > 0 && !rund ? lerp(D, tynd, ss(shY - 0.34, shY - 0.14, y)) : D) * b);
     d = Math.max(d, y - shY - 0.012, hem - 0.05 - y);
@@ -130,7 +173,8 @@ export function overdel(type, sk, o, P, pt) {
   const snap = (x, y, z) => {
     for (const A of arme) {
       const s = langs(x, y, z, A)[0] - A.slut;
-      if (Math.abs(s) < 0.05 && len(x - A.w[0], y - A.w[1], z - A.w[2]) < 0.21) return [x - A.d[0] * s, y - A.d[1] * s, z - A.d[2] * s];
+      if (Math.abs(s) < 0.05 && len(x - A.w[0], y - A.w[1], z - A.w[2]) < 0.21)
+        return [x - A.d[0] * s, y - A.d[1] * s, z - A.d[2] * s];
     }
     if (Math.abs(y - hem) < 0.05) return [x, hem, z];
     // ud til halslinningen, og så op eller ned på stoffet igen
@@ -154,11 +198,20 @@ export function overdel(type, sk, o, P, pt) {
       loes = T.rib ? 1 - 0.72 * cinch : 0.6 - 0.3 * cinch; // uden rib hænger kanten frit, men den må ikke stå ud som en kappe
     const krop = lerp(0.026 + 0.05 * fit * ss(0, 0.6, low) + (0.05 + 0.07 * fit) * low * low * loes, 0.007, up),
       a = al / T.slut,
-      sl = T.haand ? lerp(0.035 + 0.045 * fit * Math.sin(Math.PI * clamp(al, 0, 1)), 0.005, ss(0.9, 0.99, al)) : 0.024 + 0.034 * fit * ss(0.15, 1, a);
+      sl = T.haand
+        ? lerp(0.035 + 0.045 * fit * Math.sin(Math.PI * clamp(al, 0, 1)), 0.005, ss(0.9, 0.99, al))
+        : 0.024 + 0.034 * fit * ss(0.15, 1, a);
     // Halslinningen er syet til kroppen, så den hverken flagrer eller åbner sig
     let hals = ss(1.5, 1.12, iHals(x, z)) * ss(shY - 0.08, shY - 0.02, y);
-    if (!rund) hals = Math.max(hals, 0.85 * ss(0.02, 0.07, z) * ss(0.19, 0.12, Math.abs(x)) * ss(shY - 0.3, shY - 0.2, y)); // ryggen under hætten
-    return { zone: arm > 0.5 ? 1 + i : 0, along: arm > 0.5 ? al : 1 - low, d: lerp(lerp(krop, sl, arm), 0.004, hals), arm, i };
+    if (!rund)
+      hals = Math.max(hals, 0.85 * ss(0.02, 0.07, z) * ss(0.19, 0.12, Math.abs(x)) * ss(shY - 0.3, shY - 0.2, y)); // ryggen under hætten
+    return {
+      zone: arm > 0.5 ? 1 + i : 0,
+      along: arm > 0.5 ? al : 1 - low,
+      d: lerp(lerp(krop, sl, arm), 0.004, hals),
+      arm,
+      i,
+    };
   };
   const X = arme[1].w[0] + (T.slut < 1 ? 0.16 : 0.12),
     ud = {
@@ -191,7 +244,15 @@ function under(sk, A, tot, fit) {
     fra = 0.33 * tot,
     r = (t, x, z) => {
       const a = t / tot;
-      return (0.014 * fit + 0.008) * ss(0.42, 0.335, a) + lerp(lerp(0.0575 * f, 0.056 * f + 0.014, ss(0.45, 0.58, a)) + 0.0035 * ss(0.52, 0.66, a) * ss(0.93, 0.84, a) * folder(t, x, z, A.i + 3, 0.1), 0.0565, ss(0.8, 0.93, a));
+      return (
+        (0.014 * fit + 0.008) * ss(0.42, 0.335, a) +
+        lerp(
+          lerp(0.0575 * f, 0.056 * f + 0.014, ss(0.45, 0.58, a)) +
+            0.0035 * ss(0.52, 0.66, a) * ss(0.93, 0.84, a) * folder(t, x, z, A.i + 3, 0.1),
+          0.0565,
+          ss(0.8, 0.93, a),
+        )
+      );
     },
     fn = (x, y, z) => {
       const [t, d] = langs(x, y, z, A),
@@ -215,7 +276,13 @@ function under(sk, A, tot, fit) {
     },
     info: (x, y, z) => {
       const al = clamp(langs(x, y, z, A)[0] / tot, 0, 1);
-      return { zone: 4 + A.i, along: al, d: lerp(0.004, 0.012 + 0.016 * fit, ss(0.5, 0.66, al)) * lerp(1, 0.18, ss(0.86, 0.95, al)), arm: 1, i: A.i };
+      return {
+        zone: 4 + A.i,
+        along: al,
+        d: lerp(0.004, 0.012 + 0.016 * fit, ss(0.5, 0.66, al)) * lerp(1, 0.18, ss(0.86, 0.95, al)),
+        arm: 1,
+        i: A.i,
+      };
     },
     min: [Math.min(a[0], b[0]) - 0.12, Math.min(a[1], b[1]) - 0.12, -0.13],
     max: [Math.max(a[0], b[0]) + 0.12, Math.max(a[1], b[1]) + 0.12, 0.13],
@@ -246,7 +313,9 @@ export function bukser(type, sk, o, P, pt) {
     ex = 0.055 + (o.length ?? 0),
     tot = sk.thigh + sk.shin + ex,
     J = o.jakke ? kant(sk, o.jakke) : { w: 9, hem: 9 },
-    [rl, rk, rf] = [T.laar, T.knae, T.fod].map(([a, b], i) => a + (i === 0 ? 0.08 * (f - 1) : 0.03 * (f - 1)) + b * fit),
+    [rl, rk, rf] = [T.laar, T.knae, T.fod].map(
+      ([a, b], i) => a + (i === 0 ? 0.08 * (f - 1) : 0.03 * (f - 1)) + b * fit,
+    ),
     smal = Math.max(0.08 * f + 0.016, J.w - sk.hipW - 0.026), // det, der er plads til under overdelen
     ben = [0, 1].map((i) => {
       const a = pt(8 + i * 3, off.thTop),
@@ -266,7 +335,11 @@ export function bukser(type, sk, o, P, pt) {
       let r = a < 0.5 ? lerp(rl, rk, ss(0.05, 0.5, a)) : lerp(rk, rf, ss(0.5, 0.95, a));
       r = lerp(Math.min(r, smal), r, ss(J.hem + 0.02, J.hem - 0.11, y));
       if (T.elastik) r -= T.elastik * ss(0.075, 0.03, ned);
-      return r + T.stak * (0.55 + 0.45 * fit) * ss(0.34, 0.2, ned) * ss(0.02, 0.07, ned) * folder(t, x, z, i, 0.092) + foran(z) * ss(0.4, 0.1, ned);
+      return (
+        r +
+        T.stak * (0.55 + 0.45 * fit) * ss(0.34, 0.2, ned) * ss(0.02, 0.07, ned) * folder(t, x, z, i, 0.092) +
+        foran(z) * ss(0.4, 0.1, ned)
+      );
     },
     et = (x, y, z, A) => {
       const [t, r] = langs(x, y, z, A);
@@ -277,7 +350,11 @@ export function bukser(type, sk, o, P, pt) {
     Dl = Math.min(D, 0.09 * f + 0.026);
   const fn = (x, y, z) => {
     const l = ss(-0.03, waist - 0.03, y),
-      d = smin(Math.max(oval(x, z - 0.008, lerp(W, Wl, l), lerp(D, Dl, l)), y - waist - 0.06, -0.16 - y), et(x, y, z, ben[0]), 0.035);
+      d = smin(
+        Math.max(oval(x, z - 0.008, lerp(W, Wl, l), lerp(D, Dl, l)), y - waist - 0.06, -0.16 - y),
+        et(x, y, z, ben[0]),
+        0.035,
+      );
     return smin(d, et(x, y, z, ben[1]), 0.035);
   };
   const ved = (x, y, z, A) => (x - A.e[0]) * A.n[0] + (y - A.e[1]) * A.n[1] + (z - A.e[2]) * A.n[2],
@@ -300,13 +377,32 @@ export function bukser(type, sk, o, P, pt) {
       return {
         zone: al > 0.12 ? 1 + i : 0,
         along: al > 0.12 ? al : 0,
-        d: lerp(0.022 + 0.045 * fit * ss(0.05, 0.4, al) + 0.045 * fit * ss(0.55, 1, al) * el, 0.004, ss(waist - 0.09, waist - 0.015, y)) * lerp(1, 0.6, hofte) * lerp(1, 0.4, ss(J.hem - 0.08, J.hem + 0.06, y)),
+        d:
+          lerp(
+            0.022 + 0.045 * fit * ss(0.05, 0.4, al) + 0.045 * fit * ss(0.55, 1, al) * el,
+            0.004,
+            ss(waist - 0.09, waist - 0.015, y),
+          ) *
+          lerp(1, 0.6, hofte) *
+          lerp(1, 0.4, ss(J.hem - 0.08, J.hem + 0.06, y)),
         arm: 0,
         i,
       };
     },
     bund = Math.min(ben[0].e[1], ben[1].e[1]) - 0.12;
-  return { fn, cutF, snap, info, P, min: [ben[0].e[0] - 0.22, bund, -0.27], max: [ben[1].e[0] + 0.22, waist + 0.08, 0.29], bones: [0, 1, 8, 9, 11, 12], slack: 1.02 + 0.05 * fit, gap: 0.004, skaft: 0.055 };
+  return {
+    fn,
+    cutF,
+    snap,
+    info,
+    P,
+    min: [ben[0].e[0] - 0.22, bund, -0.27],
+    max: [ben[1].e[0] + 0.22, waist + 0.08, 0.29],
+    bones: [0, 1, 8, 9, 11, 12],
+    slack: 1.02 + 0.05 * fit,
+    gap: 0.004,
+    skaft: 0.055,
+  };
 }
 
 /**
@@ -326,7 +422,12 @@ export function haette(sk, o) {
       s = Math.sin(a),
       c = -Math.cos(a),
       kanten = 0.037 + 0.05 * s ** 2.4 + 0.012 * (fit - 1.1) + 0.07 * (f - 1); // stoffets højde ved hullet, målt på snittet: lavest foran, højest over skuldrene
-    R.push([0.102 * b * s ** 0.85, y0 + kanten + lerp(lerp(0.016, 0.01, ss(0.3, 1.3, a)), 0.032, ss(1.5, 2.9, a)), 0.002 + (c > 0 ? 0.128 : 0.099) * c, lerp(0.016, 0.027, ss(0.05, 1.1, a))]);
+    R.push([
+      0.102 * b * s ** 0.85,
+      y0 + kanten + lerp(lerp(0.016, 0.01, ss(0.3, 1.3, a)), 0.032, ss(1.5, 2.9, a)),
+      0.002 + (c > 0 ? 0.128 : 0.099) * c,
+      lerp(0.016, 0.027, ss(0.05, 1.1, a)),
+    ]);
   }
   const G = R.map((p) => [p[0], p[1] / HOEJ, p[2]]);
   /** Afstand til rullen og nærmeste stykke af den. */

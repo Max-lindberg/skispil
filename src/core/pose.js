@@ -58,7 +58,10 @@ export function makeSkeleton(body) {
     chestBottom: new Vector3(0, -S.chest / 2, 0),
     chestNeck: new Vector3(0, S.neckUp - S.chest / 2, 0),
     headBottom: new Vector3(0, -S.headUp, 0),
-    shoulder: [new Vector3(-S.shoulderW, S.shoulderUp - S.chest / 2, 0), new Vector3(S.shoulderW, S.shoulderUp - S.chest / 2, 0)],
+    shoulder: [
+      new Vector3(-S.shoulderW, S.shoulderUp - S.chest / 2, 0),
+      new Vector3(S.shoulderW, S.shoulderUp - S.chest / 2, 0),
+    ],
     upTop: new Vector3(0, S.upper / 2, 0),
     upBot: new Vector3(0, -S.upper / 2, 0),
     foreTop: new Vector3(0, S.fore / 2, 0),

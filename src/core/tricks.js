@@ -132,7 +132,10 @@ export class TrickTracker {
   #strakt() {
     const r = this.sim.rider,
       s = r.sk;
-    return Math.hypot(r.pos[6] - r.feet.x, r.pos[7] - r.feet.y, r.pos[8] - r.feet.z) / (0.02 + s.shin + s.thigh + s.hipDrop + s.toSpine1 + s.abd + s.chest / 2);
+    return (
+      Math.hypot(r.pos[6] - r.feet.x, r.pos[7] - r.feet.y, r.pos[8] - r.feet.z) /
+      (0.02 + s.shin + s.thigh + s.hipDrop + s.toSpine1 + s.abd + s.chest / 2)
+    );
   }
   /** Højdeforskellen på skiernes ender i meter: + = halerne er løftet, og snuderne bærer. På sne måles hver ende mod sneen lige under den, for på et hop buer sneen. På et rail måles der mod railets egen linje. */
   #loeft(rail) {
@@ -145,7 +148,9 @@ export class TrickTracker {
       if (s.released) continue;
       const a = s.segs[0].idx * 3,
         b = s.segs[4].idx * 3;
-      l += rail ? (p[a] - p[b]) * n.x + (p[a + 1] - p[b + 1]) * n.y + (p[a + 2] - p[b + 2]) * n.z : p[a + 1] - T.height(p[a], p[a + 2]) - p[b + 1] + T.height(p[b], p[b + 2]);
+      l += rail
+        ? (p[a] - p[b]) * n.x + (p[a + 1] - p[b + 1]) * n.y + (p[a + 2] - p[b + 2]) * n.z
+        : p[a + 1] - T.height(p[a], p[a + 2]) - p[b + 1] + T.height(p[b], p[b + 2]);
       k++;
     }
     return k ? l / k : 0;
@@ -160,7 +165,8 @@ export class TrickTracker {
       h = c.butter.w > 0.15 && Math.sign(l) === c.butter.e ? Math.abs(l) : 0, // et kast kan også løfte en ende. Det tæller kun, når spilleren trykker, og enden faktisk er oppe
       f = _c.copy(c.skiF).addScaledVector(c.n, -c.skiF.dot(c.n)).normalize();
     if (!q) {
-      if (h > 0.05 && (c.landT > 0.35 || c.landAir < 0.3)) this.but = { e: Math.sign(l), t: 0, t8: 0, max: 0, rot: 0, rmax: 0, ned: 0, f: f.clone(), sw: c.sw < 0 };
+      if (h > 0.05 && (c.landT > 0.35 || c.landAir < 0.3))
+        this.but = { e: Math.sign(l), t: 0, t8: 0, max: 0, rot: 0, rmax: 0, ned: 0, f: f.clone(), sw: c.sw < 0 };
       return;
     }
     const g = Math.atan2(_a.crossVectors(q.f, f).dot(c.n), q.f.dot(f));
@@ -178,7 +184,15 @@ export class TrickTracker {
     if (q.ned < (Math.abs(g) > 1.5 * dt ? 0.5 : 0.2)) return;
     this.but = null;
     const text = butterNavn(q);
-    if (text) this.#award({ text, butter: q.e, t: q.t, max: q.max, spin: halve(q.rmax), pts: Math.round(70 * q.t + 200 * q.max + halve(q.rmax) * 0.8) });
+    if (text)
+      this.#award({
+        text,
+        butter: q.e,
+        t: q.t,
+        max: q.max,
+        spin: halve(q.rmax),
+        pts: Math.round(70 * q.t + 200 * q.max + halve(q.rmax) * 0.8),
+      });
   }
   #name(a) {
     const board = this.sim.rider.gear === 'board',
@@ -194,9 +208,11 @@ export class TrickTracker {
     if (a.but ? a.but.sw : a.sw) parts.push('Switch');
     if (a.but) parts.push(ENDE(a.but.e) + ' butter');
     if (a.inv && fl >= 1 && s < 270)
-      parts.push(stort(gange(fl) + (a.lang > a.t / 2 && !a.grabs.some((x) => x.t > 0.12) ? 'layout ' : '') + dirF), ...(s >= 180 ? [String(s)] : [])); // et flip med strakt krop i mindst halvdelen af luften er et layout
-    else if (a.inv && flip > 250 && s >= 360)
-      parts.push(gange(a.inv) + (a.flip > 0 ? 'Misty ' : 'Rodeo ') + s);
+      parts.push(
+        stort(gange(fl) + (a.lang > a.t / 2 && !a.grabs.some((x) => x.t > 0.12) ? 'layout ' : '') + dirF),
+        ...(s >= 180 ? [String(s)] : []),
+      ); // et flip med strakt krop i mindst halvdelen af luften er et layout
+    else if (a.inv && flip > 250 && s >= 360) parts.push(gange(a.inv) + (a.flip > 0 ? 'Misty ' : 'Rodeo ') + s);
     else if (a.inv) {
       const t = Math.max(s, Math.round((a.tot * deg) / 180) * 180);
       parts.push(gange(a.inv) + 'Cork ' + t);
@@ -231,7 +247,11 @@ export class TrickTracker {
       skaev = c.onRail ? (Math.abs(kv - Math.round(kv)) * Math.PI) / 2 : Math.abs(c.beta ?? 0), // på et rail er både lige og helt på tværs en ren landing
       q = Math.max(0, 1 - (skaev / 0.9 + (c.err ?? 0) / 0.9) / 2);
     const pts = Math.round(
-      (60 * a.t + Math.abs(n.spin) * 1.1 + Math.abs(n.flips) * 420 + n.grabs.reduce((s, g) => s + Math.min(1.6, g.t) * 260, 0) + (a.but ? 120 : 0)) *
+      (60 * a.t +
+        Math.abs(n.spin) * 1.1 +
+        Math.abs(n.flips) * 420 +
+        n.grabs.reduce((s, g) => s + Math.min(1.6, g.t) * 260, 0) +
+        (a.but ? 120 : 0)) *
         (0.6 + 0.6 * q),
     );
     const trick = {
@@ -261,7 +281,15 @@ export class TrickTracker {
     const ang = q.ang / Math.max(1, q.n) / DEG,
       navn = Math.abs(q.pres) > Math.max(0.25, 0.4 * q.t) ? ENDE(q.pres) + ' press' : ang > 45 ? 'Railslide' : '50-50',
       done = len / q.rail.len;
-    const trick = { text: navn, rail: true, len, done, ang, t: q.t, pts: Math.round(len * 45 * (done > 0.8 ? 1.5 : 1)) };
+    const trick = {
+      text: navn,
+      rail: true,
+      len,
+      done,
+      ang,
+      t: q.t,
+      pts: Math.round(len * 45 * (done > 0.8 ? 1.5 : 1)),
+    };
     this.last = trick;
     this.sim.emit('rail', { trick });
     this.#award(trick);
@@ -291,7 +319,10 @@ const stort = (s) => s[0].toUpperCase() + s.slice(1),
   ENDE = (e) => (e > 0 ? 'Nose' : 'Tail'), // enden følger skien, også når han kører baglæns
   halve = (rad) => Math.floor((rad / DEG + 50) / 180) * 180, // hele halve omgange
   /** Navnet på en butter på sneen. En kort eller svag en har intet navn. */
-  butterNavn = (q) => (q.t > 0.4 && q.t8 > 0.2 ? [...(q.sw ? ['Switch'] : []), ENDE(q.e) + ' butter', ...(halve(q.rmax) ? [halve(q.rmax)] : [])].join(' ') : '');
+  butterNavn = (q) =>
+    q.t > 0.4 && q.t8 > 0.2
+      ? [...(q.sw ? ['Switch'] : []), ENDE(q.e) + ' butter', ...(halve(q.rmax) ? [halve(q.rmax)] : [])].join(' ')
+      : '';
 const UP = new Vector3(0, 1, 0),
   _a = V(),
   _b = V(),

@@ -6,7 +6,24 @@ import { BUKSER, HALS, TOPPE, kant } from './snit.js';
 import { Tryk } from './tryk.js';
 
 /** Numrene, shaderen kender mønstre og stoffer på. 0-8 er de gamle. 9-12 er tegnede fliser (moenster.js) i samme rækkefølge som LAG. */
-export const PAT = { ren: 0, blok: 1, striber: 2, flannel: 3, camo: 4, batik: 5, halv: 6, side: 7, zigzag: 8, woodland: 9, grunge: 10, oak: 11, sten: 12, vaffel: 13, meleret: 14, vask: 15 };
+export const PAT = {
+  ren: 0,
+  blok: 1,
+  striber: 2,
+  flannel: 3,
+  camo: 4,
+  batik: 5,
+  halv: 6,
+  side: 7,
+  zigzag: 8,
+  woodland: 9,
+  grunge: 10,
+  oak: 11,
+  sten: 12,
+  vaffel: 13,
+  meleret: 14,
+  vask: 15,
+};
 export const FAB = { skal: 0, puffer: 1, fleece: 2, denim: 3, bomuld: 4 };
 
 /** Mærkerne på de gamle outfits: krabben på bryst og ryg og nummer på benet. De sidder samme sted og er lige så store som før, men med spillets nye navn. */
@@ -285,7 +302,10 @@ export function stofMateriale(kind) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 rest; attribute vec2 info; varying vec3 vR; varying vec2 vI; uniform float uSlut, uKantH; uniform vec3 uKam;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec3 rest; attribute vec2 info; varying vec3 vR; varying vec2 vI; uniform float uSlut, uKantH; uniform vec3 uKam;',
+      )
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = rest; vI = info;')
       .replace(
         '#include <project_vertex>',
@@ -307,7 +327,10 @@ export function stofMateriale(kind) {
         }; vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + kk / length(mvPosition.xyz)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>${HOVED}float trykH;\nuniform float uLimb;${NYE_MOENSTRE}${jacket ? LOKAL_TOP : LOKAL_BEN}${HOEJDE(jacket)}${MOENSTER(jacket)}`)
+      .replace(
+        '#include <common>',
+        `#include <common>${HOVED}float trykH;\nuniform float uLimb;${NYE_MOENSTRE}${jacket ? LOKAL_TOP : LOKAL_BEN}${HOEJDE(jacket)}${MOENSTER(jacket)}`,
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -324,7 +347,10 @@ export function stofMateriale(kind) {
         ${jacket ? '' : 'al *= mix(1.0, 0.4, smoothstep(uKantH + 0.1, uKantH + 0.22, vR.y)); // inde under trøjen er der mørkt, også når man kigger op gennem et kort ærme'}
         diffuseColor.rgb = al;`,
       )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = uFab == 2 ? 0.97 : uFab == 3 ? 0.9 : uFab == 1 ? 0.42 : uFab == 4 ? 0.88 : 0.62;')
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor = uFab == 2 ? 0.97 : uFab == 3 ? 0.9 : uFab == 1 ? 0.42 : uFab == 4 ? 0.88 : 0.62;',
+      )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -369,7 +395,11 @@ export function klaed(m, kind, look, sk) {
   u.uKantH.value = kant(sk, look.jacket).hem / k;
   const fit = o.fit ?? 0.7,
     f = sk.fat,
-    M = ny ? maal(kind, o, sk) : jacket ? { W: (0.15 * f + 0.034 + 0.05 * fit) / k, D: (0.1 * f + 0.03 + 0.038 * fit) / k, L: u.uLimb.value } : { r: (0.064 * f + 0.022 + 0.052 * fit) / k };
+    M = ny
+      ? maal(kind, o, sk)
+      : jacket
+        ? { W: (0.15 * f + 0.034 + 0.05 * fit) / k, D: (0.1 * f + 0.03 + 0.038 * fit) / k, L: u.uLimb.value }
+        : { r: (0.064 * f + 0.022 + 0.052 * fit) / k };
   if (jacket) u.uMaal.value.set(M.W, M.D, o.type === 'langærmet' ? 0 : 1, M.L);
   else u.uMaal.value.set(0.2, 0.15, M.r, 1);
   brugMoenster(o.pattern);
@@ -414,7 +444,9 @@ const tom = () => (tomT ??= tekstur(Object.assign(document.createElement('canvas
 /** Ribstrik på huen: masker regnet i huens egne koordinater, så de er skarpe tæt på og glider sammen på afstand i stedet for at flimre. */
 export function strik(m) {
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = position;');
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vS;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = position;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
@@ -428,7 +460,10 @@ export function strik(m) {
           return (sqrt(ribbe) * 0.0026 * smoothstep(b * 0.55, b * 0.16, px) + m * 0.0005 * smoothstep(0.0022, 0.0008, px)) * smoothstep(0.006, 0.016, r);
         }`,
       )
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat H1 = maske(); diffuseColor.rgb *= 0.72 + H1 * 130.0;')
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\nfloat H1 = maske(); diffuseColor.rgb *= 0.72 + H1 * 130.0;',
+      )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>

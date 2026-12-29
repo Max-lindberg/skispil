@@ -4,12 +4,46 @@ import { MOTIVER } from './tryk.js';
 
 export { GLAS, MOTIVER, REM, STEL };
 export const OVERDELE = { hoodie: 'Hoodie', tee: 'Layered tee', langærmet: 'Long sleeve', jakke: 'Jacket' };
-export const BUKSETYPER = { cargo: 'Cargo', linje: 'Line', panel: 'Panel', scoop: 'Scoop', jeans: 'Jeans', jogging: 'Joggers', park: 'Park' };
-export const PATTERNS = { ren: 'Plain', woodland: 'Woodland', grunge: 'Grunge', oak: 'Oak leaf', sten: 'Stone', meleret: 'Heather', vaffel: 'Waffle', vask: 'Washed', blok: 'Color block', striber: 'Stripes', flannel: 'Flannel', camo: 'Camo', batik: 'Tie-dye', halv: 'Half and half', side: 'Side stripe', zigzag: 'Zigzag' };
+export const BUKSETYPER = {
+  cargo: 'Cargo',
+  linje: 'Line',
+  panel: 'Panel',
+  scoop: 'Scoop',
+  jeans: 'Jeans',
+  jogging: 'Joggers',
+  park: 'Park',
+};
+export const PATTERNS = {
+  ren: 'Plain',
+  woodland: 'Woodland',
+  grunge: 'Grunge',
+  oak: 'Oak leaf',
+  sten: 'Stone',
+  meleret: 'Heather',
+  vaffel: 'Waffle',
+  vask: 'Washed',
+  blok: 'Color block',
+  striber: 'Stripes',
+  flannel: 'Flannel',
+  camo: 'Camo',
+  batik: 'Tie-dye',
+  halv: 'Half and half',
+  side: 'Side stripe',
+  zigzag: 'Zigzag',
+};
 export const FABRICS = { skal: 'Shell', bomuld: 'Cotton', fleece: 'Fleece', denim: 'Denim', puffer: 'Puffer' };
 export const HEADS = { helmet: 'Helmet', beanie: 'Beanie', pom: 'Bobble beanie' };
 export const BRILLER = { retro: 'Retro', gammel: 'Slim' };
-export const TOPSHEETS = { fade: 'Fade', lyn: 'Lightning', flammer: 'Flames', topo: 'Topo', splat: 'Splat', tern: 'Checks', ren: 'Plain', striber: 'Stripes' };
+export const TOPSHEETS = {
+  fade: 'Fade',
+  lyn: 'Lightning',
+  flammer: 'Flames',
+  topo: 'Topo',
+  splat: 'Splat',
+  tern: 'Checks',
+  ren: 'Plain',
+  striber: 'Stripes',
+};
 
 /** Farverne i de tegnede mønstre, når man vælger mønstret i menuen: rolige og rigtige, som på stoffet. */
 export const MOENSTERFARVER = {
@@ -27,7 +61,12 @@ const M = MOENSTERFARVER;
  * Outfits fra før Crab Park siger intet om snit, tryk og goggles. De betyder jakken og bukserne med de gamle mærker og den smalle brille,
  * og sådan skal de blive ved med at se ud.
  */
-export const fuld = (l) => ({ ...l, jacket: { type: 'jakke', bryst: 'lyn', ryg: 'lyn', ...l.jacket }, pants: { type: 'park', ben: 'nr', ...l.pants }, goggles: { form: 'gammel', ...l.goggles } });
+export const fuld = (l) => ({
+  ...l,
+  jacket: { type: 'jakke', bryst: 'lyn', ryg: 'lyn', ...l.jacket },
+  pants: { type: 'park', ben: 'nr', ...l.pants },
+  goggles: { form: 'gammel', ...l.goggles },
+});
 
 const O = (navn, j, p, rest) => ({
   navn,
@@ -48,93 +87,309 @@ const P = (navn, j, p, g, rest) =>
     navn,
     { type: 'hoodie', fit: 1.05, length: 0.09, hem: 1, fabric: 'fleece', bryst: 'ingen', ryg: 'ingen', ...j },
     { type: 'cargo', fit: 1.15, length: 0.06, ben: 'ingen', ...p },
-    { goggles: { form: 'retro', stel: 'sort', glas: 'obsidian', rem: 'skraa', frame: '#17181b', lens: '#e0a63c', kant: '#a8661c', strap: '#17181b', strap2: '#f3f1ea', ...g }, mask: { on: false, c1: '#1b1c1f' }, gloves: { c1: '#191a1d', c2: '#33353a' }, boots: { c1: '#ebe8e0', c2: '#17181b' }, ...rest },
+    {
+      goggles: {
+        form: 'retro',
+        stel: 'sort',
+        glas: 'obsidian',
+        rem: 'skraa',
+        frame: '#17181b',
+        lens: '#e0a63c',
+        kant: '#a8661c',
+        strap: '#17181b',
+        strap2: '#f3f1ea',
+        ...g,
+      },
+      mask: { on: false, c1: '#1b1c1f' },
+      gloves: { c1: '#191a1d', c2: '#33353a' },
+      boots: { c1: '#ebe8e0', c2: '#17181b' },
+      ...rest,
+    },
   );
 
 export const OUTFITS = {
   // ---- Crab Park
   havregryn: P(
     'Oatmeal',
-    { pattern: 'meleret', c1: '#d9d8d5', c2: '#aaa9a6', c3: '#cbcac7', traad: '#f1eee6', bryst: 'bue', ryg: 'krabbe', foer: { pattern: 'grunge', ...M.grunge }, fit: 1.1, length: 0.02 },
+    {
+      pattern: 'meleret',
+      c1: '#d9d8d5',
+      c2: '#aaa9a6',
+      c3: '#cbcac7',
+      traad: '#f1eee6',
+      bryst: 'bue',
+      ryg: 'krabbe',
+      foer: { pattern: 'grunge', ...M.grunge },
+      fit: 1.1,
+      length: 0.02,
+    },
     { c1: '#64574f', c2: '#50453e', c3: '#3c332e', traad: '#e9e4d8', fit: 1.15, length: 0.07 },
     { stel: 'sten', glas: 'guld', rem: 'skraa' },
-    { head: { type: 'beanie', c1: '#4a4039', c2: '#3c332e' }, gear: { c1: '#17181b', c2: '#d3cfc6', c3: '#e0a63c', style: 'fade', bind: '#17181b' } },
+    {
+      head: { type: 'beanie', c1: '#4a4039', c2: '#3c332e' },
+      gear: { c1: '#17181b', c2: '#d3cfc6', c3: '#e0a63c', style: 'fade', bind: '#17181b' },
+    },
   ),
   natskift: P(
     'Night shift',
-    { c1: '#1e1f22', c2: '#2c2e33', c3: '#232428', traad: '#dcd8cd', bryst: 'bue', ryg: 'krabbe', foer: { pattern: 'grunge', ...M.grunge }, fit: 1.05, length: 0.02 },
+    {
+      c1: '#1e1f22',
+      c2: '#2c2e33',
+      c3: '#232428',
+      traad: '#dcd8cd',
+      bryst: 'bue',
+      ryg: 'krabbe',
+      foer: { pattern: 'grunge', ...M.grunge },
+      fit: 1.05,
+      length: 0.02,
+    },
     { type: 'linje', pattern: 'grunge', ...M.grunge, traad: '#b9b8ae', fit: 1.1 },
     { stel: 'sort', glas: 'obsidian', rem: 'skraa' },
-    { head: { type: 'helmet', c1: '#17181b', c2: '#2a2c30' }, boots: { c1: '#1c1d20', c2: '#646b42' }, gear: { c1: '#17181b', c2: '#646b42', c3: '#ece8de', style: 'splat', bind: '#17181b' } },
+    {
+      head: { type: 'helmet', c1: '#17181b', c2: '#2a2c30' },
+      boots: { c1: '#1c1d20', c2: '#646b42' },
+      gear: { c1: '#17181b', c2: '#646b42', c3: '#ece8de', style: 'splat', bind: '#17181b' },
+    },
   ),
   skolegaard: P(
     'Schoolyard',
-    { type: 'tee', fabric: 'bomuld', c1: '#232326', c2: '#313135', c3: '#28282b', traad: '#d8d4c8', bryst: 'gotisk', ryg: 'ingen', under: { pattern: 'vaffel', c1: '#63574c', c2: '#3a312a' }, fit: 1.1, length: 0.05, hem: 0 },
+    {
+      type: 'tee',
+      fabric: 'bomuld',
+      c1: '#232326',
+      c2: '#313135',
+      c3: '#28282b',
+      traad: '#d8d4c8',
+      bryst: 'gotisk',
+      ryg: 'ingen',
+      under: { pattern: 'vaffel', c1: '#63574c', c2: '#3a312a' },
+      fit: 1.1,
+      length: 0.05,
+      hem: 0,
+    },
     { type: 'scoop', c1: '#978c7c', c2: '#7a7062', c3: '#2b2b2e', traad: '#d8d2c2', fit: 1.05 },
     { stel: 'graa', glas: 'soelv', rem: 'marine' },
-    { head: { type: 'beanie', c1: '#63574c', c2: '#50463d' }, boots: { c1: '#24252a', c2: '#756a57' }, gear: { c1: '#756a57', c2: '#1b1b1d', c3: '#ece8de', style: 'striber', bind: '#1b1b1d' } },
+    {
+      head: { type: 'beanie', c1: '#63574c', c2: '#50463d' },
+      boots: { c1: '#24252a', c2: '#756a57' },
+      gear: { c1: '#756a57', c2: '#1b1b1d', c3: '#ece8de', style: 'striber', bind: '#1b1b1d' },
+    },
   ),
   skovbund: P(
     'Forest floor',
-    { type: 'langærmet', pattern: 'oak', ...M.oak, traad: '#b9cf52', fabric: 'bomuld', ryg: 'lille', tryk: '#b9cf52', fit: 1.0, length: 0.04, hem: 0.2 },
+    {
+      type: 'langærmet',
+      pattern: 'oak',
+      ...M.oak,
+      traad: '#b9cf52',
+      fabric: 'bomuld',
+      ryg: 'lille',
+      tryk: '#b9cf52',
+      fit: 1.0,
+      length: 0.04,
+      hem: 0.2,
+    },
     { type: 'linje', c1: '#36373a', c2: '#414347', c3: '#28292c', traad: '#d5d7d6', fit: 1.1 },
     { stel: 'sort', glas: 'pink', rem: 'ren' },
-    { head: { type: 'helmet', c1: '#25261f', c2: '#3b3d30' }, gear: { c1: '#25261f', c2: '#b7d433', c3: '#ece8de', style: 'topo', bind: '#17181b' } },
+    {
+      head: { type: 'helmet', c1: '#25261f', c2: '#3b3d30' },
+      gear: { c1: '#25261f', c2: '#b7d433', c3: '#ece8de', style: 'topo', bind: '#17181b' },
+    },
   ),
   hvidvask: P(
     'Whitewash',
-    { type: 'tee', fabric: 'bomuld', c1: '#dfdedb', c2: '#cfceca', c3: '#d7d6d2', traad: '#bfbdb7', bryst: 'lille', tryk: '#28357f', under: { pattern: 'ren', c1: '#dddcd8', c2: '#c9c8c3' }, fit: 1.15, length: 0.06, hem: 0 },
-    { type: 'jeans', pattern: 'vask', fabric: 'denim', c1: '#2e3852', c2: '#76849a', c3: '#262f45', traad: '#b08a5a', fit: 1.15, length: 0.07 },
+    {
+      type: 'tee',
+      fabric: 'bomuld',
+      c1: '#dfdedb',
+      c2: '#cfceca',
+      c3: '#d7d6d2',
+      traad: '#bfbdb7',
+      bryst: 'lille',
+      tryk: '#28357f',
+      under: { pattern: 'ren', c1: '#dddcd8', c2: '#c9c8c3' },
+      fit: 1.15,
+      length: 0.06,
+      hem: 0,
+    },
+    {
+      type: 'jeans',
+      pattern: 'vask',
+      fabric: 'denim',
+      c1: '#2e3852',
+      c2: '#76849a',
+      c3: '#262f45',
+      traad: '#b08a5a',
+      fit: 1.15,
+      length: 0.07,
+    },
     { stel: 'hvid', glas: 'blaa', rem: 'marine' },
-    { head: { type: 'beanie', c1: '#343c62', c2: '#2a3152' }, gear: { c1: '#eceae4', c2: '#26326e', c3: '#d5402f', style: 'tern', bind: '#26326e' } },
+    {
+      head: { type: 'beanie', c1: '#343c62', c2: '#2a3152' },
+      gear: { c1: '#eceae4', c2: '#26326e', c3: '#d5402f', style: 'tern', bind: '#26326e' },
+    },
   ),
   projektoer: P(
     'Spotlight',
-    { type: 'langærmet', fabric: 'bomuld', c1: '#191a1d', c2: '#25272b', c3: '#202125', traad: '#34373e', bryst: 'lys', fit: 1.1, length: 0.05, hem: 0 },
-    { type: 'jeans', pattern: 'vask', fabric: 'denim', c1: '#2a2a2c', c2: '#6b6862', c3: '#202023', traad: '#8a7d62', fit: 1.15, length: 0.07 },
+    {
+      type: 'langærmet',
+      fabric: 'bomuld',
+      c1: '#191a1d',
+      c2: '#25272b',
+      c3: '#202125',
+      traad: '#34373e',
+      bryst: 'lys',
+      fit: 1.1,
+      length: 0.05,
+      hem: 0,
+    },
+    {
+      type: 'jeans',
+      pattern: 'vask',
+      fabric: 'denim',
+      c1: '#2a2a2c',
+      c2: '#6b6862',
+      c3: '#202023',
+      traad: '#8a7d62',
+      fit: 1.15,
+      length: 0.07,
+    },
     { stel: 'sort', glas: 'blaa', rem: 'marine' },
-    { head: { type: 'helmet', c1: '#121316', c2: '#1b2b6b' }, boots: { c1: '#17181b', c2: '#2a55d8' }, gear: { c1: '#0b1026', c2: '#2a6cf0', c3: '#d8f0ff', style: 'fade', bind: '#121316' } },
+    {
+      head: { type: 'helmet', c1: '#121316', c2: '#1b2b6b' },
+      boots: { c1: '#17181b', c2: '#2a55d8' },
+      gear: { c1: '#0b1026', c2: '#2a6cf0', c3: '#d8f0ff', style: 'fade', bind: '#121316' },
+    },
   ),
   penalhus: P(
     'Pencil case',
-    { type: 'tee', fabric: 'bomuld', c1: '#dfdedb', c2: '#cfceca', c3: '#d7d6d2', traad: '#c3c1bb', bryst: 'ingen', ryg: 'graffiti', under: { pattern: 'meleret', c1: '#a9a7a2', c2: '#74726e' }, fit: 1.2, length: 0.1, hem: 0 },
+    {
+      type: 'tee',
+      fabric: 'bomuld',
+      c1: '#dfdedb',
+      c2: '#cfceca',
+      c3: '#d7d6d2',
+      traad: '#c3c1bb',
+      bryst: 'ingen',
+      ryg: 'graffiti',
+      under: { pattern: 'meleret', c1: '#a9a7a2', c2: '#74726e' },
+      fit: 1.2,
+      length: 0.1,
+      hem: 0,
+    },
     { type: 'cargo', pattern: 'woodland', ...M.woodland, traad: '#e9e4d8', fit: 1.1 },
     { stel: 'graa', glas: 'soelv', rem: 'skraa' },
-    { head: { type: 'beanie', c1: '#5f3f3f', c2: '#4b3232' }, boots: { c1: '#80563a', c2: '#221c1a' }, gear: { c1: '#efede7', c2: '#2536a8', c3: '#472526', style: 'splat', bind: '#221c1a' } },
+    {
+      head: { type: 'beanie', c1: '#5f3f3f', c2: '#4b3232' },
+      boots: { c1: '#80563a', c2: '#221c1a' },
+      gear: { c1: '#efede7', c2: '#2536a8', c3: '#472526', style: 'splat', bind: '#221c1a' },
+    },
   ),
   postkort: P(
     'Postcard',
-    { type: 'tee', fabric: 'bomuld', c1: '#dfdedb', c2: '#cfceca', c3: '#d7d6d2', traad: '#c3c1bb', bryst: 'lille', ryg: 'billede', under: { pattern: 'vaffel', c1: '#d9d3c5', c2: '#b9b2a3' }, fit: 1.15, length: 0.07, hem: 0 },
-    { type: 'jogging', pattern: 'meleret', fabric: 'fleece', c1: '#b7b8ba', c2: '#87888a', c3: '#a0a1a3', traad: '#ecebe6', fit: 1.1, length: 0.06 },
+    {
+      type: 'tee',
+      fabric: 'bomuld',
+      c1: '#dfdedb',
+      c2: '#cfceca',
+      c3: '#d7d6d2',
+      traad: '#c3c1bb',
+      bryst: 'lille',
+      ryg: 'billede',
+      under: { pattern: 'vaffel', c1: '#d9d3c5', c2: '#b9b2a3' },
+      fit: 1.15,
+      length: 0.07,
+      hem: 0,
+    },
+    {
+      type: 'jogging',
+      pattern: 'meleret',
+      fabric: 'fleece',
+      c1: '#b7b8ba',
+      c2: '#87888a',
+      c3: '#a0a1a3',
+      traad: '#ecebe6',
+      fit: 1.1,
+      length: 0.06,
+    },
     { stel: 'hvid', glas: 'pink', rem: 'egen', strap: '#c4262c', strap2: '#f3f1ea' },
-    { head: { type: 'helmet', c1: '#ece9e2', c2: '#c4262c' }, gear: { c1: '#f0eee8', c2: '#c4262c', c3: '#243a74', style: 'striber', bind: '#c4262c' } },
+    {
+      head: { type: 'helmet', c1: '#ece9e2', c2: '#c4262c' },
+      gear: { c1: '#f0eee8', c2: '#c4262c', c3: '#243a74', style: 'striber', bind: '#c4262c' },
+    },
   ),
   stenbrud: P(
     'Quarry',
-    { pattern: 'ren', c1: '#7d776a', c2: '#676257', c3: '#6b665b', traad: '#d9d3c3', bryst: 'lille', ryg: 'krabbe', foer: { pattern: 'sten', ...M.sten }, fit: 1.05, length: 0.02 },
+    {
+      pattern: 'ren',
+      c1: '#7d776a',
+      c2: '#676257',
+      c3: '#6b665b',
+      traad: '#d9d3c3',
+      bryst: 'lille',
+      ryg: 'krabbe',
+      foer: { pattern: 'sten', ...M.sten },
+      fit: 1.05,
+      length: 0.02,
+    },
     { type: 'panel', c1: '#6a5e55', c2: '#544a42', c3: '#39312b', traad: '#d9d3c3', fit: 1.05 },
     { stel: 'sten', glas: 'pink', rem: 'sten' },
-    { head: { type: 'helmet', c1: '#463629', c2: '#6f6858' }, gear: { c1: '#463629', c2: '#8b8780', c3: '#ece8de', style: 'topo', bind: '#2a2018' } },
+    {
+      head: { type: 'helmet', c1: '#463629', c2: '#6f6858' },
+      gear: { c1: '#463629', c2: '#8b8780', c3: '#ece8de', style: 'topo', bind: '#2a2018' },
+    },
   ),
   drivtoemmer: P(
     'Driftwood',
-    { type: 'langærmet', pattern: 'vaffel', fabric: 'bomuld', c1: '#d8cfbd', c2: '#b3a992', c3: '#c5bba6', traad: '#c5bba6', bryst: 'gotisk', tryk: '#472526', ryg: 'lille', fit: 1.1, length: 0.05, hem: 0.1 },
+    {
+      type: 'langærmet',
+      pattern: 'vaffel',
+      fabric: 'bomuld',
+      c1: '#d8cfbd',
+      c2: '#b3a992',
+      c3: '#c5bba6',
+      traad: '#c5bba6',
+      bryst: 'gotisk',
+      tryk: '#472526',
+      ryg: 'lille',
+      fit: 1.1,
+      length: 0.05,
+      hem: 0.1,
+    },
     { type: 'cargo', pattern: 'grunge', ...M.grunge, traad: '#d9d6c4', fit: 1.15 },
     { stel: 'sten', glas: 'guld', rem: 'sten' },
-    { head: { type: 'beanie', c1: '#5f3f3f', c2: '#4b3232' }, boots: { c1: '#d8cfbd', c2: '#23241c' }, gear: { c1: '#23241c', c2: '#d8cfbd', c3: '#472526', style: 'topo', bind: '#23241c' } },
+    {
+      head: { type: 'beanie', c1: '#5f3f3f', c2: '#4b3232' },
+      boots: { c1: '#d8cfbd', c2: '#23241c' },
+      gear: { c1: '#23241c', c2: '#d8cfbd', c3: '#472526', style: 'topo', bind: '#23241c' },
+    },
   ),
   // ---- fra før
   steez: O(
     'Steez',
     { fabric: 'fleece', c1: '#b9bcc0', c2: '#a9adb2', c3: '#d6232f', fit: 0.85, length: 0.03, hood: 1, hem: 0.9 },
     { c1: '#3b3c43', c2: '#2c2d33', c3: '#55565f', fit: 1.45, length: 0.08 },
-    { head: { type: 'helmet', c1: '#17191d', c2: '#2f8fe8' }, goggles: { frame: '#101215', lens: '#5aa9ff', strap: '#2b3038' }, mask: { on: false, c1: '#17191d' }, gloves: { c1: '#17191d', c2: '#2c3038' }, boots: { c1: '#e5412f', c2: '#17191d' }, gear: { c1: '#17191d', c2: '#5a74ff', c3: '#f4f1ea', style: 'fade', bind: '#e5412f' } },
+    {
+      head: { type: 'helmet', c1: '#17191d', c2: '#2f8fe8' },
+      goggles: { frame: '#101215', lens: '#5aa9ff', strap: '#2b3038' },
+      mask: { on: false, c1: '#17191d' },
+      gloves: { c1: '#17191d', c2: '#2c3038' },
+      boots: { c1: '#e5412f', c2: '#17191d' },
+      gear: { c1: '#17191d', c2: '#5a74ff', c3: '#f4f1ea', style: 'fade', bind: '#e5412f' },
+    },
   ),
   tall: O(
     'Tall tee',
     { fabric: 'fleece', c1: '#efe9dc', c2: '#e2dac8', c3: '#1f6f54', fit: 1.05, length: 0.19, hood: 1, hem: 0.8 },
     { fabric: 'denim', c1: '#5d7fa8', c2: '#3a567c', c3: '#efe9dc', fit: 1.35, length: 0.06 },
-    { head: { type: 'beanie', c1: '#1f6f54', c2: '#efe9dc' }, goggles: { frame: '#efe9dc', lens: '#ffb03a', strap: '#1f6f54' }, mask: { on: false, c1: '#1f6f54' }, gloves: { c1: '#17191d', c2: '#1f6f54' }, boots: { c1: '#efe9dc', c2: '#17191d' }, gear: { c1: '#1f6f54', c2: '#efe9dc', c3: '#ffb03a', style: 'topo', bind: '#17191d' } },
+    {
+      head: { type: 'beanie', c1: '#1f6f54', c2: '#efe9dc' },
+      goggles: { frame: '#efe9dc', lens: '#ffb03a', strap: '#1f6f54' },
+      mask: { on: false, c1: '#1f6f54' },
+      gloves: { c1: '#17191d', c2: '#1f6f54' },
+      boots: { c1: '#efe9dc', c2: '#17191d' },
+      gear: { c1: '#1f6f54', c2: '#efe9dc', c3: '#ffb03a', style: 'topo', bind: '#17191d' },
+    },
   ),
   // nøglen bliver ved med at være torden: gemte valg og prøver bruger den
   torden: O(
@@ -159,45 +414,98 @@ export const OUTFITS = {
     'The puffer',
     { fabric: 'puffer', c1: '#cfe04a', c2: '#cfe04a', c3: '#1a1d22', fit: 0.9, length: 0.02, hem: 1 },
     { c1: '#2a2f37', c2: '#cfe04a', c3: '#15181d', fit: 1 },
-    { head: { type: 'beanie', c1: '#1a1d22', c2: '#cfe04a' }, goggles: { frame: '#1a1d22', lens: '#39c2ff', strap: '#cfe04a' }, gear: { c1: '#f3f3ee', c2: '#cfe04a', c3: '#1a1d22', style: 'splat', bind: '#1a1d22' } },
+    {
+      head: { type: 'beanie', c1: '#1a1d22', c2: '#cfe04a' },
+      goggles: { frame: '#1a1d22', lens: '#39c2ff', strap: '#cfe04a' },
+      gear: { c1: '#f3f3ee', c2: '#cfe04a', c3: '#1a1d22', style: 'splat', bind: '#1a1d22' },
+    },
   ),
   skovhugger: O(
     'The lumberjack',
-    { fabric: 'fleece', pattern: 'flannel', c1: '#b3202c', c2: '#151517', c3: '#e8dcc6', fit: 0.85, length: 0.14, hood: 1, hem: 0.25 },
+    {
+      fabric: 'fleece',
+      pattern: 'flannel',
+      c1: '#b3202c',
+      c2: '#151517',
+      c3: '#e8dcc6',
+      fit: 0.85,
+      length: 0.14,
+      hood: 1,
+      hem: 0.25,
+    },
     { fabric: 'denim', c1: '#33476b', c2: '#1d2a44', c3: '#c98b3f', fit: 1 },
-    { head: { type: 'beanie', c1: '#c98b3f', c2: '#7d5423' }, mask: { on: false, c1: '#151517' }, gloves: { c1: '#b88548', c2: '#6d4a22' }, boots: { c1: '#6d4a22', c2: '#1a1512' }, gear: { c1: '#4a2f1c', c2: '#e8dcc6', c3: '#b3202c', style: 'topo', bind: '#1a1512' } },
+    {
+      head: { type: 'beanie', c1: '#c98b3f', c2: '#7d5423' },
+      mask: { on: false, c1: '#151517' },
+      gloves: { c1: '#b88548', c2: '#6d4a22' },
+      boots: { c1: '#6d4a22', c2: '#1a1512' },
+      gear: { c1: '#4a2f1c', c2: '#e8dcc6', c3: '#b3202c', style: 'topo', bind: '#1a1512' },
+    },
   ),
   camo: O(
     'Hidden',
     { pattern: 'camo', c1: '#5a6245', c2: '#2c3324', c3: '#a59f7c', fit: 0.95, length: 0.12 },
     { c1: '#17191b', c2: '#5a6245', c3: '#2c3324', fit: 1 },
-    { head: { type: 'helmet', c1: '#2c3324', c2: '#a59f7c' }, goggles: { frame: '#17191b', lens: '#30d28b', strap: '#5a6245' }, gear: { c1: '#17191b', c2: '#5a6245', c3: '#ff7a1a', style: 'splat', bind: '#17191b' } },
+    {
+      head: { type: 'helmet', c1: '#2c3324', c2: '#a59f7c' },
+      goggles: { frame: '#17191b', lens: '#30d28b', strap: '#5a6245' },
+      gear: { c1: '#17191b', c2: '#5a6245', c3: '#ff7a1a', style: 'splat', bind: '#17191b' },
+    },
   ),
   nordlys: O(
     'Northern lights',
     { pattern: 'batik', c1: '#0c2340', c2: '#23c99a', c3: '#a45cff', fit: 1, length: 0.12, fabric: 'fleece' },
     { c1: '#e9edf2', c2: '#23c99a', c3: '#0c2340', pattern: 'side', fit: 1 },
-    { head: { type: 'beanie', c1: '#0c2340', c2: '#23c99a' }, goggles: { frame: '#e9edf2', lens: '#23c99a', strap: '#a45cff' }, mask: { on: true, c1: '#23c99a' }, gear: { c1: '#0c2340', c2: '#23c99a', c3: '#a45cff', style: 'fade', bind: '#e9edf2' } },
+    {
+      head: { type: 'beanie', c1: '#0c2340', c2: '#23c99a' },
+      goggles: { frame: '#e9edf2', lens: '#23c99a', strap: '#a45cff' },
+      mask: { on: true, c1: '#23c99a' },
+      gear: { c1: '#0c2340', c2: '#23c99a', c3: '#a45cff', style: 'fade', bind: '#e9edf2' },
+    },
   ),
   sort: O(
     'Black on black',
     { c1: '#16181b', c2: '#16181b', c3: '#0b0c0e', fit: 0.95, length: 0.1 },
     { c1: '#1c1f23', c2: '#16181b', c3: '#0b0c0e', fit: 0.95 },
-    { goggles: { frame: '#0b0c0e', lens: '#e5231b', strap: '#0b0c0e' }, boots: { c1: '#1c1f23', c2: '#0b0c0e' }, gear: { c1: '#0b0c0e', c2: '#e5231b', c3: '#d9dde2', style: 'striber', bind: '#0b0c0e' } },
+    {
+      goggles: { frame: '#0b0c0e', lens: '#e5231b', strap: '#0b0c0e' },
+      boots: { c1: '#1c1f23', c2: '#0b0c0e' },
+      gear: { c1: '#0b0c0e', c2: '#e5231b', c3: '#d9dde2', style: 'striber', bind: '#0b0c0e' },
+    },
   ),
   skolefoto: O(
     'School photo',
     { pattern: 'halv', c1: '#3f7fe0', c2: '#f4f1ea', c3: '#e5412f', fit: 0.85, length: 0.06 },
     { c1: '#e5412f', c2: '#f4f1ea', c3: '#3f7fe0', fit: 0.95 },
-    { head: { type: 'helmet', c1: '#f4f1ea', c2: '#e5412f' }, goggles: { frame: '#f4f1ea', lens: '#3f9bff', strap: '#e5412f' }, gloves: { c1: '#f4f1ea', c2: '#3f7fe0' }, gear: { c1: '#f4f1ea', c2: '#e5412f', c3: '#3f7fe0', style: 'tern', bind: '#f4f1ea' } },
+    {
+      head: { type: 'helmet', c1: '#f4f1ea', c2: '#e5412f' },
+      goggles: { frame: '#f4f1ea', lens: '#3f9bff', strap: '#e5412f' },
+      gloves: { c1: '#f4f1ea', c2: '#3f7fe0' },
+      gear: { c1: '#f4f1ea', c2: '#e5412f', c3: '#3f7fe0', style: 'tern', bind: '#f4f1ea' },
+    },
   ),
 };
 export const SKINS = ['#f3cfb3', '#e3b08a', '#d9a07a', '#b9794f', '#8a5433', '#57341f'];
 export const defaultLook = () => structuredClone(OUTFITS.havregryn);
 
 /** Farver til «Overrask mig»: [stof, dybere, kant]. Tonerne passer sammen på kryds og tværs. */
-const LYSE = [['#d9d8d5', '#aaa9a6', '#cbcac7'], ['#dfdedb', '#cfceca', '#d7d6d2'], ['#cdbfa6', '#a99a80', '#b8aa91'], ['#a0a1a3', '#707173', '#8c8d8f'], ['#8b8172', '#665d50', '#70675a']],
-  DYBE = [['#232326', '#36363b', '#28282b'], ['#64574f', '#473d37', '#3c332e'], ['#7d776a', '#5b564b', '#6b665b'], ['#36415c', '#262e42', '#2d374f'], ['#5f3f3f', '#432c2c', '#4b3232'], ['#4d5a4a', '#353f33', '#3d483b'], ['#4d4b42', '#35342f', '#3b3a33'], ['#8a4a34', '#633424', '#743d2a']],
+const LYSE = [
+    ['#d9d8d5', '#aaa9a6', '#cbcac7'],
+    ['#dfdedb', '#cfceca', '#d7d6d2'],
+    ['#cdbfa6', '#a99a80', '#b8aa91'],
+    ['#a0a1a3', '#707173', '#8c8d8f'],
+    ['#8b8172', '#665d50', '#70675a'],
+  ],
+  DYBE = [
+    ['#232326', '#36363b', '#28282b'],
+    ['#64574f', '#473d37', '#3c332e'],
+    ['#7d776a', '#5b564b', '#6b665b'],
+    ['#36415c', '#262e42', '#2d374f'],
+    ['#5f3f3f', '#432c2c', '#4b3232'],
+    ['#4d5a4a', '#353f33', '#3d483b'],
+    ['#4d4b42', '#35342f', '#3b3a33'],
+    ['#8a4a34', '#633424', '#743d2a'],
+  ],
   RAAB = ['#b9cf52', '#cfa353', '#3a50b0', '#c4262c', '#ece8de', '#ff5f8c', '#3f8f93', '#c8683a'];
 /** Et tilfældigt sæt i parkens stil. Alt i menuen kan komme, men højst ét stort mønster ad gangen, så det ligner noget, man ville tage på. */
 export function tilfaeldigt(R = Math.random) {
@@ -211,7 +519,11 @@ export function tilfaeldigt(R = Math.random) {
     ned = pluk(LYSE.includes(top) || odds(0.7) ? DYBE : LYSE),
     raab = pluk(RAAB),
     stof = ([c1, c2, c3]) => ({ c1, c2, c3 }),
-    med = (m, farver) => ({ ...stof(farver), pattern: m, ...(MOENSTERFARVER[m] && !['meleret', 'vaffel'].includes(m) ? MOENSTERFARVER[m] : {}) }),
+    med = (m, farver) => ({
+      ...stof(farver),
+      pattern: m,
+      ...(MOENSTERFARVER[m] && !['meleret', 'vaffel'].includes(m) ? MOENSTERFARVER[m] : {}),
+    }),
     type = pluk(['hoodie', 'hoodie', 'hoodie', 'tee', 'tee', 'tee', 'langærmet', 'langærmet', 'jakke']),
     ben = pluk(['cargo', 'cargo', 'linje', 'panel', 'scoop', 'jeans', 'jogging', 'park']),
     storNede = odds(0.4),
@@ -224,7 +536,16 @@ export function tilfaeldigt(R = Math.random) {
     navn: 'Random',
     jacket: {
       type,
-      ...med(storOppe ? pluk(STORE) : odds(type === 'jakke' ? 0.6 : 0.08) ? pluk(FEST) : odds(0.05) ? 'vask' : pluk(type === 'hoodie' ? ['ren', 'meleret'] : ['ren', 'ren', 'meleret', 'vaffel']), top),
+      ...med(
+        storOppe
+          ? pluk(STORE)
+          : odds(type === 'jakke' ? 0.6 : 0.08)
+            ? pluk(FEST)
+            : odds(0.05)
+              ? 'vask'
+              : pluk(type === 'hoodie' ? ['ren', 'meleret'] : ['ren', 'ren', 'meleret', 'vaffel']),
+        top,
+      ),
       fabric: type === 'jakke' ? pluk(['skal', 'puffer', 'fleece', 'denim']) : type === 'hoodie' ? 'fleece' : 'bomuld',
       fit: tal(0.95, 1.25),
       length: tal(0.06, type === 'tee' ? 0.18 : 0.13),
@@ -237,9 +558,38 @@ export function tilfaeldigt(R = Math.random) {
       foer: { pattern: foer, ...MOENSTERFARVER[foer] },
       under: { pattern: under, ...(under === 'ren' ? { c1: ned[0], c2: ned[1] } : MOENSTERFARVER[under]) },
     },
-    pants: { type: ben, ...med(storNede ? pluk(STORE) : ben === 'jeans' && odds(0.8) ? 'vask' : ben === 'jogging' ? 'meleret' : odds(0.1) ? pluk(FEST) : 'ren', ned), fabric: ben === 'jeans' ? 'denim' : ben === 'jogging' ? 'fleece' : 'skal', fit: tal(1, 1.35), length: tal(0.04, 0.07), traad: ben === 'jeans' ? '#b08a5a' : '#e9e4d8', ben: odds(0.1) ? 'nr' : 'ingen' },
+    pants: {
+      type: ben,
+      ...med(
+        storNede
+          ? pluk(STORE)
+          : ben === 'jeans' && odds(0.8)
+            ? 'vask'
+            : ben === 'jogging'
+              ? 'meleret'
+              : odds(0.1)
+                ? pluk(FEST)
+                : 'ren',
+        ned,
+      ),
+      fabric: ben === 'jeans' ? 'denim' : ben === 'jogging' ? 'fleece' : 'skal',
+      fit: tal(1, 1.35),
+      length: tal(0.04, 0.07),
+      traad: ben === 'jeans' ? '#b08a5a' : '#e9e4d8',
+      ben: odds(0.1) ? 'nr' : 'ingen',
+    },
     head: { type: et(HEADS), c1: pluk([ned[0], top[1], '#17181b']), c2: pluk([ned[1], '#2a2c30', raab]) },
-    goggles: { form: odds(0.92) ? 'retro' : 'gammel', stel: egen() ?? et(STEL), glas: egen() ?? et(GLAS), rem: egen() ?? et(REM), frame: pluk(['#17181b', '#e9e7e0', ned[0]]), lens: raab, kant: pluk(RAAB), strap: pluk(['#17181b', ned[0], raab]), strap2: '#f3f1ea' },
+    goggles: {
+      form: odds(0.92) ? 'retro' : 'gammel',
+      stel: egen() ?? et(STEL),
+      glas: egen() ?? et(GLAS),
+      rem: egen() ?? et(REM),
+      frame: pluk(['#17181b', '#e9e7e0', ned[0]]),
+      lens: raab,
+      kant: pluk(RAAB),
+      strap: pluk(['#17181b', ned[0], raab]),
+      strap2: '#f3f1ea',
+    },
     mask: { on: odds(0.35), c1: pluk([ned[1], '#1b1c1f']) },
     gloves: { c1: '#191a1d', c2: pluk(['#33353a', ned[0]]) },
     boots: { c1: pluk(['#ebe8e0', '#1c1d20', ned[0]]), c2: '#17181b' },

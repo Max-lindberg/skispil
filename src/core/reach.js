@@ -39,10 +39,36 @@ const N = PAR.length,
 
 /** De akser, en krop kan rotere om i luften. 0 = næsten ingen rotation. x = på tværs af rytteren, y = langs kroppen, z = ud af brystet. */
 const h2 = Math.SQRT1_2;
-export const AKSER = [null, [1, 0, 0], [0, 1, 0], [0, 0, 1], [h2, h2, 0], [h2, -h2, 0], [0, h2, h2], [0, h2, -h2], [h2, 0, h2], [h2, 0, -h2]].map((a) => a && new Vector3(...a));
+export const AKSER = [
+  null,
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+  [h2, h2, 0],
+  [h2, -h2, 0],
+  [0, h2, h2],
+  [0, h2, -h2],
+  [h2, 0, h2],
+  [h2, 0, -h2],
+].map((a) => a && new Vector3(...a));
 
 /** Hele kroppens inerti om tyngdepunktet i en stilling: hver del regnes som en stang, og skiene følger fødderne. I = [xx, yy, zz, xy, xz, yz]. */
-const LEN = (sk) => [0.17, 0.18, 0.27, 0.22, sk.upper, sk.fore + 0.06, sk.upper, sk.fore + 0.06, sk.thigh, sk.shin, 0.2, sk.thigh, sk.shin, 0.2];
+const LEN = (sk) => [
+  0.17,
+  0.18,
+  0.27,
+  0.22,
+  sk.upper,
+  sk.fore + 0.06,
+  sk.upper,
+  sk.fore + 0.06,
+  sk.thigh,
+  sk.shin,
+  0.2,
+  sk.thigh,
+  sk.shin,
+  0.2,
+];
 export function inerti(rider, S, p, I) {
   const m = S.sk.mass,
     l = (rider.delLen ??= LEN(S.sk)),
@@ -113,8 +139,14 @@ export function writeGrab(rider, x, hand, si, p, G) {
   p.ext = x[0];
   p.comX = x[1] * sg;
   p.comZ = x[2];
-  p.pelvis.setFromAxisAngle(AX, -x[3] * DEG).premultiply(_q.setFromAxisAngle(AZ, -sg * x[4] * DEG)).multiply(_q.setFromAxisAngle(AY, sg * x[5] * DEG));
-  p.spine.setFromAxisAngle(AX, -x[6] * DEG).premultiply(_q.setFromAxisAngle(AZ, -sg * x[7] * DEG)).multiply(_q.setFromAxisAngle(AY, sg * x[8] * DEG));
+  p.pelvis
+    .setFromAxisAngle(AX, -x[3] * DEG)
+    .premultiply(_q.setFromAxisAngle(AZ, -sg * x[4] * DEG))
+    .multiply(_q.setFromAxisAngle(AY, sg * x[5] * DEG));
+  p.spine
+    .setFromAxisAngle(AX, -x[6] * DEG)
+    .premultiply(_q.setFromAxisAngle(AZ, -sg * x[7] * DEG))
+    .multiply(_q.setFromAxisAngle(AY, sg * x[8] * DEG));
   const spread = G.spread ?? 0;
   for (let i = 0; i < 2; i++) {
     const f = p.foot[i],
@@ -214,7 +246,9 @@ export function solveGrab(rider, G, hand, si, side, akse = null, Im = 0, start =
       for (let i = 0; i < 2; i++) {
         const l = 8 + i * 3;
         // ankel: skaftet kan kun hælde så meget
-        _q.copy(S.rot[l + 2]).conjugate().multiply(S.rot[l + 1]);
+        _q.copy(S.rot[l + 2])
+          .conjugate()
+          .multiply(S.rot[l + 1]);
         _w.set(0, 1, 0).applyQuaternion(_q);
         const af = Math.atan2(-_w.z, _w.y) / DEG,
           al = Math.atan2(_w.x, _w.y) / DEG;
@@ -229,7 +263,9 @@ export function solveGrab(rider, G, hand, si, side, akse = null, Im = 0, start =
         out[k++] = 0.1 * (Math.max(0, ha - 42) - Math.max(0, -42 - ha));
         // knæ: afstand mellem hofte og ankel skal kunne lade sig gøre
         _w.copy(sk.off.hip[i]).applyQuaternion(S.rot[0]).add(S.pos[0]);
-        _g.copy(sk.off.bootAnkle).applyQuaternion(S.rot[l + 2]).add(S.pos[l + 2]);
+        _g.copy(sk.off.bootAnkle)
+          .applyQuaternion(S.rot[l + 2])
+          .add(S.pos[l + 2]);
         const d = _w.distanceTo(_g),
           m = sk.thigh + sk.shin;
         out[k++] = 30 * (Math.max(0, d - 0.97 * m) - Math.max(0, 0.29 * m - d));
@@ -304,11 +340,16 @@ export function solveGrab(rider, G, hand, si, side, akse = null, Im = 0, start =
   // Albuen: prøv alle retninger rundt om armen, og tag den, skulderleddet har mest plads til.
   const sg = hand ? 1 : -1,
     sh = sk.off.shoulder[hand],
-    t = grabPoint(rider, out, si, G.along, side, new Vector3()).sub(S.pos[2]).applyQuaternion(S.rot[2].clone().conjugate()),
+    t = grabPoint(rider, out, si, G.along, side, new Vector3())
+      .sub(S.pos[2])
+      .applyQuaternion(S.rot[2].clone().conjugate()),
     d = t.clone().sub(sh).normalize(),
     u = new Vector3(0, 0, 1).addScaledVector(d, -d.z).normalize(),
     v = new Vector3().crossVectors(d, u),
-    Q0 = new Quaternion().setFromAxisAngle(AX, 30 * DEG).premultiply(new Quaternion().setFromAxisAngle(AZ, 40 * sg * DEG)).conjugate(),
+    Q0 = new Quaternion()
+      .setFromAxisAngle(AX, 30 * DEG)
+      .premultiply(new Quaternion().setFromAxisAngle(AZ, 40 * sg * DEG))
+      .conjugate(),
     pole = new Vector3();
   let best = Infinity;
   for (let k = 0; k < 36; k++) {
@@ -320,7 +361,11 @@ export function solveGrab(rider, G, hand, si, side, akse = null, Im = 0, start =
     if (tw > Math.PI) tw -= 2 * Math.PI;
     if (tw < -Math.PI) tw += 2 * Math.PI;
     const sw = 2 * Math.acos(Math.min(1, Math.hypot(_q.y, _q.w))),
-      cst = Math.max(0, Math.abs(tw) - 1.15) ** 2 * 6 + Math.max(0, sw - 1.6) ** 2 * 6 + tw * tw * 0.05 - pole.x * sg * 0.12;
+      cst =
+        Math.max(0, Math.abs(tw) - 1.15) ** 2 * 6 +
+        Math.max(0, sw - 1.6) ** 2 * 6 +
+        tw * tw * 0.05 -
+        pole.x * sg * 0.12;
     if (cst < best) {
       best = cst;
       out.pole[hand].copy(pole);
@@ -360,7 +405,10 @@ const FLIP = [6, 8, 10.5],
 /** En fundet stilling. Den gemmes, så den kun regnes én gang. */
 export function grabPose(rider, i, G, si, side, akse = 0, Im = 0, start = null, id = 0) {
   const k = `${i},${si},${side},${G.along},${G.pitch},${G.tuck},${G.spread},${G.arch},${G.tx ?? 0},${G.ty ?? 0},${akse},${Im},${id}`;
-  return (rider.grabCache[k] ??= Object.assign(solveGrab(rider, G, i, si, side, AKSER[akse], Im * rider.inertiK, start), { arg: [i, si, G.spread ?? 0] }));
+  return (rider.grabCache[k] ??= Object.assign(
+    solveGrab(rider, G, i, si, side, AKSER[akse], Im * rider.inertiK, start),
+    { arg: [i, si, G.spread ?? 0] },
+  ));
 }
 
 /**
@@ -371,7 +419,14 @@ export function grabPose(rider, i, G, si, side, akse = 0, Im = 0, start = null, 
 export function grabShape(rider, i, G, si, side, akse, In, tx = 0, ty = 0) {
   // Først en stilling, hvor hånden når skien. Med den som udgangspunkt findes den, der også er i balance. Omvendt sætter løseren sig fast med hånden i den tomme luft.
   const B = grabPose(rider, i, G, si, side, 0);
-  if (akse && rider.paaVej && !rider.grabCache[`${i},${si},${side},${G.along},${G.pitch},${G.tuck},${G.spread},${G.arch},0,0,${akse},${TRIN[akse][2]},0`]) akse = 0; // baggrundstråden er ikke nået hertil
+  if (
+    akse &&
+    rider.paaVej &&
+    !rider.grabCache[
+      `${i},${si},${side},${G.along},${G.pitch},${G.tuck},${G.spread},${G.arch},0,0,${akse},${TRIN[akse][2]},0`
+    ]
+  )
+    akse = 0; // baggrundstråden er ikke nået hertil
   let M = B,
     E = B,
     k = 0;
@@ -388,13 +443,23 @@ export function grabShape(rider, i, G, si, side, akse, In, tx = 0, ty = 0) {
     }
   }
   if (!k && !tx && !ty) return M;
-  const o = (rider.grabOut[i] ??= { x: M.x.slice(), pelvis: M.pelvis.clone(), spine: M.spine.clone(), free: M.free.clone(), pole: M.pole.map((p) => p.clone()), foot: M.foot.map((f) => ({ p: f.p.clone(), q: f.q.clone() })) });
+  const o = (rider.grabOut[i] ??= {
+    x: M.x.slice(),
+    pelvis: M.pelvis.clone(),
+    spine: M.spine.clone(),
+    free: M.free.clone(),
+    pole: M.pole.map((p) => p.clone()),
+    foot: M.foot.map((f) => ({ p: f.p.clone(), q: f.q.clone() })),
+  });
   for (let q = 0; q < N; q++) o.x[q] = M.x[q] + (E.x[q] - M.x[q]) * k;
   o.free.copy(M.free).lerp(E.free, k);
   o.pole[i].copy(M.pole[i]).lerp(E.pole[i], k);
   o.gap = Math.max(M.gap, E.gap * k);
   // Tweaks: en løst stilling for hver retning, lagt oveni med pindens udslag
-  for (const [v, a, b] of [[tx, Math.sign(tx), 0], [ty, 0, Math.sign(ty)]]) {
+  for (const [v, a, b] of [
+    [tx, Math.sign(tx), 0],
+    [ty, 0, Math.sign(ty)],
+  ]) {
     if (!v) continue;
     const w = Math.min(1, Math.abs(v)),
       P = grabPose(rider, i, { ...G, tx: a, ty: b }, si, side, akse, akse ? T[1] : 0, M.x);
@@ -413,23 +478,49 @@ export function grabShape(rider, i, G, si, side, akse, In, tx = 0, ty = 0) {
 /** Alt, der kan blive brug for med en hånd og et greb, så det ligger klar. */
 export function loesAlt(rider, [i, G, si, side], akse) {
   for (const In of akse ? [0, 99] : [undefined]) grabShape(rider, i, G, si, side, akse, In);
-  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) grabShape(rider, i, G, si, side, akse, undefined, a, b);
+  for (const [a, b] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ])
+    grabShape(rider, i, G, si, side, akse, undefined, a, b);
 }
 /** Alle greb, rytteren kan lave: [hånd, greb, ski, side]. */
 export function alleGreb(gear, grabs, goofy) {
   const L = [];
-  if (gear === 'board') for (const h of ['front', 'back']) for (const G of Object.values(grabs.board[h])) L.push([(h === 'front') !== !!goofy ? 0 : 1, G, 0, G.side * (goofy ? -1 : 1)]);
-  else for (const G of Object.values(grabs.ski)) for (const i of [0, 1]) {
-    const si = G.ski === 'same' ? i : 1 - i;
-    L.push([i, G, si, G.side * (si ? 1 : -1)]);
-  }
+  if (gear === 'board')
+    for (const h of ['front', 'back'])
+      for (const G of Object.values(grabs.board[h]))
+        L.push([(h === 'front') !== !!goofy ? 0 : 1, G, 0, G.side * (goofy ? -1 : 1)]);
+  else
+    for (const G of Object.values(grabs.ski))
+      for (const i of [0, 1]) {
+        const si = G.ski === 'same' ? i : 1 - i;
+        L.push([i, G, si, G.side * (si ? 1 : -1)]);
+      }
   return L;
 }
 /** Stillinger mellem trådene: kun tal ud, og den fulde stilling bygget op igen på den anden side. */
-export const pak = (P) => [P.arg, P.x, P.pole[P.arg[0]].toArray(), P.free.toArray(), P.cost, P.I, P.gap, P.slack, P.shoulder];
+export const pak = (P) => [
+  P.arg,
+  P.x,
+  P.pole[P.arg[0]].toArray(),
+  P.free.toArray(),
+  P.cost,
+  P.I,
+  P.gap,
+  P.slack,
+  P.shoulder,
+];
 export function pakUd(rider, [arg, x, pole, free, cost, I, gap, slack, shoulder]) {
   const [i, si, spread] = arg,
-    p = { pelvis: new Quaternion(), spine: new Quaternion(), pole: [new Vector3(-0.5, -0.3, 0.8), new Vector3(0.5, -0.3, 0.8)], foot: [0, 1].map(() => ({ p: new Vector3(), q: new Quaternion() })) };
+    p = {
+      pelvis: new Quaternion(),
+      spine: new Quaternion(),
+      pole: [new Vector3(-0.5, -0.3, 0.8), new Vector3(0.5, -0.3, 0.8)],
+      foot: [0, 1].map(() => ({ p: new Vector3(), q: new Quaternion() })),
+    };
   writeGrab(rider, x, i, si, p, { spread });
   p.pole[i].fromArray(pole);
   return Object.assign(p, { arg, x, free: new Vector3(...free), cost, I, gap, slack, shoulder });

@@ -77,16 +77,21 @@ export async function sheet(frames, file, cols = 8) {
       side = (p) => [X + W / 2 + -(p[2] - F.c[2]) * S, Y + H * 0.52 - (p[1] - F.c[1]) * S],
       back = (p) => [X + W / 2 + (p[0] - F.c[0]) * S, Y + H * 1.52 - (p[1] - F.c[1]) * S];
     let g = `<rect x="${X}" y="${Y}" width="${W}" height="${H * 2}" fill="${k % 2 ? '#f4f7fb' : '#fff'}"/>`;
-    const clip = (oy) => `<clipPath id="c${k}${oy}"><rect x="${X}" y="${Y + oy}" width="${W}" height="${H}"/></clipPath>`;
+    const clip = (oy) =>
+      `<clipPath id="c${k}${oy}"><rect x="${X}" y="${Y + oy}" width="${W}" height="${H}"/></clipPath>`;
     g += clip(0) + clip(H);
     for (const [pr, oy, gr] of [
       [side, 0, F.ground.map(([a, y]) => [X + W / 2 + (a + F.c[2]) * S, Y + H * 0.52 - (y - F.c[1]) * S])],
       [back, H, F.gx.map(([a, y]) => [X + W / 2 + (a - F.c[0]) * S, Y + H * 1.52 - (y - F.c[1]) * S])],
     ]) {
       g += `<g clip-path="url(#c${k}${oy})"><polyline points="${gr.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#9bd" stroke-width="3"/>`;
-      const lines = F.L.map(([a, b, c, w]) => ({ d: oy ? -(a[2] + b[2]) : a[0] + b[0], a: pr(a), b: pr(b), c, w })).sort(
-        (p, q) => p.d - q.d,
-      );
+      const lines = F.L.map(([a, b, c, w]) => ({
+        d: oy ? -(a[2] + b[2]) : a[0] + b[0],
+        a: pr(a),
+        b: pr(b),
+        c,
+        w,
+      })).sort((p, q) => p.d - q.d);
       for (const l of lines)
         g += `<line x1="${l.a[0]}" y1="${l.a[1]}" x2="${l.b[0]}" y2="${l.b[1]}" stroke="${l.c}" stroke-width="${l.w}" stroke-linecap="round" opacity="0.85"/>`;
       const h = pr(F.hd);
@@ -99,7 +104,9 @@ export async function sheet(frames, file, cols = 8) {
     h = Math.ceil(frames.length / cols) * H * 2;
   const b = await chromium.launch({ executablePath: CHROME, headless: true }),
     p = await b.newPage({ viewport: { width: w, height: h } });
-  await p.setContent(`<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${svg}</svg>`);
+  await p.setContent(
+    `<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${svg}</svg>`,
+  );
   await p.screenshot({ path: file });
   await b.close();
   return file;

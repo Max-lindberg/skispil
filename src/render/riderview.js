@@ -55,7 +55,7 @@ function paint(g, pal) {
 
 /** Den første af farverne, der kan læses på bunden (kontrast 2,6). Ellers den tydeligste af mærkets egne to, for man vælger selv sine farver i menuen. */
 function tydelig(bund, ...valg) {
-  const lys = (f) => ((_f.set(f), 0.2126 * _f.r + 0.7152 * _f.g + 0.0722 * _f.b) + 0.05),
+  const lys = (f) => (_f.set(f), 0.2126 * _f.r + 0.7152 * _f.g + 0.0722 * _f.b) + 0.05,
     b = lys(bund),
     k = (f) => Math.max(lys(f), b) / Math.min(lys(f), b);
   return valg.find((f) => k(f) >= 2.6) ?? (k('#f4f1ea') > k('#12161c') ? '#f4f1ea' : '#12161c');
@@ -96,11 +96,13 @@ export function topsheet(o, board, base = false, sh = { length: 1.8, tip: 0.12, 
       const k = (sh.waist * 0.86) / 126,
         trin = (sh.length * 0.8 - 0.05) / 8;
       g.fillStyle = f;
-      [...'CRABPARK'].forEach((b, i) => maerke((i - 3.5) * trin + (i < 4 ? -0.025 : 0.025), () => {
-        g.scale(k, k);
-        g.translate(-KRABBE.bogstaver[b][0] / 2, 110);
-        g.fill(new Path2D(KRABBE.bogstaver[b][1]), 'evenodd');
-      }));
+      [...'CRABPARK'].forEach((b, i) =>
+        maerke((i - 3.5) * trin + (i < 4 ? -0.025 : 0.025), () => {
+          g.scale(k, k);
+          g.translate(-KRABBE.bogstaver[b][0] / 2, 110);
+          g.fill(new Path2D(KRABBE.bogstaver[b][1]), 'evenodd');
+        }),
+      );
     }
   } else if (style === 'fade') {
     const q = g.createLinearGradient(0, 0, 0, H);
@@ -235,17 +237,66 @@ function skiMesh(sh, segs, board, look, mats) {
     parts = [];
   // tværsnit: [x-andel, x-tillæg, y 0=bund 1=top], gruppe
   const strips = [
-    { m: 0, pts: [[-0.965, 1], [-0.5, 1], [0, 1.03], [0.5, 1], [0.965, 1]], uv: 1 },
-    { m: 1, pts: [[-1, 0.16], [-1, 0.75], [-0.965, 1]] },
-    { m: 1, pts: [[0.965, 1], [1, 0.75], [1, 0.16]] },
-    { m: 3, pts: [[-1, 0], [-1, 0.16]] },
-    { m: 3, pts: [[1, 0.16], [1, 0]] },
-    { m: 2, pts: [[1, 0], [0, 0], [-1, 0]], uv: 1 },
+    {
+      m: 0,
+      pts: [
+        [-0.965, 1],
+        [-0.5, 1],
+        [0, 1.03],
+        [0.5, 1],
+        [0.965, 1],
+      ],
+      uv: 1,
+    },
+    {
+      m: 1,
+      pts: [
+        [-1, 0.16],
+        [-1, 0.75],
+        [-0.965, 1],
+      ],
+    },
+    {
+      m: 1,
+      pts: [
+        [0.965, 1],
+        [1, 0.75],
+        [1, 0.16],
+      ],
+    },
+    {
+      m: 3,
+      pts: [
+        [-1, 0],
+        [-1, 0.16],
+      ],
+    },
+    {
+      m: 3,
+      pts: [
+        [1, 0.16],
+        [1, 0],
+      ],
+    },
+    {
+      m: 2,
+      pts: [
+        [1, 0],
+        [0, 0],
+        [-1, 0],
+      ],
+      uv: 1,
+    },
   ];
   const zs = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n,
-      u = t < 0.14 ? (1 - Math.cos((t / 0.14) * 1.5708)) * 0.08 : t > 0.86 ? 1 - (1 - Math.cos(((1 - t) / 0.14) * 1.5708)) * 0.08 : 0.08 + ((t - 0.14) / 0.72) * 0.84;
+      u =
+        t < 0.14
+          ? (1 - Math.cos((t / 0.14) * 1.5708)) * 0.08
+          : t > 0.86
+            ? 1 - (1 - Math.cos(((1 - t) / 0.14) * 1.5708)) * 0.08
+            : 0.08 + ((t - 0.14) / 0.72) * 0.84;
     zs.push(L / 2 - u * L);
   }
   zs[0] = L / 2 - 0.0008;
@@ -310,8 +361,12 @@ function skiMesh(sh, segs, board, look, mats) {
 
 /** Tegner noget et stykke længere væk fra kameraet, end det er, uden at det flytter sig på skærmen. Så dækker stoffet foran det altid. hvor = GLSL-udtryk fra 0 til 1. */
 function bagved(m, navn, meter, hvor) {
-  m.onBeforeCompile = (s) => (s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-    { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + ${meter.toFixed(3)} * ${hvor} / length(mvPosition.xyz)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`));
+  m.onBeforeCompile = (s) =>
+    (s.vertexShader = s.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+    { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + ${meter.toFixed(3)} * ${hvor} / length(mvPosition.xyz)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`,
+    ));
   m.customProgramCacheKey = () => `bagved ${navn} ${meter} ${hvor}`;
   return m;
 }
@@ -335,7 +390,15 @@ function skiBoot() {
     }
     return d;
   };
-  return solid(fn, [-0.075, -0.09, -0.175], [0.075, 0.15, 0.175], 0.0085, (x, y, z) => (y < -0.047 ? 1 : z < -0.105 ? 1 : (Math.abs(z + 0.082) < 0.012 || Math.abs(z + 0.046) < 0.014) && y > 0.022 && y < 0.075 ? 2 : 0));
+  return solid(fn, [-0.075, -0.09, -0.175], [0.075, 0.15, 0.175], 0.0085, (x, y, z) =>
+    y < -0.047
+      ? 1
+      : z < -0.105
+        ? 1
+        : (Math.abs(z + 0.082) < 0.012 || Math.abs(z + 0.046) < 0.014) && y > 0.022 && y < 0.075
+          ? 2
+          : 0,
+  );
 }
 function skiCuff(sk) {
   const b = -sk.shin / 2,
@@ -343,10 +406,17 @@ function skiCuff(sk) {
       let d = cone(x, y, z * 0.95, [0, b + 0.01, 0.004], [0, b + 0.24, 0.0], 0.062, 0.07);
       d = Math.max(d, y - (b + 0.235 + z * 0.35));
       d = Math.max(d, -cone(x, y, z, [0, b + 0.05, 0], [0, b + 0.4, 0], 0.052, 0.058));
-      for (const yy of [0.07, 0.125, 0.18]) d = Math.min(d, box(x, y, z, 0.0, b + yy, -0.059, 0.034, 0.008, 0.009, 0.003)); // spænder: flade nok til at blive under buksebenet
+      for (const yy of [0.07, 0.125, 0.18])
+        d = Math.min(d, box(x, y, z, 0.0, b + yy, -0.059, 0.034, 0.008, 0.009, 0.003)); // spænder: flade nok til at blive under buksebenet
       return d;
     };
-  return solid(fn, [-0.09, b - 0.07, -0.1], [0.09, b + 0.3, 0.1], 0.0095, (x, y, z) => (z < -0.056 && Math.abs(x) < 0.04 && [0.07, 0.125, 0.18].some((q) => Math.abs(y - b - q) < 0.011) ? 2 : y > b + 0.2 ? 1 : 0));
+  return solid(fn, [-0.09, b - 0.07, -0.1], [0.09, b + 0.3, 0.1], 0.0095, (x, y, z) =>
+    z < -0.056 && Math.abs(x) < 0.04 && [0.07, 0.125, 0.18].some((q) => Math.abs(y - b - q) < 0.011)
+      ? 2
+      : y > b + 0.2
+        ? 1
+        : 0,
+  );
 }
 function boardBoot() {
   const fn = (x, y, z) => {
@@ -356,16 +426,23 @@ function boardBoot() {
     d = smin(d, box(x, y, z, 0, -0.063, -0.004, 0.047, 0.013, 0.15, 0.012), 0.012);
     return d - 0.0016 * Math.sin(y * 210) * (z < -0.02 && y > 0 ? 1 : 0);
   };
-  return solid(fn, [-0.08, -0.09, -0.18], [0.08, 0.16, 0.175], 0.0085, (x, y, z) => (y < -0.05 ? 1 : Math.abs(x) < 0.02 && z < 0.0 && y > 0.02 ? 2 : z < -0.095 || z > 0.075 ? 1 : 0));
+  return solid(fn, [-0.08, -0.09, -0.18], [0.08, 0.16, 0.175], 0.0085, (x, y, z) =>
+    y < -0.05 ? 1 : Math.abs(x) < 0.02 && z < 0.0 && y > 0.02 ? 2 : z < -0.095 || z > 0.075 ? 1 : 0,
+  );
 }
 function boardCuff(sk) {
   const b = -sk.shin / 2,
     fn = (x, y, z) => {
       let d = cone(x, y, z * 0.92, [0, b + 0.0, 0.006], [0, b + 0.2, -0.002], 0.062, 0.06);
       d = Math.max(d, y - (b + 0.18 + z * 0.08)); // lav bagtil, ellers stikker kanten gennem buksebenet
-      return Math.max(d, -cone(x, y, z, [0, b + 0.05, 0], [0, b + 0.4, 0], 0.05, 0.05)) - 0.0014 * Math.sin(y * 190) * (z < -0.03 ? 1 : 0);
+      return (
+        Math.max(d, -cone(x, y, z, [0, b + 0.05, 0], [0, b + 0.4, 0], 0.05, 0.05)) -
+        0.0014 * Math.sin(y * 190) * (z < -0.03 ? 1 : 0)
+      );
     };
-  return solid(fn, [-0.09, b - 0.07, -0.1], [0.09, b + 0.27, 0.1], 0.0095, (x, y, z) => (Math.abs(x) < 0.02 && z < 0 ? 2 : y > b + 0.165 ? 1 : 0));
+  return solid(fn, [-0.09, b - 0.07, -0.1], [0.09, b + 0.27, 0.1], 0.0095, (x, y, z) =>
+    Math.abs(x) < 0.02 && z < 0 ? 2 : y > b + 0.165 ? 1 : 0,
+  );
 }
 
 export const helmetShell = (x, y, z) => {
@@ -388,7 +465,9 @@ function helmet() {
       d = smaxf(d, -cone(x, y, z, [cx, 0.16, -0.055], [cx * 1.15, 0.155, 0.05], w, w), 0.004);
     return d;
   };
-  return solid(fn, [-0.135, -0.09, -0.15], [0.135, 0.17, 0.165], 0.0088, (x, y, z) => (Math.abs(x) > 0.088 && y < 0.02 ? 1 : y < 0.012 && z > 0.05 ? 1 : 0));
+  return solid(fn, [-0.135, -0.09, -0.15], [0.135, 0.17, 0.165], 0.0088, (x, y, z) =>
+    Math.abs(x) > 0.088 && y < 0.02 ? 1 : y < 0.012 && z > 0.05 ? 1 : 0,
+  );
 }
 function beanie(pom) {
   const fn = (x, y, z) => {
@@ -398,34 +477,53 @@ function beanie(pom) {
       band = Math.max(ellipsoid(x, y, z, 0, 0.03, 0.008, 0.108, 0.16, 0.128), Math.abs(y - yb) - 0.026);
     d = smin(d, band, 0.006);
     d = Math.max(d, -ellipsoid(x, y, z, 0, 0.0, 0.0, 0.086, 0.118, 0.1)); // ribberne laves i strik() i stof.js: som net blev de hakkede på toppen
-    if (pom) d = Math.min(d, len(x, y - 0.187, z - 0.012) - 0.036 - 0.005 * Math.sin(x * 210) * Math.sin(y * 190) * Math.sin(z * 200));
+    if (pom)
+      d = Math.min(
+        d,
+        len(x, y - 0.187, z - 0.012) - 0.036 - 0.005 * Math.sin(x * 210) * Math.sin(y * 190) * Math.sin(z * 200),
+      );
     return d;
   };
-  return solid(fn, [-0.13, -0.07, -0.14], [0.13, 0.24, 0.16], 0.0075, (x, y, z) => (y > 0.158 ? 1 : Math.abs(y - (0.032 - z * 0.2)) < 0.027 ? 1 : 0));
+  return solid(fn, [-0.13, -0.07, -0.14], [0.13, 0.24, 0.16], 0.0075, (x, y, z) =>
+    y > 0.158 ? 1 : Math.abs(y - (0.032 - z * 0.2)) < 0.027 ? 1 : 0,
+  );
 }
 /** Ansigtet med eller uden halsedisse som afstandsfunktion. Brillens skum søger ind til den. */
 export const ansigt = (mask) => (x, y, z) => {
-    let d = ellipsoid(x, y, z, 0, 0.012, 0.004, 0.077, 0.108, 0.094);
-    d = smin(d, ellipsoid(x, y, z, 0, -0.058, -0.03, 0.054, 0.05, 0.057), 0.035);
-    d = smin(d, cone(x, y, z, [0, 0.022, -0.09], [0, -0.022, -0.106], 0.008, 0.0125), 0.014);
-    d = smin(d, ellipsoid(x, y, z, 0, -0.053, -0.083, 0.02, 0.0065, 0.009), 0.007);
-    d = smin(d, ellipsoid(x, y, z, 0, -0.085, -0.075, 0.02, 0.014, 0.014), 0.018);
-    d = smin(d, cone(x, y, z, [0, -0.05, 0.012], [0, -0.2, 0.014], 0.05, 0.054), 0.025);
-    if (mask) {
-      let m = smin(ellipsoid(x, y, z, 0, -0.045, -0.024, 0.071, 0.068, 0.084), ellipsoid(x, y, z, 0, -0.02, 0.0, 0.086, 0.06, 0.099), 0.03);
-      m = smin(m, cone(x, y, z, [0, -0.02, -0.1], [0, -0.03, -0.108], 0.012, 0.014), 0.02);
-      m = smin(m, cone(x, y, z, [0, -0.09, 0.0], [0, -0.21, 0.01], 0.066, 0.078), 0.03);
-      m += 0.0022 * Math.sin(y * 120 + Math.cos(x * 40) * 1.4) * (y < -0.07 ? 1 : 0);
-      m = Math.max(m, y + 0.006 + Math.max(0, z) * -0.1);
-      d = Math.min(d, m);
-    }
-    return Math.max(d, -0.205 - y);
-  };
+  let d = ellipsoid(x, y, z, 0, 0.012, 0.004, 0.077, 0.108, 0.094);
+  d = smin(d, ellipsoid(x, y, z, 0, -0.058, -0.03, 0.054, 0.05, 0.057), 0.035);
+  d = smin(d, cone(x, y, z, [0, 0.022, -0.09], [0, -0.022, -0.106], 0.008, 0.0125), 0.014);
+  d = smin(d, ellipsoid(x, y, z, 0, -0.053, -0.083, 0.02, 0.0065, 0.009), 0.007);
+  d = smin(d, ellipsoid(x, y, z, 0, -0.085, -0.075, 0.02, 0.014, 0.014), 0.018);
+  d = smin(d, cone(x, y, z, [0, -0.05, 0.012], [0, -0.2, 0.014], 0.05, 0.054), 0.025);
+  if (mask) {
+    let m = smin(
+      ellipsoid(x, y, z, 0, -0.045, -0.024, 0.071, 0.068, 0.084),
+      ellipsoid(x, y, z, 0, -0.02, 0.0, 0.086, 0.06, 0.099),
+      0.03,
+    );
+    m = smin(m, cone(x, y, z, [0, -0.02, -0.1], [0, -0.03, -0.108], 0.012, 0.014), 0.02);
+    m = smin(m, cone(x, y, z, [0, -0.09, 0.0], [0, -0.21, 0.01], 0.066, 0.078), 0.03);
+    m += 0.0022 * Math.sin(y * 120 + Math.cos(x * 40) * 1.4) * (y < -0.07 ? 1 : 0);
+    m = Math.max(m, y + 0.006 + Math.max(0, z) * -0.1);
+    d = Math.min(d, m);
+  }
+  return Math.max(d, -0.205 - y);
+};
 function face(mask) {
-  return solid(ansigt(mask), [-0.105, -0.215, -0.135], [0.105, 0.13, 0.12], 0.0072, (x, y, z) => (mask && y < -0.0055 ? 1 : 0));
+  return solid(ansigt(mask), [-0.105, -0.215, -0.135], [0.105, 0.13, 0.12], 0.0072, (x, y, z) =>
+    mask && y < -0.0055 ? 1 : 0,
+  );
 }
 /** Huen uden riller: det, brillen og remmen ligger på. */
-export const hueF = (x, y, z) => Math.min(Math.max(ellipsoid(x, y, z, 0, 0.048, 0.008, 0.099, 0.118, 0.12), 0.004 - y + Math.max(0, -z) * 0.28 - Math.max(0, z) * 0.14), Math.max(ellipsoid(x, y, z, 0, 0.03, 0.008, 0.108, 0.16, 0.128), Math.abs(y - (0.032 - z * 0.2)) - 0.026));
+export const hueF = (x, y, z) =>
+  Math.min(
+    Math.max(
+      ellipsoid(x, y, z, 0, 0.048, 0.008, 0.099, 0.118, 0.12),
+      0.004 - y + Math.max(0, -z) * 0.28 - Math.max(0, z) * 0.14,
+    ),
+    Math.max(ellipsoid(x, y, z, 0, 0.03, 0.008, 0.108, 0.16, 0.128), Math.abs(y - (0.032 - z * 0.2)) - 0.026),
+  );
 const brilleform = {};
 /** Retro-brillen til et bestemt hoved. Formen huskes, for den afhænger kun af hjelm eller hue og halsedisse. */
 function brille(hue, mask) {
@@ -443,13 +541,23 @@ function goggles() {
     },
     le = (x, y, z) => {
       const nose = Math.max(0, 0.024 - Math.abs(x)) * 0.55;
-      return smaxf(Math.max(shell(x, y, z, 0.0205), -shell(x, y, z, 0.012)), box(x, y, z, 0, 0.0125 + nose * 0.5, -0.09, 0.075, 0.0325 - nose * 0.5, 0.07, 0.02), 0.003);
+      return smaxf(
+        Math.max(shell(x, y, z, 0.0205), -shell(x, y, z, 0.012)),
+        box(x, y, z, 0, 0.0125 + nose * 0.5, -0.09, 0.075, 0.0325 - nose * 0.5, 0.07, 0.02),
+        0.003,
+      );
     };
-  return [solid(fr, [-0.115, -0.06, -0.15], [0.115, 0.085, 0.02], 0.0058, () => 0), solid(le, [-0.105, -0.05, -0.15], [0.105, 0.075, 0.0], 0.0052, () => 0)];
+  return [
+    solid(fr, [-0.115, -0.06, -0.15], [0.115, 0.085, 0.02], 0.0058, () => 0),
+    solid(le, [-0.105, -0.05, -0.15], [0.105, 0.075, 0.0], 0.0052, () => 0),
+  ];
 }
 function strap(type) {
   const fn = (x, y, z) => {
-    const s = type === 'helmet' ? helmetShell(x, y, z) - 0.0035 : ellipsoid(x, y, z, 0, 0.03, 0.008, 0.111, 0.163, 0.131) - 0.001,
+    const s =
+        type === 'helmet'
+          ? helmetShell(x, y, z) - 0.0035
+          : ellipsoid(x, y, z, 0, 0.03, 0.008, 0.111, 0.163, 0.131) - 0.001,
       yb = 0.02 + clamp((z + 0.06) * 0.12, 0, 0.022);
     return Math.max(Math.abs(s) - 0.0028, Math.abs(y - yb) - 0.0175, -0.088 - z);
   };
@@ -471,7 +579,9 @@ function gloveParts(sk, s) {
       return d;
     };
   return [
-    solid(pal, [-0.075, y - 0.13, -0.09], [0.075, y + 0.1, 0.075], 0.0078, (x, yy, z) => (yy > y + 0.045 ? 1 : x * m > 0.012 && yy < y - 0.01 ? 1 : 0)),
+    solid(pal, [-0.075, y - 0.13, -0.09], [0.075, y + 0.1, 0.075], 0.0078, (x, yy, z) =>
+      yy > y + 0.045 ? 1 : x * m > 0.012 && yy < y - 0.01 ? 1 : 0,
+    ),
     solid(fin, [-0.045, -0.1, -0.06], [0.045, 0.035, 0.06], 0.0072, (x) => (x * m > 0.008 ? 1 : 0)),
   ];
 }
@@ -525,16 +635,27 @@ export class RiderView {
       this.parts.push({ part, obj });
       return obj;
     };
-    const vc = (rough, metal = 0) => new MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
+    const vc = (rough, metal = 0) =>
+      new MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
 
     // --- hoved
     const H = new Group(),
       isH = look.head.type === 'helmet';
     H.add(M(paint(face(look.mask.on), [look.skin, look.mask.c1]), vc(0.72)));
-    H.add(M(paint(isH ? helmet() : beanie(look.head.type === 'pom'), [look.head.c1, look.head.c2]), isH ? vc(0.34) : strik(vc(0.95))));
+    H.add(
+      M(
+        paint(isH ? helmet() : beanie(look.head.type === 'pom'), [look.head.c1, look.head.c2]),
+        isH ? vc(0.34) : strik(vc(0.95)),
+      ),
+    );
     if (look.goggles.form === 'retro') {
       const [stel, skum, glas, rem] = brille(!isH, look.mask.on);
-      H.add(M(stel, stelMateriale(look.goggles)), M(skum, skumMateriale()), M(glas, glasMateriale(look.goggles)), M(rem, remMateriale(look.goggles)));
+      H.add(
+        M(stel, stelMateriale(look.goggles)),
+        M(skum, skumMateriale()),
+        M(glas, glasMateriale(look.goggles)),
+        M(rem, remMateriale(look.goggles)),
+      );
     } else this.#smalBrille(H, look, isH);
     H.scale.setScalar(Math.sqrt(sk.k));
     const HG = new Group();
@@ -547,15 +668,62 @@ export class RiderView {
       // Bukserne tegnes et stykke bag overdelen (stof.js), og fyldet skal ligge bag bukserne igen. Ellers ser man det mørke fyld i stedet for buksebagen,
       // når trøjen letter i et greb. Fra brystet og op til halsen skal det blive, hvor det er.
       // Under en T-shirt er fyldet kroppen af den langærmede trøje: den kan ses, når man kigger op i det korte ærme.
-      indre = TOPPE[look.jacket.type]?.slut < 1 ? new Color(look.jacket.under?.c1 ?? look.jacket.c3).multiplyScalar(0.3) : new Color(look.jacket.c3).multiplyScalar(0.16),
-      under = [1, 1, -0.02].map((op) => bagved(new MeshStandardMaterial({ color: indre, roughness: 0.95 }), 'fyld', 0.28, `(0.18 + 0.82 * smoothstep(${(op + 0.08).toFixed(3)}, ${op.toFixed(3)}, position.y))`)),
-      fill = (part, fn, r, mat = under[part], h = 0.022) => put(part, M(solid(fn, [-r, -r, -r], [r, r, r], h, () => 0), mat)),
+      indre =
+        TOPPE[look.jacket.type]?.slut < 1
+          ? new Color(look.jacket.under?.c1 ?? look.jacket.c3).multiplyScalar(0.3)
+          : new Color(look.jacket.c3).multiplyScalar(0.16),
+      under = [1, 1, -0.02].map((op) =>
+        bagved(
+          new MeshStandardMaterial({ color: indre, roughness: 0.95 }),
+          'fyld',
+          0.28,
+          `(0.18 + 0.82 * smoothstep(${(op + 0.08).toFixed(3)}, ${op.toFixed(3)}, position.y))`,
+        ),
+      ),
+      fill = (part, fn, r, mat = under[part], h = 0.022) =>
+        put(
+          part,
+          M(
+            solid(fn, [-r, -r, -r], [r, r, r], h, () => 0),
+            mat,
+          ),
+        ),
       T = TOPPE[look.jacket.type],
       krave = (x, y, z) => cone(x, y, z, [0, 0.08, 0.004], [0, 0.17 * sk.k, 0.0], 0.082, 0.07),
-      skuldre = (x, y, z) => cone(x, y, z, [-sk.shoulderW * 0.86, 0.082 * sk.k, 0], [sk.shoulderW * 0.86, 0.082 * sk.k, 0], 0.05 * fz, 0.05 * fz);
-    fill(2, (x, y, z) => smin(ellipsoid(x, y, z, 0, -0.01, 0.0, 0.142 * fz, 0.15, 0.094 * fz), T?.hals === 'rund' ? skuldre(x, y, z) : smin(skuldre(x, y, z), krave(x, y, z), 0.05), 0.05), 0.27);
+      skuldre = (x, y, z) =>
+        cone(
+          x,
+          y,
+          z,
+          [-sk.shoulderW * 0.86, 0.082 * sk.k, 0],
+          [sk.shoulderW * 0.86, 0.082 * sk.k, 0],
+          0.05 * fz,
+          0.05 * fz,
+        );
+    fill(
+      2,
+      (x, y, z) =>
+        smin(
+          ellipsoid(x, y, z, 0, -0.01, 0.0, 0.142 * fz, 0.15, 0.094 * fz),
+          T?.hals === 'rund' ? skuldre(x, y, z) : smin(skuldre(x, y, z), krave(x, y, z), 0.05),
+          0.05,
+        ),
+      0.27,
+    );
     // en rund hals viser huden: kravebenet og halsens rod, lige under halslinningen
-    if (T?.hals === 'rund') fill(2, (x, y, z) => smin(ellipsoid(x, y, z, 0, 0.088 * sk.k, 0.0, 0.098 * fz, 0.062, 0.082 * fz), cone(x, y, z, [0, 0.09, 0.01], [0, 0.17 * sk.k, 0.014], 0.062, 0.05), 0.05), 0.2, new MeshStandardMaterial({ color: look.mask.on ? look.mask.c1 : look.skin, roughness: 0.72 }), 0.012);
+    if (T?.hals === 'rund')
+      fill(
+        2,
+        (x, y, z) =>
+          smin(
+            ellipsoid(x, y, z, 0, 0.088 * sk.k, 0.0, 0.098 * fz, 0.062, 0.082 * fz),
+            cone(x, y, z, [0, 0.09, 0.01], [0, 0.17 * sk.k, 0.014], 0.062, 0.05),
+            0.05,
+          ),
+        0.2,
+        new MeshStandardMaterial({ color: look.mask.on ? look.mask.c1 : look.skin, roughness: 0.72 }),
+        0.012,
+      );
     fill(1, (x, y, z) => ellipsoid(x, y, z, 0, 0, 0, 0.13 * fz, 0.14, 0.09 * fz), 0.2);
     fill(0, (x, y, z) => ellipsoid(x, y, z, 0, -0.01, 0.006, 0.142 * fz, 0.12, 0.1 * fz), 0.2);
 
@@ -599,7 +767,12 @@ export class RiderView {
     this.segs = segs;
     const g = look.gear,
       mats = [
-        new MeshPhysicalMaterial({ map: topsheet(g, board, false, sh), roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.12 }),
+        new MeshPhysicalMaterial({
+          map: topsheet(g, board, false, sh),
+          roughness: 0.32,
+          clearcoat: 0.6,
+          clearcoatRoughness: 0.12,
+        }),
         new MeshStandardMaterial({ color: g.c1, roughness: 0.5 }),
         new MeshStandardMaterial({ map: topsheet(g, board, true, sh), roughness: 0.28 }),
         new MeshStandardMaterial({ color: 0x9aa2aa, metalness: 0.95, roughness: 0.3 }),
@@ -620,8 +793,19 @@ export class RiderView {
         return q.translate(x, y, zz);
       };
     if (!board) {
-      const black = mergeGeometries([B(0.062, 0.012, 0.13, 0, 0.016, -0.165), B(0.05, 0.034, 0.062, 0, 0.036, -0.186), B(0.066, 0.02, 0.03, 0, 0.05, -0.156), B(0.058, 0.012, 0.15, 0, 0.016, 0.17), B(0.046, 0.05, 0.05, 0, 0.042, 0.176), B(0.036, 0.016, 0.085, 0, 0.07, 0.196, -0.5)]),
-        met = mergeGeometries([new CylinderGeometry(0.007, 0.007, 0.05, 8).translate(0, 0.045, -0.2), B(0.012, 0.012, 0.09, -0.044, 0.026, 0.12), B(0.012, 0.012, 0.09, 0.044, 0.026, 0.12)]);
+      const black = mergeGeometries([
+          B(0.062, 0.012, 0.13, 0, 0.016, -0.165),
+          B(0.05, 0.034, 0.062, 0, 0.036, -0.186),
+          B(0.066, 0.02, 0.03, 0, 0.05, -0.156),
+          B(0.058, 0.012, 0.15, 0, 0.016, 0.17),
+          B(0.046, 0.05, 0.05, 0, 0.042, 0.176),
+          B(0.036, 0.016, 0.085, 0, 0.07, 0.196, -0.5),
+        ]),
+        met = mergeGeometries([
+          new CylinderGeometry(0.007, 0.007, 0.05, 8).translate(0, 0.045, -0.2),
+          B(0.012, 0.012, 0.09, -0.044, 0.026, 0.12),
+          B(0.012, 0.012, 0.09, 0.044, 0.026, 0.12),
+        ]);
       for (let i = 0; i < 2; i++) {
         const q = new Group();
         q.add(M(black, dark), M(met, metal));
@@ -667,7 +851,13 @@ export class RiderView {
       ['pants', look.pants],
       ['jacket', look.jacket],
     ]) {
-      const G = new Garment(sk, kind, { ...o, jakke: kind === 'pants' ? look.jacket : null, stiff: STIV[o.fabric] ?? 0.5 }, board, 0.025),
+      const G = new Garment(
+          sk,
+          kind,
+          { ...o, jakke: kind === 'pants' ? look.jacket : null, stiff: STIV[o.fabric] ?? 0.5 },
+          board,
+          0.025,
+        ),
         m = (this['m' + kind] ??= stofMateriale(kind)),
         me = M(G.geo, m);
       R.add(me);
@@ -690,12 +880,26 @@ export class RiderView {
       const G = new Group();
       G.add(M(g, this.mjacket));
       put(2, G);
-      this.haette = { g, P0: P.array.slice(), N0: g.attributes.normal.array.slice(), v: 0, a: 0, vist: 0, y: sk.off.shoulder[1].y + 0.06 };
+      this.haette = {
+        g,
+        P0: P.array.slice(),
+        N0: g.attributes.normal.array.slice(),
+        v: 0,
+        a: 0,
+        vist: 0,
+        y: sk.off.shoulder[1].y + 0.06,
+      };
     }
     // Stoffet skal vide, hvilken side af kroppen kameraet ser, så den fjerne side af trøjens kant kan ligge bagest (stof.js). Hætten deler materiale med trøjen
     // og kan blive tegnet først, så begge skal sætte retningen. Ellers er den ét billede for gammel.
     for (const m of [this.mjacket, this.mpants]) {
-      const kam = (r, s, cam) => this.last && m.userData.u.uKam.value.setFromMatrixPosition(cam.matrixWorld).sub(this.last).normalize().applyQuaternion(this.baekken);
+      const kam = (r, s, cam) =>
+        this.last &&
+        m.userData.u.uKam.value
+          .setFromMatrixPosition(cam.matrixWorld)
+          .sub(this.last)
+          .normalize()
+          .applyQuaternion(this.baekken);
       R.traverse((o) => o.material === m && (o.onBeforeRender = kam));
     }
     this.recolor(this.look);
@@ -707,7 +911,15 @@ export class RiderView {
   #smalBrille(H, look, isH) {
     const [fr, le] = goggles();
     H.add(M(fr, new MeshStandardMaterial({ color: look.goggles.frame, roughness: 0.45 })));
-    const lens = new MeshPhysicalMaterial({ color: look.goggles.lens, metalness: 0.92, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.7, iridescenceIOR: 1.8 });
+    const lens = new MeshPhysicalMaterial({
+      color: look.goggles.lens,
+      metalness: 0.92,
+      roughness: 0.07,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      iridescence: 0.7,
+      iridescenceIOR: 1.8,
+    });
     lens.envMapIntensity = 1.2;
     lens.onBeforeCompile = (s) => {
       // spejlglas: himmel foroven, lys horisont, mørk sne forneden

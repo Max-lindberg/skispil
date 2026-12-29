@@ -10,8 +10,24 @@ const V = () => new Vector3();
  * sving: så meget mindre læner han sig ud, når han drejer hurtigt, pr. (rad/s)². Først et fast stykke i meter, så en andel af det hele. hurtigst: så hurtigt regnes han højst for at dreje, rad/s.
  */
 const TAL = {
-    ski: { ud: [0.55, 0.47], haeld: [17.6, 19.8], hoejst: 32, bakke: [0.1, 0.1], kast: [1, 1.2], sving: [0, 0.012], hurtigst: 7 },
-    board: { ud: [0.41, 0.41], haeld: [15.5, 15.5], hoejst: 28, bakke: [0.16, 0.1], kast: [1.2, 1], sving: [0.006, 0], hurtigst: 99 },
+    ski: {
+      ud: [0.55, 0.47],
+      haeld: [17.6, 19.8],
+      hoejst: 32,
+      bakke: [0.1, 0.1],
+      kast: [1, 1.2],
+      sving: [0, 0.012],
+      hurtigst: 7,
+    },
+    board: {
+      ud: [0.41, 0.41],
+      haeld: [15.5, 15.5],
+      hoejst: 28,
+      bakke: [0.16, 0.1],
+      kast: [1.2, 1],
+      sving: [0.006, 0],
+      hurtigst: 99,
+    },
   },
   LOEFT = 0.45, // så meget tryk skal der til, før den frie ende begynder at løfte sig
   ANKEL = 1.5; // så meget stærkere er anklerne i en butter
@@ -96,7 +112,15 @@ export class Butter {
       const skaevt = !this.board && hop < 9 ? 0.26 : 0.12, // op ad et hop er der ikke tid til at vente på, at han står helt lige
         lod = c.onRail || (Math.abs(c.phiB ?? 0) < skaevt && Math.abs(c.phi ?? 0) < skaevt),
         nede = c.landT > (c.onRail ? 0.1 : 0.6) || c.landAir < 0.3,
-        vil = kan && lod && nede && m > 0.25 && m > 1.25 * side && hop >= (this.board ? 0.3 : 0.1) && (this.w < 0.05 || e === this.e) && this.railSlut > 0.35;
+        vil =
+          kan &&
+          lod &&
+          nede &&
+          m > 0.25 &&
+          m > 1.25 * side &&
+          hop >= (this.board ? 0.3 : 0.1) &&
+          (this.w < 0.05 || e === this.e) &&
+          this.railSlut > 0.35;
       this.vent = vil ? this.vent + dt : 0;
       if (this.vent > (c.onRail ? 0.02 : !this.board && hop < 0.7 ? 0.03 : 0.07)) {
         this.on = true;
@@ -117,11 +141,22 @@ export class Butter {
     this.railSlut = rl ? (rl.rail.len - rl.s) / Math.max(1, Math.abs(rl.v)) : 9;
     // Skien lægges ned, før railet er slut, så han lander fladt. På tværs af et rør er der mere at nå: skiene skal dreje lige, og fødderne ind under kroppen.
     // Med pinden frem holdes presset dér til enden, for så er kroppen foran fødderne, og han samler sig i luften. Med pinden tilbage skal han nå at rejse sig først, ellers lander han på ryggen.
-    this.railLet = !this.kryds ? 0.2 : this.e * this.sw > 0 ? 0 : clamp((0.25 * c.rail.rail.len) / Math.max(1, Math.abs(c.rail.v)), 0.2, 0.26);
+    this.railLet = !this.kryds
+      ? 0.2
+      : this.e * this.sw > 0
+        ? 0
+        : clamp((0.25 * c.rail.rail.len) / Math.max(1, Math.abs(c.rail.v)), 0.2, 0.26);
     let u = this.#pind(dt, input);
     if (this.pop) {
       const b = this.board;
-      if (this.on || hop === null || !c.grounded || c.throwing || (!b && (input.crouch > 0.2 || Math.hypot(c.wind.x, c.wind.y) > 0.25))) this.pop = false; // vrider han op, eller samler han selv benene, sætter han af på den måde
+      if (
+        this.on ||
+        hop === null ||
+        !c.grounded ||
+        c.throwing ||
+        (!b && (input.crouch > 0.2 || Math.hypot(c.wind.x, c.wind.y) > 0.25))
+      )
+        this.pop = false; // vrider han op, eller samler han selv benene, sætter han af på den måde
       else if (hop < (b ? 0.45 : 0.21)) {
         this.pop = false;
         if (c.popT <= 0) c.popQ = 0.1; // skubbet er færdigt lige på kanten
@@ -132,7 +167,24 @@ export class Butter {
     r.glat = this.ren;
     if (!u && this.spin && c.grounded && !c.crashed) u = 0.45; // slippes pinden midt i et spin, drejer han færdig, før skien lægges ned
     if (!u && this.w < 1e-3 && Math.abs(this.dw) < 1e-2) {
-      this.w = this.dw = this.s = this.x = this.th = this.ia = this.ix = this.om = this.wf = this.nr = this.tvaers = this.kurve = this.fald = this.dr = this.ro = this.vs = r.ende = 0;
+      this.w =
+        this.dw =
+        this.s =
+        this.x =
+        this.th =
+        this.ia =
+        this.ix =
+        this.om =
+        this.wf =
+        this.nr =
+        this.tvaers =
+        this.kurve =
+        this.fald =
+        this.dr =
+        this.ro =
+        this.vs =
+        r.ende =
+          0;
       this.spin = null;
       this.kryds = false;
       this.f0.set(0, 0, 0);
@@ -170,11 +222,22 @@ export class Butter {
     // Snuden op ad et hop er undtagelsen: dér læner han sig næsten helt ud alligevel. Ellers retter han sig op i overgangen, og så synker halerne, lige før de skal ses.
     const op = !b && i === 1 && hop !== null,
       vr = Math.min(1, Math.abs(c.throwing ? c.throwDir.x : c.wind.x) * 1.2); // vrider eller kaster han, samler han sig mere om sin egen akse, ellers tumler han forover i spinnet
-    this.x = Math.max(0, T.ud[i] * flex ** 0.2 * w * Math.max(1, this.last) ** (op ? lerp(-0.3, -0.8, vr) : -0.5) * rundt + this.ix - T.sving[0] * this.wf + (op ? 0 : T.bakke[i] * this.nr * this.s));
+    this.x = Math.max(
+      0,
+      T.ud[i] * flex ** 0.2 * w * Math.max(1, this.last) ** (op ? lerp(-0.3, -0.8, vr) : -0.5) * rundt +
+        this.ix -
+        T.sving[0] * this.wf +
+        (op ? 0 : T.bakke[i] * this.nr * this.s),
+    );
     // Sender han et bræt af sted fra den bageste ende, rejser kroppen sig frem det sidste halve sekund før kanten, mens enden stadig presser. Ellers letter han liggende på ryggen og tumler.
     if (b && hop !== null) this.x *= lerp(1, 0.1, smooth(0.2, -0.2, this.d.dot(c.travel)) * smooth(0.6, 0.3, hop));
     this.#rail(dt, rl);
-    this.th = Math.min(T.hoejst, T.haeld[i] * flex ** -0.35) * rundt * (op ? 1 - 0.45 * vr : 1) * DEG * clamp((w - LOEFT) / (1 - LOEFT), 0, 1);
+    this.th =
+      Math.min(T.hoejst, T.haeld[i] * flex ** -0.35) *
+      rundt *
+      (op ? 1 - 0.45 * vr : 1) *
+      DEG *
+      clamp((w - LOEFT) / (1 - LOEFT), 0, 1);
     // På bræt er det benene, der vipper det, og mens han drejer rundt, ville reguleringen jagte drejningen.
     this.ia = b && !this.fri ? damp(this.ia, 0, 6, dt) : clamp(this.ia + (this.th - this.pitch) * 2 * dt, -0.2, 0.35);
     this.last += (clamp(c.load, 0.4, 2) - this.last) * Math.min(1, 3 * dt);
@@ -191,7 +254,9 @@ export class Butter {
         m = s + 0.1 * Math.abs(v); // lidt forude
       langs(rail, m, _b);
       this.side.crossVectors(_b, c.n).normalize();
-      langs(rail, m + 0.7, _b).sub(langs(rail, m - 0.7, _a)).multiplyScalar((v * v) / (1.4 * c.tw.gravity)); // så meget skal railet skubbe ham rundt i buen, i forhold til tyngden
+      langs(rail, m + 0.7, _b)
+        .sub(langs(rail, m - 0.7, _a))
+        .multiplyScalar((v * v) / (1.4 * c.tw.gravity)); // så meget skal railet skubbe ham rundt i buen, i forhold til tyngden
       ku = _b.dot(this.side);
       fald = -_b.dot(c.n);
     }
@@ -322,7 +387,13 @@ export class Butter {
     for (let i = 0; i < 2; i++) {
       const h = _b.copy(r.sk.off.hip[i]).applyQuaternion(S.rot[0]).add(S.P),
         k = (h.x - P.foot[i].p.x) * dx + (h.z - P.foot[i].p.z - (board ? 0 : 0.045)) * dz; // så langt ude over enden er hofteleddet, set fra anklen
-      y = Math.min(y, (board ? Math.sqrt(Math.max(0.16, (0.95 * (shin + thigh)) ** 2 - k * k)) : shin * Math.cos(f) + Math.sqrt(Math.max(0.01, thigh * thigh - (k - shin * Math.sin(f)) ** 2))) / (shin + thigh));
+      y = Math.min(
+        y,
+        (board
+          ? Math.sqrt(Math.max(0.16, (0.95 * (shin + thigh)) ** 2 - k * k))
+          : shin * Math.cos(f) + Math.sqrt(Math.max(0.01, thigh * thigh - (k - shin * Math.sin(f)) ** 2))) /
+          (shin + thigh),
+      );
     }
     P.ext = lerp(P.ext, Math.min(P.ext, y), s);
     P.maxFlex = lerp(P.maxFlex, 0.8, s);

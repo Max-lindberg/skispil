@@ -7,12 +7,31 @@ import { kasse, omrids, smaahuller, spidser } from './pen.mjs';
 import { BOG } from './bogstaver.mjs';
 const { tegning } = await import(process.argv[2] ?? './final.mjs');
 const UDFIL = process.argv[3] ?? fileURLToPath(new URL('../../src/render/logo.js', import.meta.url));
-const ud1 = (d) => d.replace(/-?\d+\.\d+/g, (v) => String(+(+v).toFixed(1))).replace(/ -/g, '-').replace(/([A-Z]) /g, '$1');
+const ud1 = (d) =>
+  d
+    .replace(/-?\d+\.\d+/g, (v) => String(+(+v).toFixed(1)))
+    .replace(/ -/g, '-')
+    .replace(/([A-Z]) /g, '$1');
 const T = tegning(); // { krabbe: [...], oejne: [...], ordV: [...], ord: [...], lille: [...] }
-const vb = (L, m) => { const [x, y, w, h] = kasse(L.join('')); return [Math.floor(x - m), Math.floor(y - m), Math.ceil(w + 2 * m), Math.ceil(h + 2 * m)]; };
-const kv = (v) => { const m = Math.max(v[2], v[3]); return [Math.round(v[0] - (m - v[2]) / 2), Math.round(v[1] - (m - v[3]) / 2), m, m]; }; // kvadrat til ikoner
+const vb = (L, m) => {
+  const [x, y, w, h] = kasse(L.join(''));
+  return [Math.floor(x - m), Math.floor(y - m), Math.ceil(w + 2 * m), Math.ceil(h + 2 * m)];
+};
+const kv = (v) => {
+  const m = Math.max(v[2], v[3]);
+  return [Math.round(v[0] - (m - v[2]) / 2), Math.round(v[1] - (m - v[3]) / 2), m, m];
+}; // kvadrat til ikoner
 /** Omridset, hvor småhuller under 600 enheder² er lukket, så baggrunden ikke titter frem som snavs mellem benene. */
-const tæt = (L) => { const o = omrids(L.join('')); return o + smaahuller(o, 16, 600).filter((h) => h.areal > 8).map((h) => h.d).join(''); };
+const tæt = (L) => {
+  const o = omrids(L.join(''));
+  return (
+    o +
+    smaahuller(o, 16, 600)
+      .filter((h) => h.areal > 8)
+      .map((h) => h.d)
+      .join('')
+  );
+};
 const linje = (navn, d) => `const ${navn} =\n  '${ud1(d.join(''))}';\n`;
 const js = `/**
  * Crab Park: krabben, ordet og det samlede mærke som rene stier. Ingen import, så filen kan bruges i menuen, på flag, på ski og på tøj.
@@ -32,11 +51,22 @@ ${linje('ORD_V', T.ordV)}/** Ordet på en lige linje: skilte, ski og teksten øv
 ${linje('ORD', T.ord)}/** Forenklet til 16-32 px: tre ben i hver side, én tand pr. klo og ingen fine snit. */
 ${linje('LILLE', T.lille)}/** Ét bogstav ad gangen: [bredde, sti]. Grundlinjen er y = 0, og højden er 220. */
 const BOGSTAVER = {
-${Object.entries(BOG).map(([c, b]) => `  ${c}: [${b.b}, '${ud1(b.d)}'],`).join('\n')}
+${Object.entries(BOG)
+  .map(([c, b]) => `  ${c}: [${b.b}, '${ud1(b.d)}'],`)
+  .join('\n')}
 };
 /** Ydre omrids uden huller, til en bagfarve under mærket. */
 ${linje('O_KROP', [tæt(T.krabbe)])}${linje('O_ORD_V', [tæt(T.ordV)])}${linje('O_ORD', [tæt(T.ord)])}${linje('O_LILLE', [tæt(T.lille)])}/** Alle skarpe spidser på omridset: x, y og retningen ud af spidsen. Længden siger, hvor langt kanten rager ud dér, målt i kantens bredde. */
-${[['S_KROP', T.krabbe], ['S_ORD_V', T.ordV], ['S_ORD', T.ord], ['S_LILLE', T.lille]].map(([n, d]) => `// prettier-ignore\nconst ${n} = [${spidser(omrids(d.join(''))).join(', ')}];\n`).join('')}const krabben = { viewBox: ${JSON.stringify(vb(T.krabbe, 14))}, sti: KROP, omrids: O_KROP, spidser: S_KROP, oejne: OEJNE };
+${[
+  ['S_KROP', T.krabbe],
+  ['S_ORD_V', T.ordV],
+  ['S_ORD', T.ord],
+  ['S_LILLE', T.lille],
+]
+  .map(([n, d]) => `// prettier-ignore\nconst ${n} = [${spidser(omrids(d.join(''))).join(', ')}];\n`)
+  .join(
+    '',
+  )}const krabben = { viewBox: ${JSON.stringify(vb(T.krabbe, 14))}, sti: KROP, omrids: O_KROP, spidser: S_KROP, oejne: OEJNE };
 /** Alle fire udgaver. \`KRABBE.sti\` og \`KRABBE.viewBox\` er krabben alene. */
 export const KRABBE = {
   ...krabben,

@@ -4,8 +4,34 @@ import { MeshBasicMaterial, NearestFilter, PerspectiveCamera, Vector3, WebGLRend
 const N = 420,
   FOV = 30,
   AFSTAND = 3.7,
-  NAVN = ['luft', 'overdel', 'ærme', 'underærme', 'hætte', 'bukser', 'fyld', 'støvle', 'hoved', 'hud', 'ski', 'undertrøje'],
-  VIS = ['#10131a', '#f2f2f2', '#b9c4d8', '#7f6bd6', '#d8d2c2', '#4a8f4f', '#ff2d2d', '#ff8a00', '#222', '#ffd84a', '#555', '#8a2be2'];
+  NAVN = [
+    'luft',
+    'overdel',
+    'ærme',
+    'underærme',
+    'hætte',
+    'bukser',
+    'fyld',
+    'støvle',
+    'hoved',
+    'hud',
+    'ski',
+    'undertrøje',
+  ],
+  VIS = [
+    '#10131a',
+    '#f2f2f2',
+    '#b9c4d8',
+    '#7f6bd6',
+    '#d8d2c2',
+    '#4a8f4f',
+    '#ff2d2d',
+    '#ff8a00',
+    '#222',
+    '#ffd84a',
+    '#555',
+    '#8a2be2',
+  ];
 /**
  * [navn, dele der ikke må ses, dele der omringer dem, har åbning]. En plet tæller kun, når den er lukket inde: ellers er det bare bukserne under kanten.
  * Et bukseben og et kort ærme er åbne forneden. Er mindst en femtedel af randen om pletten vrang, kigger man ind i åbningen, og så er støvlen eller
@@ -66,7 +92,11 @@ export function maaler(g) {
   };
   const tag = (yaw, pitch, S) => {
     midt.set((S[0] + S[14]) / 2, (S[1] + S[15]) / 2 - 0.3, (S[2] + S[16]) / 2);
-    cam.position.set(midt.x + Math.sin(yaw) * Math.cos(pitch) * AFSTAND, midt.y + Math.sin(pitch) * AFSTAND, midt.z + Math.cos(yaw) * Math.cos(pitch) * AFSTAND);
+    cam.position.set(
+      midt.x + Math.sin(yaw) * Math.cos(pitch) * AFSTAND,
+      midt.y + Math.sin(pitch) * AFSTAND,
+      midt.z + Math.cos(yaw) * Math.cos(pitch) * AFSTAND,
+    );
     cam.lookAt(midt);
     cam.updateMatrixWorld();
     const c = r.getClearColor(new MeshBasicMaterial().color),
@@ -119,17 +149,42 @@ export function maaler(g) {
           }
         }
       }
-      if (nabo && ring / nabo >= 0.97) ud.push({ cm2: t * prik * prik, vrang: vrang / nabo, sted: `${Math.round(ko.subarray(0, t).reduce((a, p) => a + Y[p], 0) / t)} cm nede, omkring ${Math.round(omY / nabo)}${F[ko[0]] ? '' : ', vrang'}`, x: q % N, y: Math.floor(q / N), id: A[q], dele: [...ko.subarray(0, t)] });
+      if (nabo && ring / nabo >= 0.97)
+        ud.push({
+          cm2: t * prik * prik,
+          vrang: vrang / nabo,
+          sted: `${Math.round(ko.subarray(0, t).reduce((a, p) => a + Y[p], 0) / t)} cm nede, omkring ${Math.round(omY / nabo)}${F[ko[0]] ? '' : ', vrang'}`,
+          x: q % N,
+          y: Math.floor(q / N),
+          id: A[q],
+          dele: [...ko.subarray(0, t)],
+        });
     }
     return ud;
   };
   const maal = () => {
     const ud = [];
     for (const [navn, inde, ude, aaben] of SLAGS)
-      for (const p of pletter((i) => inde.includes(A[i]), (i) => ude.includes(A[i]))) ud.push(aaben && p.vrang >= 0.2 ? { ...p, fold: true, slags: `${NAVN[p.id]} i åbningen (${navn.slice(7)})` } : { ...p, slags: `${NAVN[p.id]} ${navn}` });
+      for (const p of pletter(
+        (i) => inde.includes(A[i]),
+        (i) => ude.includes(A[i]),
+      ))
+        ud.push(
+          aaben && p.vrang >= 0.2
+            ? { ...p, fold: true, slags: `${NAVN[p.id]} i åbningen (${navn.slice(7)})` }
+            : { ...p, slags: `${NAVN[p.id]} ${navn}` },
+        );
     // En fold: vrangen omringet af retten. Den har samme farve som resten af stoffet og er kun en oplysning
-    for (const p of pletter((i) => A[i] && A[i] < 3 && !F[i], (i) => A[i] && A[i] < 3 && F[i])) ud.push({ ...p, fold: true, slags: 'fold i overdel' });
-    for (const p of pletter((i) => A[i] === 5 && !F[i], (i) => A[i] === 5 && F[i])) ud.push({ ...p, fold: true, slags: 'fold i bukser' });
+    for (const p of pletter(
+      (i) => A[i] && A[i] < 3 && !F[i],
+      (i) => A[i] && A[i] < 3 && F[i],
+    ))
+      ud.push({ ...p, fold: true, slags: 'fold i overdel' });
+    for (const p of pletter(
+      (i) => A[i] === 5 && !F[i],
+      (i) => A[i] === 5 && F[i],
+    ))
+      ud.push({ ...p, fold: true, slags: 'fold i bukser' });
     return ud;
   };
   const billede = (P) => {
@@ -137,7 +192,11 @@ export function maaler(g) {
     c.width = c.height = N;
     const k = c.getContext('2d'),
       I = k.createImageData(N, N),
-      rgb = VIS.map((v) => (v.length === 4 ? [1, 2, 3].map((i) => parseInt(v[i] + v[i], 16)) : [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16))));
+      rgb = VIS.map((v) =>
+        v.length === 4
+          ? [1, 2, 3].map((i) => parseInt(v[i] + v[i], 16))
+          : [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)),
+      );
     for (let i = 0; i < A.length; i++) {
       const o = ((N - 1 - Math.floor(i / N)) * N + (i % N)) * 4,
         q = rgb[A[i]] ?? [255, 0, 255],

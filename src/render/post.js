@@ -29,12 +29,73 @@ import {
 
 /** Filmlook. `sh` og `hi` er farven i skygger og lys, resten er styrker. */
 export const LOOKS = {
-  rent: { navn: 'Clean', sat: 1.05, kon: 1.04, sh: [0.985, 1.0, 1.03], hi: [1.01, 1.0, 0.985], korn: 0.012, vig: 0.16, ca: 0, halo: 0 },
-  film: { navn: 'Film', sat: 0.98, kon: 1.12, sh: [0.93, 0.99, 1.08], hi: [1.05, 1.0, 0.92], korn: 0.045, vig: 0.3, ca: 0.0003, halo: 0.35 },
-  kold: { navn: 'Ice', sat: 0.86, kon: 1.1, sh: [0.86, 0.98, 1.16], hi: [0.98, 1.0, 1.04], korn: 0.02, vig: 0.26, ca: 0.0003, halo: 0 },
-  vhs: { navn: 'VHS', sat: 1.18, kon: 0.94, sh: [1.05, 0.98, 1.08], hi: [1.02, 1.0, 0.94], korn: 0.06, vig: 0.22, ca: 0.0009, halo: 0.2, vhs: 1 },
-  sorthvid: { navn: 'Black and white', sat: 0, kon: 1.28, sh: [1, 1, 1], hi: [1, 1, 1], korn: 0.06, vig: 0.34, ca: 0, halo: 0.25 },
-  egen: { navn: 'Custom shader', sat: 1.05, kon: 1.04, sh: [0.985, 1, 1.03], hi: [1.01, 1, 0.985], korn: 0.012, vig: 0.16, ca: 0, halo: 0 },
+  rent: {
+    navn: 'Clean',
+    sat: 1.05,
+    kon: 1.04,
+    sh: [0.985, 1.0, 1.03],
+    hi: [1.01, 1.0, 0.985],
+    korn: 0.012,
+    vig: 0.16,
+    ca: 0,
+    halo: 0,
+  },
+  film: {
+    navn: 'Film',
+    sat: 0.98,
+    kon: 1.12,
+    sh: [0.93, 0.99, 1.08],
+    hi: [1.05, 1.0, 0.92],
+    korn: 0.045,
+    vig: 0.3,
+    ca: 0.0003,
+    halo: 0.35,
+  },
+  kold: {
+    navn: 'Ice',
+    sat: 0.86,
+    kon: 1.1,
+    sh: [0.86, 0.98, 1.16],
+    hi: [0.98, 1.0, 1.04],
+    korn: 0.02,
+    vig: 0.26,
+    ca: 0.0003,
+    halo: 0,
+  },
+  vhs: {
+    navn: 'VHS',
+    sat: 1.18,
+    kon: 0.94,
+    sh: [1.05, 0.98, 1.08],
+    hi: [1.02, 1.0, 0.94],
+    korn: 0.06,
+    vig: 0.22,
+    ca: 0.0009,
+    halo: 0.2,
+    vhs: 1,
+  },
+  sorthvid: {
+    navn: 'Black and white',
+    sat: 0,
+    kon: 1.28,
+    sh: [1, 1, 1],
+    hi: [1, 1, 1],
+    korn: 0.06,
+    vig: 0.34,
+    ca: 0,
+    halo: 0.25,
+  },
+  egen: {
+    navn: 'Custom shader',
+    sat: 1.05,
+    kon: 1.04,
+    sh: [0.985, 1, 1.03],
+    hi: [1.01, 1, 0.985],
+    korn: 0.012,
+    vig: 0.16,
+    ca: 0,
+    halo: 0,
+  },
 };
 
 /**
@@ -43,7 +104,9 @@ export const LOOKS = {
  * billede(uv) = farven et andet sted, dybde(uv) = afstand i meter, rytter(uv) = 1 hvor rytteren er.
  */
 export const EGNE = {
-  neon: { navn: 'Neon in the air', kode: `// c = the color, uv = position on the screen (0-1), t = time
+  neon: {
+    navn: 'Neon in the air',
+    kode: `// c = the color, uv = position on the screen (0-1), t = time
 // speed = km/h, air = seconds in the air
 vec3 look(vec3 c, vec2 uv, float t, float speed, float air) {
   float light = dot(c, vec3(0.3, 0.6, 0.1));
@@ -51,8 +114,11 @@ vec3 look(vec3 c, vec2 uv, float t, float speed, float air) {
   // the longer in the air, the more neon. The rider keeps the real colors
   float k = smoothstep(0.1, 1.0, air) * (1.0 - 0.8 * rider(uv));
   return mix(c, c * 0.35 + neon * 0.75, k);
-}` },
-  blyant: { navn: 'Pencil', kode: `// Draws a line where the depth or the light changes fast
+}`,
+  },
+  blyant: {
+    navn: 'Pencil',
+    kode: `// Draws a line where the depth or the light changes fast
 vec3 look(vec3 c, vec2 uv, float t, float speed, float air) {
   vec2 px = 1.6 / vec2(textureSize(tS, 0));
   float d = depth(uv), k = 0.0;
@@ -64,28 +130,46 @@ vec3 look(vec3 c, vec2 uv, float t, float speed, float air) {
   float hatch = 0.5 + 0.5 * sin((uv.x * 1.78 + uv.y) * 700.0);
   float paper = 0.97 - 0.30 * smoothstep(0.55, 0.15, light) * hatch;
   return vec3(1.0, 0.98, 0.93) * paper * (1.0 - 0.9 * clamp(k - 0.05, 0.0, 1.0));
-}` },
-  varme: { navn: 'Thermal camera', kode: `// The rider is warm, the mountain is cold
+}`,
+  },
+  varme: {
+    navn: 'Thermal camera',
+    kode: `// The rider is warm, the mountain is cold
 vec3 look(vec3 c, vec2 uv, float t, float speed, float air) {
   float light = dot(c, vec3(0.3, 0.6, 0.1));
   float v = mix(light * 0.32, 0.62 + light * 0.38, rider(uv));
   return clamp(vec3(v * 2.6 - 0.45, v * 2.4 - 1.25, sin(v * 6.0) * 0.6 + max(v - 0.8, 0.0) * 4.0), 0.0, 1.0);
-}` },
-  pixel: { navn: 'Pixels', kode: `// Big squares and few colors, like an old console
+}`,
+  },
+  pixel: {
+    navn: 'Pixels',
+    kode: `// Big squares and few colors, like an old console
 vec3 look(vec3 c, vec2 uv, float t, float speed, float air) {
   vec2 grid = vec2(384.0, 216.0);
   vec2 q = (floor(uv * grid) + 0.5) / grid;
   vec2 r = floor(uv * grid);
   float d = mod(r.x + r.y * 2.0, 4.0) / 4.0 - 0.375;
   return floor(image(q) * 7.0 + 0.5 + d) / 7.0;
-}` },
+}`,
+  },
 };
 export const EGEN = EGNE.neon.kode;
 
-const VS = 'in vec3 position; out vec2 uv; void main(){ uv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+const VS =
+    'in vec3 position; out vec2 uv; void main(){ uv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   HOVED = 'precision highp float; precision highp sampler2D; in vec2 uv; out vec4 ud;\n';
 
-const pas = (fs, uniforms, defines = {}) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: VS, fragmentShader: HOVED + fs, uniforms, defines, depthTest: false, depthWrite: false, blending: NoBlending });
+const pas = (fs, uniforms, defines = {}) =>
+  new RawShaderMaterial({
+    glslVersion: GLSL3,
+    vertexShader: VS,
+    fragmentShader: HOVED + fs,
+    uniforms,
+    defines,
+    depthTest: false,
+    depthWrite: false,
+    blending: NoBlending,
+  });
 
 // Kun det, der er lysere end hvid sne, får lov at gløde: sol, glimt, lamper og blanke kanter.
 const NED = `uniform sampler2D tS; uniform vec2 uPx; uniform float uTr;
@@ -118,7 +202,9 @@ float erRytter(vec3 w){ return smoothstep(1.45, 1.3, length(w - uRytC)) * smooth
  * Udjævning over tid. Scenen tegnes lidt mindre end skærmen og forskydes en brøkdel af et punkt hvert billede. Her findes hvert punkt igen i det forrige billede,
  * og de to lægges sammen. Efter nogle billeder er der flere prøver pr. punkt, end grafikkortet kunne have tegnet på én gang.
  */
-const TID = STED + `uniform sampler2D tS, tH; uniform vec2 uJ, uSz, uOz; uniform float uNul; uniform vec3 uRytV;
+const TID =
+  STED +
+  `uniform sampler2D tS, tH; uniform vec2 uJ, uSz, uOz; uniform float uNul; uniform vec3 uRytV;
 vec3 tm(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b))); }
 vec3 itm(vec3 c){ return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.004); }
 vec3 ycc(vec3 c){ return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
@@ -144,7 +230,9 @@ void main(){
   float a = max(conf / (n + conf), mix(0.05, 0.11, ry)); ud = vec4(max(itm(rgb(mix(h, s, a))), 0.0), min(n + conf, 14.0));
 }`;
 
-const FILM = STED + `uniform sampler2D tS, tB, tR;
+const FILM =
+  STED +
+  `uniform sampler2D tS, tB, tR;
  uniform vec2 uRes, uSun; uniform vec3 uSh, uHi, uSunC;
 uniform float uSkarp, uMB, uExp, uSat, uKon, uKorn, uVig, uCA, uHalo, uGlow, uRay, uT, uFish, uVhs, uFart, uLuft, uFlare, uAsp;
 uniform vec3 uRytS; uniform vec4 uLamp[8]; uniform float uLampN; uniform vec3 uCam;
@@ -241,13 +329,61 @@ export class Post {
     this.mNed = pas(NED, U({ tS: null, uPx: new Vector2(), uTr: 0 }));
     this.mOp = pas(OP, U({ tS: null, tL: null, uPx: new Vector2(), uK: 1 }));
     this.mMaske = pas(MASKE, U({ tS: null, tD: null, uSun: new Vector2(), uA: 1 }));
-    this.mTid = pas(TID, U({ tS: null, tD: null, tH: null, uInv: new Matrix4(), uPrev: new Matrix4(), uJ: new Vector2(), uSz: new Vector2(), uOz: new Vector2(), uNul: 1, uRytC: new Vector3(0, 0, -5), uRytP: new Vector4(0, 1, 0, -9), uRytV: new Vector3() }));
+    this.mTid = pas(
+      TID,
+      U({
+        tS: null,
+        tD: null,
+        tH: null,
+        uInv: new Matrix4(),
+        uPrev: new Matrix4(),
+        uJ: new Vector2(),
+        uSz: new Vector2(),
+        uOz: new Vector2(),
+        uNul: 1,
+        uRytC: new Vector3(0, 0, -5),
+        uRytP: new Vector4(0, 1, 0, -9),
+        uRytV: new Vector3(),
+      }),
+    );
     this.ryt = new Vector3();
     this.mStr = pas(STRAALE, U({ tS: null, uSun: new Vector2(), uL: 1 }));
     this.u = U({
-      tS: null, tD: null, tB: null, tR: null, uInv: new Matrix4(), uPrev: new Matrix4(), uRes: new Vector2(), uSun: new Vector2(), uSh: new Vector3(1, 1, 1), uHi: new Vector3(1, 1, 1), uSunC: new Vector3(1, 1, 1),
-      uSkarp: 0.22, uMB: 0, uExp: 1, uSat: 1, uKon: 1, uKorn: 0, uVig: 0, uCA: 0, uHalo: 0, uGlow: 0.08, uRay: 0, uT: 0, uFish: 0, uVhs: 0, uFart: 0, uLuft: 0, uFlare: 0, uAsp: 1.78,
-      uLamp: Array.from({ length: 8 }, () => new Vector4()), uLampN: 0, uCam: new Vector3(), uRytC: new Vector3(0, 0, -5), uRytS: new Vector3(0.5, 0.5, 0.2), uRytP: new Vector4(0, 1, 0, -9),
+      tS: null,
+      tD: null,
+      tB: null,
+      tR: null,
+      uInv: new Matrix4(),
+      uPrev: new Matrix4(),
+      uRes: new Vector2(),
+      uSun: new Vector2(),
+      uSh: new Vector3(1, 1, 1),
+      uHi: new Vector3(1, 1, 1),
+      uSunC: new Vector3(1, 1, 1),
+      uSkarp: 0.22,
+      uMB: 0,
+      uExp: 1,
+      uSat: 1,
+      uKon: 1,
+      uKorn: 0,
+      uVig: 0,
+      uCA: 0,
+      uHalo: 0,
+      uGlow: 0.08,
+      uRay: 0,
+      uT: 0,
+      uFish: 0,
+      uVhs: 0,
+      uFart: 0,
+      uLuft: 0,
+      uFlare: 0,
+      uAsp: 1.78,
+      uLamp: Array.from({ length: 8 }, () => new Vector4()),
+      uLampN: 0,
+      uCam: new Vector3(),
+      uRytC: new Vector3(0, 0, -5),
+      uRytS: new Vector3(0.5, 0.5, 0.2),
+      uRytP: new Vector4(0, 1, 0, -9),
     });
     this.mFilm = pas(FILM, this.u, { SLOER: 1 });
     this.prev = new Matrix4();
@@ -268,17 +404,36 @@ export class Post {
     if (!ok) {
       // linjenumre regnes om, så de passer med det, spilleren har skrevet
       const foer = fs.slice(0, fs.indexOf(kode)).split('\n').length - 1;
-      return fejl.replace(/\0/g, '').trim().split('\n').slice(0, 3).map((l) => l.replace(/ERROR: \d+:(\d+):/, (_, n) => `Line ${n - foer}:`)).join('\n');
+      return fejl
+        .replace(/\0/g, '')
+        .trim()
+        .split('\n')
+        .slice(0, 3)
+        .map((l) => l.replace(/ERROR: \d+:(\d+):/, (_, n) => `Line ${n - foer}:`))
+        .join('\n');
     }
     this.mEgen?.dispose();
-    this.mEgen = pas(FILM.replace('//EGEN', () => kode), this.u, { SLOER: 1, EGEN: 1 });
+    this.mEgen = pas(
+      FILM.replace('//EGEN', () => kode),
+      this.u,
+      { SLOER: 1, EGEN: 1 },
+    );
     return '';
   }
 
   #byg(w, h) {
     this.hdr?.depthTexture?.dispose();
     this.hdr?.dispose();
-    const T = (a, b, o = {}) => new WebGLRenderTarget(Math.max(1, a), Math.max(1, b), { type: UnsignedInt101111Type, format: RGBFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false, ...o });
+    const T = (a, b, o = {}) =>
+      new WebGLRenderTarget(Math.max(1, a), Math.max(1, b), {
+        type: UnsignedInt101111Type,
+        format: RGBFormat,
+        minFilter: LinearFilter,
+        magFilter: LinearFilter,
+        depthBuffer: false,
+        generateMipmaps: false,
+        ...o,
+      });
     const a0 = Math.round(w * this.skala),
       b0 = Math.round(h * this.skala),
       d = new DepthTexture(a0, b0, UnsignedIntType);
@@ -301,7 +456,8 @@ export class Post {
   }
   free() {
     this.hdr?.depthTexture?.dispose();
-    for (const t of [this.hdr, ...(this.tid ?? []), ...(this.ned ?? []), ...(this.op ?? []), ...(this.ray ?? [])]) t?.dispose();
+    for (const t of [this.hdr, ...(this.tid ?? []), ...(this.ned ?? []), ...(this.op ?? []), ...(this.ray ?? [])])
+      t?.dispose();
     this.hdr = this.tid = null;
   }
   #koer(m, til) {
@@ -333,7 +489,11 @@ export class Post {
         dist = u.uRytC.value.copy(c).sub(camera.position).length();
       u.uRytP.value.set(n.x, n.y, n.z, _q.copy(s).sub(camera.position).dot(n));
       _q.copy(c).project(camera);
-      u.uRytS.value.set(_q.x * 0.5 + 0.5, _q.y * 0.5 + 0.5, 0.06 + 0.8 / Math.max(0.5, dist * Math.tan((camera.fov * Math.PI) / 360)));
+      u.uRytS.value.set(
+        _q.x * 0.5 + 0.5,
+        _q.y * 0.5 + 0.5,
+        0.06 + 0.8 / Math.max(0.5, dist * Math.tan((camera.fov * Math.PI) / 360)),
+      );
       q.uRytV.value.copy(c).sub(this.ryt);
       if (q.uRytV.value.length() > 4) q.uRytV.value.set(0, 0, 0);
       this.ryt.copy(c);
@@ -441,7 +601,8 @@ export class Post {
     u.uT.value = t % 1000;
     u.uFart.value = this.info.fart;
     u.uLuft.value = this.info.luft;
-    this.flare += ((straal > 0 && ude < 1.05 && this.solFri !== false ? 1 : 0) - this.flare) * Math.min(1, (dt || 1) * 7);
+    this.flare +=
+      ((straal > 0 && ude < 1.05 && this.solFri !== false ? 1 : 0) - this.flare) * Math.min(1, (dt || 1) * 7);
     u.uFlare.value = this.flare * (T.flare ?? 1);
     u.uCam.value.copy(camera.position);
     const n = T.night && lamper ? Math.min(8, lamper.length) : 0;

@@ -11,13 +11,15 @@ export class Bue {
     const K = (this.K = []), // kurvens faste punkter: hvert stykkes midte, men for og bag støvlen på det midterste, som er længere
       flad = Math.max(0, segs[2].len - segs[1].len) / 2; // så ligger leddet midt mellem to punkter, og krumningen bliver jævn hele vejen
     segs.forEach((s, i) => {
-      for (const l of i === 2 && flad ? [flad, -flad] : [0]) K.push({ s: i, l, z: s.zc + l, p: new Vector3(), d: new Vector3(), q: new Quaternion() });
+      for (const l of i === 2 && flad ? [flad, -flad] : [0])
+        K.push({ s: i, l, z: s.zc + l, p: new Vector3(), d: new Vector3(), q: new Quaternion() });
     });
     this.led = [];
     K.forEach((k, i) => {
       const n = K[i + 1];
       this.led.push({ z: k.z, a: k, b: k, t: 0 });
-      if (n && n.s !== k.s) for (let j = 1; j < del; j++) this.led.push({ z: k.z + ((n.z - k.z) * j) / del, a: k, b: n, t: j / del });
+      if (n && n.s !== k.s)
+        for (let j = 1; j < del; j++) this.led.push({ z: k.z + ((n.z - k.z) * j) / del, a: k, b: n, t: j / del });
     });
   }
   /** Punktet z på skien hører til leddene a og b med vægten t på b. Uden for de yderste led følger det enden. */

@@ -15,7 +15,10 @@ import { toejmenu } from './toejmenu.js';
 
 const PHYS = {
   ægte: { navn: 'Realistic', tw: {} },
-  leg: { navn: 'Easy and fun', tw: { popPower: 1.15, balance: 1.8, crashTol: 2.2, reflex: 1, railLock: 1.4, gravity: 8.8 } },
+  leg: {
+    navn: 'Easy and fun',
+    tw: { popPower: 1.15, balance: 1.8, crashTol: 2.2, reflex: 1, railLock: 1.4, gravity: 8.8 },
+  },
   hård: { navn: 'No assists', tw: { balance: 0.55, steer: 0.8, reflex: 0.25, railLock: 0.35, crashTol: 0.8 } },
   måne: { navn: 'The Moon', tw: { gravity: 3.2, airDrag: 0, wind: 0, balance: 1.6, crashTol: 2 } },
   storm: { navn: 'Storm', tw: { wind: 13, airDrag: 1.4 } },
@@ -32,7 +35,8 @@ export class UI {
     el.append(this.hud);
     this.best = 0;
     // samme størrelse på alle skærme: 900 punkter høj er udgangspunktet
-    const fit = () => (el.style.zoom = FINGRE ? 1 : Math.max(0.72, Math.min(2, Math.min(innerHeight / 900, innerWidth / 1300)))); // til fingre står målene i touch.css
+    const fit = () =>
+      (el.style.zoom = FINGRE ? 1 : Math.max(0.72, Math.min(2, Math.min(innerHeight / 900, innerWidth / 1300)))); // til fingre står målene i touch.css
     addEventListener('resize', fit);
     fit();
     const night = () => this.hud.classList.toggle('night', !!TIMES[game.time0]?.night);
@@ -63,14 +67,39 @@ export class UI {
     const q = (i) => tw.querySelector('#' + i);
     this.tw = { sh: q('tw-sh'), hip: q('tw-hip'), dot: q('tw-dot'), l: q('tw-l'), r: q('tw-r') };
     this.showHint();
-    return h('div.hud', null, h('div.speed', null, this.sp, h('i', null, 'km/h')), this.call, this.live, tw, this.hint, this.coachEl, this.toastEl, this.fpsEl);
+    return h(
+      'div.hud',
+      null,
+      h('div.speed', null, this.sp, h('i', null, 'km/h')),
+      this.call,
+      this.live,
+      tw,
+      this.hint,
+      this.coachEl,
+      this.toastEl,
+      this.fpsEl,
+    );
   }
   showHint() {
     const pad = this.g.input?.last === 'pad',
       N = this.g.input?.navne,
       navn = this.g.map.name ?? 'Map',
       egen = navn !== PARK.name; // en bane, man selv har bygget, viser sit eget navn ved siden af krabben
-    this.hint.replaceChildren(h('div.maerke', { html: logoSvg({ ord: false, klasse: 'krab', titel: '' }) + (egen ? '' : logoSvg({ ord: 'kun', klasse: 'ord' })) }, egen && h('strong', null, navn)), h('span', { html: pad ? `<kbd>${N.triangle}</kbd> retry &nbsp;<kbd>${N.create}</kbd> replay &nbsp;<kbd>${N.options}</kbd> menu` : '<kbd>R</kbd> retry &nbsp;<kbd>T</kbd> replay &nbsp;<kbd>Esc</kbd> menu' }));
+    this.hint.replaceChildren(
+      h(
+        'div.maerke',
+        {
+          html:
+            logoSvg({ ord: false, klasse: 'krab', titel: '' }) + (egen ? '' : logoSvg({ ord: 'kun', klasse: 'ord' })),
+        },
+        egen && h('strong', null, navn),
+      ),
+      h('span', {
+        html: pad
+          ? `<kbd>${N.triangle}</kbd> retry &nbsp;<kbd>${N.create}</kbd> replay &nbsp;<kbd>${N.options}</kbd> menu`
+          : '<kbd>R</kbd> retry &nbsp;<kbd>T</kbd> replay &nbsp;<kbd>Esc</kbd> menu',
+      }),
+    );
     this.hint.style.opacity = 1;
     clearTimeout(this.ht);
     this.ht = setTimeout(() => (this.hint.style.opacity = 0.0), 9000);
@@ -96,12 +125,42 @@ export class UI {
         const t = e.trick,
           rec = t.pts > this.best && this.best > 0;
         this.best = Math.max(this.best, t.pts);
-        const how = t.rail ? `${nf(t.len, 1)} m ${t.done > 0.93 ? 'all the way' : ''}` : t.butter ? `${nf(t.t, 1)} s on the ${t.butter > 0 ? 'nose' : 'tail'}` : t.quality > 0.93 ? 'Stomped' : t.quality > 0.8 ? 'Clean' : t.quality > 0.6 ? 'Sketchy' : 'Saved it';
-        this.big(t.text, [h('em', null, nf(t.pts)), `${how}${t.air ? ` · ${nf(t.air, 1)} s of air` : ''}${rec ? ' · best today' : ''}`]);
+        const how = t.rail
+          ? `${nf(t.len, 1)} m ${t.done > 0.93 ? 'all the way' : ''}`
+          : t.butter
+            ? `${nf(t.t, 1)} s on the ${t.butter > 0 ? 'nose' : 'tail'}`
+            : t.quality > 0.93
+              ? 'Stomped'
+              : t.quality > 0.8
+                ? 'Clean'
+                : t.quality > 0.6
+                  ? 'Sketchy'
+                  : 'Saved it';
+        this.big(t.text, [
+          h('em', null, nf(t.pts)),
+          `${how}${t.air ? ` · ${nf(t.air, 1)} s of air` : ''}${rec ? ' · best today' : ''}`,
+        ]);
       } else if (e.type === 'crash') {
-        const why = { krop: 'Your body hit the snow', balance: 'Lost your balance', hårdt: 'Landed too hard', numse: 'Landed on your butt', træ: 'Hit a tree', mast: 'Hit a pole' }[e.why] ?? 'Crash';
+        const why =
+          {
+            krop: 'Your body hit the snow',
+            balance: 'Lost your balance',
+            hårdt: 'Landed too hard',
+            numse: 'Landed on your butt',
+            træ: 'Hit a tree',
+            mast: 'Hit a pole',
+          }[e.why] ?? 'Crash';
         const b = ev.find((x) => x.type === 'bail')?.trick?.text;
-        this.big('Ouch', [`${why}${b ? ` in ${b}` : ''} · `, this.g.input.last === 'touch' ? 'Tap to try again' : [h('kbd', null, this.g.input.last === 'pad' ? this.g.input.navne.triangle : 'R'), ' to try again']], 'bail');
+        this.big(
+          'Ouch',
+          [
+            `${why}${b ? ` in ${b}` : ''} · `,
+            this.g.input.last === 'touch'
+              ? 'Tap to try again'
+              : [h('kbd', null, this.g.input.last === 'pad' ? this.g.input.navne.triangle : 'R'), ' to try again'],
+          ],
+          'bail',
+        );
       }
       this.#coachEv(e);
     }
@@ -114,11 +173,18 @@ export class UI {
     // kroppens vrid set oppefra: hofte (grå) og skuldre (orange)
     const D = 180 / Math.PI,
       i = this.g.sim.input;
-    this.tw.sh.setAttribute('transform', `translate(0 ${(-(c.fold ?? 0) * 15).toFixed(1)}) rotate(${((-(c.twist ?? 0) * D) | 0)})`);
-    this.tw.hip.setAttribute('transform', `rotate(${((-(c.twist ?? 0) * 0.36 * D) | 0)})`);
+    this.tw.sh.setAttribute(
+      'transform',
+      `translate(0 ${(-(c.fold ?? 0) * 15).toFixed(1)}) rotate(${(-(c.twist ?? 0) * D) | 0})`,
+    );
+    this.tw.hip.setAttribute('transform', `rotate(${(-(c.twist ?? 0) * 0.36 * D) | 0})`);
     this.tw.dot.setAttribute('cx', (i.tx * 50).toFixed(1));
     this.tw.dot.setAttribute('cy', (-i.ty * 50).toFixed(1));
-    for (const [k, a, b] of [['l', i.handL, fx[FX.grabL]], ['r', i.handR, fx[FX.grabR]]]) this.tw[k].setAttribute('fill', b ? '#53d88a' : a > 0.3 ? '#ff5a1f' : '#12161c');
+    for (const [k, a, b] of [
+      ['l', i.handL, fx[FX.grabL]],
+      ['r', i.handR, fx[FX.grabR]],
+    ])
+      this.tw[k].setAttribute('fill', b ? '#53d88a' : a > 0.3 ? '#ff5a1f' : '#12161c');
     const A = T.air;
     if (A && A.t > 0.25 && !c.grounded) {
       const s = Math.abs(A.spin) * D,
@@ -149,19 +215,21 @@ export class UI {
       N = this.g.input.navne,
       sk = this.g.gear === 'board' ? 'the board' : 'the ski',
       ri = this.g.map.spawns.findIndex((s) => s.navn === 'Rails') + 1,
-      T = to ? [
-        'Before the jump: drag your <b>right thumb</b> to the side and hold it, so your body <b>winds up</b>',
-        'Right before the lip: flick your right thumb to <b>the opposite side</b>',
-        `In the air: hold one of the <b>mittens</b> to grab ${sk}`,
-        'Turn with your <b>left thumb</b>',
-        `Ride up onto a rail and <b>slide it all the way</b>${ri ? '. You can start at Rails in the menu' : ''}`,
-      ] : [
-        `Before the jump: hold ${pad ? 'the <b>right stick</b>' : 'an <b>arrow key</b>'} to the side so your body <b>winds up</b>`,
-        `Right before the lip: throw ${pad ? 'the stick to <b>the opposite side</b>' : 'the other way with <b>the opposite arrow key</b>'}`,
-        `In the air: hold ${pad ? `<b>${N.l2} or ${N.r2}</b>` : '<b>Q or E</b>'} to grab ${sk}`,
-        `Lean with ${pad ? 'the <b>left stick</b>' : '<b>A and D</b>'} to turn`,
-        `Ride up onto a rail and <b>slide it all the way</b>${ri ? (pad ? '. Press <b>→</b> until you are at Rails' : `. Press <b>${ri}</b> to start at the rails`) : ''}`,
-      ],
+      T = to
+        ? [
+            'Before the jump: drag your <b>right thumb</b> to the side and hold it, so your body <b>winds up</b>',
+            'Right before the lip: flick your right thumb to <b>the opposite side</b>',
+            `In the air: hold one of the <b>mittens</b> to grab ${sk}`,
+            'Turn with your <b>left thumb</b>',
+            `Ride up onto a rail and <b>slide it all the way</b>${ri ? '. You can start at Rails in the menu' : ''}`,
+          ]
+        : [
+            `Before the jump: hold ${pad ? 'the <b>right stick</b>' : 'an <b>arrow key</b>'} to the side so your body <b>winds up</b>`,
+            `Right before the lip: throw ${pad ? 'the stick to <b>the opposite side</b>' : 'the other way with <b>the opposite arrow key</b>'}`,
+            `In the air: hold ${pad ? `<b>${N.l2} or ${N.r2}</b>` : '<b>Q or E</b>'} to grab ${sk}`,
+            `Lean with ${pad ? 'the <b>left stick</b>' : '<b>A and D</b>'} to turn`,
+            `Ride up onto a rail and <b>slide it all the way</b>${ri ? (pad ? '. Press <b>→</b> until you are at Rails' : `. Press <b>${ri}</b> to start at the rails`) : ''}`,
+          ],
       key = st.coach + this.g.input.last + this.g.gear;
     if (this.ck !== key) {
       this.ck = key;
@@ -197,7 +265,8 @@ export class UI {
     this.nav = h('nav', null, h('h1', { html: logoSvg({ farver: { krop: '#f4f1ea', oeje: '#ff5a1f' } }) }));
     this.sec = h('section');
     this.menu = h('div.menu', { role: 'dialog', 'aria-label': 'Menu' }, this.nav, this.sec);
-    for (const [k, n] of Object.entries(TABS)) this.nav.append(h('button', { 'data-t': k, onclick: () => this.show(k) }, n));
+    for (const [k, n] of Object.entries(TABS))
+      this.nav.append(h('button', { 'data-t': k, onclick: () => this.show(k) }, n));
     this.nav.append(h('div.sp'), h('button', { onclick: () => this.close() }, 'Resume'));
     this.el.append(this.menu);
     this.hud.classList.add('off');
@@ -236,7 +305,9 @@ export class UI {
       g.mode = 'wardrobe';
       const v = g.fx;
       g.orbitBase = Math.atan2(-v[22], -v[24]);
-      g.orbit.shift = b ? (-Math.min(0.31, b) * 0.69 * innerWidth) / innerHeight : -Math.min(0.2, ((320 * (+this.el.style.zoom || 1)) / innerWidth) * 0.62);
+      g.orbit.shift = b
+        ? (-Math.min(0.31, b) * 0.69 * innerWidth) / innerHeight
+        : -Math.min(0.2, ((320 * (+this.el.style.zoom || 1)) / innerWidth) * 0.62);
     } else {
       g.mode = 'pause';
       g.menuShift = b ? Math.min(0.31, b) : Math.min(0.24, (320 * (+this.el.style.zoom || 1)) / innerWidth);
@@ -272,17 +343,44 @@ export class UI {
         this.close();
       };
     return [
-      h('div.row', null, h('button.hot', { onclick: () => this.close(), style: 'padding:13px 26px;font-size:17px' }, this.started ? 'Resume' : 'Ride'), h('button', { onclick: () => go(g.sim.spawn) }, 'From the start'), h('button', { onclick: () => (this.close(), g.tell('replay')) }, 'Watch replay'), this.touch.menu()),
+      h(
+        'div.row',
+        null,
+        h(
+          'button.hot',
+          { onclick: () => this.close(), style: 'padding:13px 26px;font-size:17px' },
+          this.started ? 'Resume' : 'Ride',
+        ),
+        h('button', { onclick: () => go(g.sim.spawn) }, 'From the start'),
+        h('button', { onclick: () => (this.close(), g.tell('replay')) }, 'Watch replay'),
+        this.touch.menu(),
+      ),
       ...this.touch.hjem(),
       h('h3', null, 'Gear'),
-      choice({ ski: 'Ski', board: 'Snowboard' }, () => g.gear, (v) => (g.applyRider(v), this.store.save())),
+      choice(
+        { ski: 'Ski', board: 'Snowboard' },
+        () => g.gear,
+        (v) => (g.applyRider(v), this.store.save()),
+      ),
       h('h3', null, 'Start from'),
-      h('div.row', null, g.map.spawns.map((s) => h('button', { onclick: () => go(s) }, s.navn))),
+      h(
+        'div.row',
+        null,
+        g.map.spawns.map((s) => h('button', { onclick: () => go(s) }, s.navn)),
+      ),
       ...this.maerke.menu(go),
       h('h3', null, 'Light'),
-      choice(Object.fromEntries(Object.entries(TIMES).map(([a, b]) => [a, b.navn])), () => g.time0, (v) => g.setTime(v)),
+      choice(
+        Object.fromEntries(Object.entries(TIMES).map(([a, b]) => [a, b.navn])),
+        () => g.time0,
+        (v) => g.setTime(v),
+      ),
       h('h3', null, 'Camera'),
-      choice(VIEWS, () => g.cam.view, (v) => (g.cam.view = v)),
+      choice(
+        VIEWS,
+        () => g.cam.view,
+        (v) => (g.cam.view = v),
+      ),
     ];
   }
 
@@ -311,13 +409,63 @@ export class UI {
       };
     return [
       h('p', null, 'Your body is physics. A heavy body rotates slower, and long arms reach further down to the ski.'),
-      slider('Height', () => B.height, set('height'), { min: 1.5, max: 2.05, step: 0.01, std: BODY.height, fmt: (v) => `${nf(v * 100)} cm` }),
-      slider('Weight', () => B.weight, set('weight'), { min: 45, max: 115, step: 1, std: BODY.weight, fmt: (v) => `${nf(v)} kg` }),
-      slider('Arm length', () => B.arms, set('arms'), { min: 0.88, max: 1.18, step: 0.01, std: 1, fmt: (v) => `${nf(v * 100)} %` }),
-      slider('Leg length', () => B.legs, set('legs'), { min: 0.88, max: 1.14, step: 0.01, std: 1, fmt: (v) => `${nf(v * 100)} %` }),
+      slider('Height', () => B.height, set('height'), {
+        min: 1.5,
+        max: 2.05,
+        step: 0.01,
+        std: BODY.height,
+        fmt: (v) => `${nf(v * 100)} cm`,
+      }),
+      slider('Weight', () => B.weight, set('weight'), {
+        min: 45,
+        max: 115,
+        step: 1,
+        std: BODY.weight,
+        fmt: (v) => `${nf(v)} kg`,
+      }),
+      slider('Arm length', () => B.arms, set('arms'), {
+        min: 0.88,
+        max: 1.18,
+        step: 0.01,
+        std: 1,
+        fmt: (v) => `${nf(v * 100)} %`,
+      }),
+      slider('Leg length', () => B.legs, set('legs'), {
+        min: 0.88,
+        max: 1.14,
+        step: 0.01,
+        std: 1,
+        fmt: (v) => `${nf(v * 100)} %`,
+      }),
       h('h3', null, 'Skin'),
-      h('div.row', null, SKINS.map((c) => h('button', { className: 'sw' + (g.look.skin === c ? ' sel' : ''), style: `background:${c}`, 'aria-label': 'Skin color', onclick: () => ((g.look.skin = c), g.view.set(g.cfg[g.gear], g.look), this.again()) }))),
-      h('div.row', null, h('button', { onclick: () => (Object.assign(g.cfg.ski.body, BODY), Object.assign(g.cfg.board.body, BODY), this.#rider(), this.again()) }, 'Reset body')),
+      h(
+        'div.row',
+        null,
+        SKINS.map((c) =>
+          h('button', {
+            className: 'sw' + (g.look.skin === c ? ' sel' : ''),
+            style: `background:${c}`,
+            'aria-label': 'Skin color',
+            onclick: () => ((g.look.skin = c), g.view.set(g.cfg[g.gear], g.look), this.again()),
+          }),
+        ),
+      ),
+      h(
+        'div.row',
+        null,
+        h(
+          'button',
+          {
+            onclick: () => (
+              Object.assign(g.cfg.ski.body, BODY),
+              Object.assign(g.cfg.board.body, BODY),
+              this.#rider(),
+              this.again()
+            ),
+          },
+          'Reset body',
+        ),
+      ),
     ];
   }
 
@@ -345,24 +493,94 @@ export class UI {
         clearTimeout(this.rt);
         this.rt = setTimeout(() => (g.view.set(g.cfg[g.gear], g.look), this.store.save()), 80);
       },
-      R = board ? { t: [0.24, 0.36], w: [0.2, 0.31], L: [1.3, 1.75], m: [2, 4] } : { t: [0.09, 0.17], w: [0.06, 0.14], L: [1.4, 2.05], m: [1.2, 3] },
+      R = board
+        ? { t: [0.24, 0.36], w: [0.2, 0.31], L: [1.3, 1.75], m: [2, 4] }
+        : { t: [0.09, 0.17], w: [0.06, 0.14], L: [1.4, 2.05], m: [1.2, 3] },
       side = ((S.tip + S.tail) / 2 - S.waist) / (0.42 * S.length) ** 2;
     return [
-      choice({ ski: 'Ski', board: 'Snowboard' }, () => g.gear, (v) => (g.applyRider(v), (g.mode = 'wardrobe'), this.again())),
+      choice(
+        { ski: 'Ski', board: 'Snowboard' },
+        () => g.gear,
+        (v) => (g.applyRider(v), (g.mode = 'wardrobe'), this.again()),
+      ),
       svg,
-      h('div.row', null, Object.values(P).map((p) => h('button', { className: S.navn === p.navn ? 'sel' : '', onclick: () => (Object.assign(S, p), this.#rider(0), this.again()) }, p.navn))),
-      h('p', null, `Turn radius about ${nf(1 / Math.max(0.02, side))} m. A bigger difference between waist and tip gives sharper turns.`),
-      slider('Length', () => S.length, set('length'), { min: R.L[0], max: R.L[1], step: 0.01, fmt: (v) => `${nf(v * 100)} cm` }),
+      h(
+        'div.row',
+        null,
+        Object.values(P).map((p) =>
+          h(
+            'button',
+            {
+              className: S.navn === p.navn ? 'sel' : '',
+              onclick: () => (Object.assign(S, p), this.#rider(0), this.again()),
+            },
+            p.navn,
+          ),
+        ),
+      ),
+      h(
+        'p',
+        null,
+        `Turn radius about ${nf(1 / Math.max(0.02, side))} m. A bigger difference between waist and tip gives sharper turns.`,
+      ),
+      slider('Length', () => S.length, set('length'), {
+        min: R.L[0],
+        max: R.L[1],
+        step: 0.01,
+        fmt: (v) => `${nf(v * 100)} cm`,
+      }),
       slider('Tip width', () => S.tip, set('tip'), { min: R.t[0], max: R.t[1], step: 0.001, fmt: mm }),
       slider('Waist', () => S.waist, set('waist'), { min: R.w[0], max: R.w[1], step: 0.001, fmt: mm }),
       slider('Tail width', () => S.tail, set('tail'), { min: R.t[0], max: R.t[1], step: 0.001, fmt: mm }),
-      slider('Tip shape', () => S.pin ?? 2.1, set('pin'), { min: 1.2, max: 5, step: 0.1, fmt: (v) => (v < 1.7 ? 'Pointed' : v < 2.8 ? 'Round' : 'Square') }),
-      slider('Stiffness', () => S.flex, set('flex'), { min: 0.35, max: 2.4, step: 0.05, fmt: (v) => (v < 0.65 ? 'Noodle' : v < 1.2 ? 'Park' : v < 1.7 ? 'Stiff' : 'Plank') }),
+      slider('Tip shape', () => S.pin ?? 2.1, set('pin'), {
+        min: 1.2,
+        max: 5,
+        step: 0.1,
+        fmt: (v) => (v < 1.7 ? 'Pointed' : v < 2.8 ? 'Round' : 'Square'),
+      }),
+      slider('Stiffness', () => S.flex, set('flex'), {
+        min: 0.35,
+        max: 2.4,
+        step: 0.05,
+        fmt: (v) => (v < 0.65 ? 'Noodle' : v < 1.2 ? 'Park' : v < 1.7 ? 'Stiff' : 'Plank'),
+      }),
       slider('Rocker', () => S.rocker, set('rocker'), { min: 0, max: 9, step: 0.5, fmt: (v) => `${nf(v, 1)}°` }),
-      slider('Weight', () => S.mass, set('mass'), { min: R.m[0], max: R.m[1], step: 0.05, fmt: (v) => `${nf(v, 2)} kg` }),
+      slider('Weight', () => S.mass, set('mass'), {
+        min: R.m[0],
+        max: R.m[1],
+        step: 0.05,
+        fmt: (v) => `${nf(v, 2)} kg`,
+      }),
       h('h3', null, 'Graphics'),
-      choice(TOPSHEETS, () => G.style, (v) => ((G.style = v), re())),
-      h('div.cols', null, color('Base', () => G.c1, (v) => ((G.c1 = v), re())), color('Pattern', () => G.c2, (v) => ((G.c2 = v), re())), color('Text', () => G.c3, (v) => ((G.c3 = v), re())), color('Binding', () => G.bind, (v) => ((G.bind = v), re()))),
+      choice(
+        TOPSHEETS,
+        () => G.style,
+        (v) => ((G.style = v), re()),
+      ),
+      h(
+        'div.cols',
+        null,
+        color(
+          'Base',
+          () => G.c1,
+          (v) => ((G.c1 = v), re()),
+        ),
+        color(
+          'Pattern',
+          () => G.c2,
+          (v) => ((G.c2 = v), re()),
+        ),
+        color(
+          'Text',
+          () => G.c3,
+          (v) => ((G.c3 = v), re()),
+        ),
+        color(
+          'Binding',
+          () => G.bind,
+          (v) => ((G.bind = v), re()),
+        ),
+      ),
     ];
   }
 
@@ -387,27 +605,154 @@ export class UI {
         this.store.save();
       };
     return [
-      choice({ ski: 'Ski', board: 'Snowboard' }, () => g.gear, (v) => (g.applyRider(v), (g.mode = 'wardrobe'), this.again())),
+      choice(
+        { ski: 'Ski', board: 'Snowboard' },
+        () => g.gear,
+        (v) => (g.applyRider(v), (g.mode = 'wardrobe'), this.again()),
+      ),
       h('h3', null, 'Stance'),
-      slider(board ? 'Distance between feet' : 'Ski spacing', () => S.width, st('width'), { min: board ? 0.4 : 0.2, max: board ? 0.68 : 0.5, step: 0.01, std: D.width, fmt: (v) => `${nf(v * 100)} cm` }),
-      slider('Loose style', () => S.loes ?? 1, st('loes'), { min: 0, max: 1, step: 0.05, std: 1, fmt: (v) => `${nf(v * 100)} %` }),
-      slider('Knee bend', () => S.crouch, st('crouch'), { min: 0.05, max: 0.75, step: 0.05, std: D.crouch, fmt: (v) => `${nf(v * 100)} %` }),
-      slider('Arms out to the side', () => S.arms, st('arms'), { min: 0, max: 1, step: 0.05, std: D.arms, fmt: (v) => `${nf(v * 100)} %` }),
-      slider('Binding forward/back', () => S.setback, st('setback'), { min: -0.06, max: 0.06, step: 0.005, std: 0, fmt: (v) => `${nf(v * 100, 1)} cm` }),
-      board && slider('Front angle', () => S.front, st('front'), { min: -6, max: 30, step: 1, std: D.front, fmt: (v) => `${nf(v)}°` }),
-      board && slider('Back angle', () => S.back, st('back'), { min: -24, max: 15, step: 1, std: D.back, fmt: (v) => `${nf(v)}°` }),
-      board && h('div.row', null, toggle('Goofy', () => !!S.goofy, (v) => st('goofy')(v))),
+      slider(board ? 'Distance between feet' : 'Ski spacing', () => S.width, st('width'), {
+        min: board ? 0.4 : 0.2,
+        max: board ? 0.68 : 0.5,
+        step: 0.01,
+        std: D.width,
+        fmt: (v) => `${nf(v * 100)} cm`,
+      }),
+      slider('Loose style', () => S.loes ?? 1, st('loes'), {
+        min: 0,
+        max: 1,
+        step: 0.05,
+        std: 1,
+        fmt: (v) => `${nf(v * 100)} %`,
+      }),
+      slider('Knee bend', () => S.crouch, st('crouch'), {
+        min: 0.05,
+        max: 0.75,
+        step: 0.05,
+        std: D.crouch,
+        fmt: (v) => `${nf(v * 100)} %`,
+      }),
+      slider('Arms out to the side', () => S.arms, st('arms'), {
+        min: 0,
+        max: 1,
+        step: 0.05,
+        std: D.arms,
+        fmt: (v) => `${nf(v * 100)} %`,
+      }),
+      slider('Binding forward/back', () => S.setback, st('setback'), {
+        min: -0.06,
+        max: 0.06,
+        step: 0.005,
+        std: 0,
+        fmt: (v) => `${nf(v * 100, 1)} cm`,
+      }),
+      board &&
+        slider('Front angle', () => S.front, st('front'), {
+          min: -6,
+          max: 30,
+          step: 1,
+          std: D.front,
+          fmt: (v) => `${nf(v)}°`,
+        }),
+      board &&
+        slider('Back angle', () => S.back, st('back'), {
+          min: -24,
+          max: 15,
+          step: 1,
+          std: D.back,
+          fmt: (v) => `${nf(v)}°`,
+        }),
+      board &&
+        h(
+          'div.row',
+          null,
+          toggle(
+            'Goofy',
+            () => !!S.goofy,
+            (v) => st('goofy')(v),
+          ),
+        ),
       h('h3', null, 'Your grabs'),
-      h('p', null, g.input.last === 'touch' ? 'Your left thumb picks where your hand reaches. Hold a mitten in the air, and aim with the left thumb.' : `The stick picks where your hand reaches. Hold ${g.input.last === 'pad' ? `${g.input.navne.l2} or ${g.input.navne.r2}` : 'Q or E'}, and aim with ${g.input.last === 'pad' ? 'the left stick' : 'A, D, W and S'}.`),
-      board && choice({ front: 'Front hand', back: 'Back hand' }, () => this.hand, (v) => ((this.hand = v), this.again())),
-      h('div.list', null, Object.keys(GRAB_SLOTS).filter((k) => set[k]).map((k) => h('button', { className: 'pick' + (k === this.slot ? ' sel' : ''), style: 'text-align:left;display:flex;justify-content:space-between', onclick: () => ((this.slot = k), this.again()) }, h('span', null, set[k].navn), h('span', { style: 'opacity:.65' }, board ? BOARD_SLOTS[this.hand][k] : GRAB_SLOTS[k])))),
+      h(
+        'p',
+        null,
+        g.input.last === 'touch'
+          ? 'Your left thumb picks where your hand reaches. Hold a mitten in the air, and aim with the left thumb.'
+          : `The stick picks where your hand reaches. Hold ${g.input.last === 'pad' ? `${g.input.navne.l2} or ${g.input.navne.r2}` : 'Q or E'}, and aim with ${g.input.last === 'pad' ? 'the left stick' : 'A, D, W and S'}.`,
+      ),
+      board &&
+        choice(
+          { front: 'Front hand', back: 'Back hand' },
+          () => this.hand,
+          (v) => ((this.hand = v), this.again()),
+        ),
+      h(
+        'div.list',
+        null,
+        Object.keys(GRAB_SLOTS)
+          .filter((k) => set[k])
+          .map((k) =>
+            h(
+              'button',
+              {
+                className: 'pick' + (k === this.slot ? ' sel' : ''),
+                style: 'text-align:left;display:flex;justify-content:space-between',
+                onclick: () => ((this.slot = k), this.again()),
+              },
+              h('span', null, set[k].navn),
+              h('span', { style: 'opacity:.65' }, board ? BOARD_SLOTS[this.hand][k] : GRAB_SLOTS[k]),
+            ),
+          ),
+      ),
       h('h3', null, 'Edit grab'),
-      h('div.pair', null, h('input', { type: 'text', value: G.navn, maxLength: 20, 'aria-label': 'Grab name', oninput: (e) => ((G.navn = e.target.value || 'Grab'), upd()) }), h('button', { onclick: () => ((set[this.slot] = structuredClone(std[this.slot])), upd(), this.again()) }, 'Reset')),
+      h(
+        'div.pair',
+        null,
+        h('input', {
+          type: 'text',
+          value: G.navn,
+          maxLength: 20,
+          'aria-label': 'Grab name',
+          oninput: (e) => ((G.navn = e.target.value || 'Grab'), upd()),
+        }),
+        h(
+          'button',
+          { onclick: () => ((set[this.slot] = structuredClone(std[this.slot])), upd(), this.again()) },
+          'Reset',
+        ),
+      ),
       this.#grabSvg(G, board, upd),
-      !board && choice({ same: 'Same ski', cross: 'The other ski' }, () => G.ski, (v) => ((G.ski = v), upd())),
-      slider('How tucked', () => G.tuck, (v) => ((G.tuck = v), upd()), { min: 0.3, max: 1, step: 0.05 }),
-      slider('Tip the ski', () => G.pitch, (v) => ((G.pitch = v), upd()), { min: -40, max: 40, step: 1, fmt: (v) => `${nf(v)}°` }),
-      board ? slider('Arch your back', () => G.arch ?? 0, (v) => ((G.arch = v), upd()), { min: 0, max: 1, step: 0.05 }) : slider('Cross or spread the skis', () => G.spread ?? 0, (v) => ((G.spread = v), upd()), { min: -1, max: 1, step: 0.05, fmt: (v) => (v < -0.05 ? 'Crossed' : v > 0.05 ? 'Spread' : 'Straight') }),
+      !board &&
+        choice(
+          { same: 'Same ski', cross: 'The other ski' },
+          () => G.ski,
+          (v) => ((G.ski = v), upd()),
+        ),
+      slider(
+        'How tucked',
+        () => G.tuck,
+        (v) => ((G.tuck = v), upd()),
+        { min: 0.3, max: 1, step: 0.05 },
+      ),
+      slider(
+        'Tip the ski',
+        () => G.pitch,
+        (v) => ((G.pitch = v), upd()),
+        { min: -40, max: 40, step: 1, fmt: (v) => `${nf(v)}°` },
+      ),
+      board
+        ? slider(
+            'Arch your back',
+            () => G.arch ?? 0,
+            (v) => ((G.arch = v), upd()),
+            { min: 0, max: 1, step: 0.05 },
+          )
+        : slider(
+            'Cross or spread the skis',
+            () => G.spread ?? 0,
+            (v) => ((G.spread = v), upd()),
+            { min: -1, max: 1, step: 0.05, fmt: (v) => (v < -0.05 ? 'Crossed' : v > 0.05 ? 'Spread' : 'Straight') },
+          ),
     ];
   }
   /** Skien ovenfra med et punkt, man trækker hen, hvor hånden skal gribe. */
@@ -451,8 +796,24 @@ export class UI {
     for (const [k, t] of Object.entries(TWEAKS)) (gr[t.g] ??= []).push([k, t]);
     return [
       h('p', null, `Everything takes effect right away.${FINGRE ? '' : ' Double-click a slider to reset it.'}`),
-      h('div.row', null, Object.values(PHYS).map((p) => h('button', { onclick: () => (Object.assign(tw, D, p.tw), this.store.save(), this.again()) }, p.navn))),
-      ...Object.entries(gr).flatMap(([n, l]) => [h('h3', null, n), ...l.map(([k, t]) => slider(t.navn, () => tw[k], (v) => ((tw[k] = v), this.store.save()), { min: t.min, max: t.max, step: t.step, std: t.v, hjælp: t.hjælp }))]),
+      h(
+        'div.row',
+        null,
+        Object.values(PHYS).map((p) =>
+          h('button', { onclick: () => (Object.assign(tw, D, p.tw), this.store.save(), this.again()) }, p.navn),
+        ),
+      ),
+      ...Object.entries(gr).flatMap(([n, l]) => [
+        h('h3', null, n),
+        ...l.map(([k, t]) =>
+          slider(
+            t.navn,
+            () => tw[k],
+            (v) => ((tw[k] = v), this.store.save()),
+            { min: t.min, max: t.max, step: t.step, std: t.v, hjælp: t.hjælp },
+          ),
+        ),
+      ]),
     ];
   }
 
@@ -467,14 +828,34 @@ export class UI {
       };
     return [
       h('p', null, `You are riding ${g.map.name}. A map is one small file. Send it to a friend, who can open it here.`),
-      h('div.row', null, !TELEFON && h('button.hot', { onclick: () => this.edit() }, 'Edit the map'), h('button', { onclick: () => download(`${slug(g.map.name)}.skibane.json`, JSON.stringify(g.map, null, 1)) }, 'Save as file'), h('button', { onclick: () => pickFile('.json', (t) => this.importMap(t)) }, 'Open file')),
+      h(
+        'div.row',
+        null,
+        !TELEFON && h('button.hot', { onclick: () => this.edit() }, 'Edit the map'),
+        h(
+          'button',
+          { onclick: () => download(`${slug(g.map.name)}.skibane.json`, JSON.stringify(g.map, null, 1)) },
+          'Save as file',
+        ),
+        h('button', { onclick: () => pickFile('.json', (t) => this.importMap(t)) }, 'Open file'),
+      ),
       !FINGRE && h('p', null, 'You can also just drag a map file into the window.'),
       h('h3', null, 'Your maps'),
       h(
         'div.list',
         null,
-        [PARK, CLASSIC].map((m) => h('div', null, m.name, h('span'), h('button', { onclick: () => load(structuredClone(m)) }, 'Ride'))),
-        Object.entries(maps).map(([k, m]) => h('div', null, m.name, h('button', { onclick: () => (delete maps[k], this.store.save(), this.again()) }, 'Delete'), h('button', { onclick: () => load(structuredClone(m)) }, 'Ride'))),
+        [PARK, CLASSIC].map((m) =>
+          h('div', null, m.name, h('span'), h('button', { onclick: () => load(structuredClone(m)) }, 'Ride')),
+        ),
+        Object.entries(maps).map(([k, m]) =>
+          h(
+            'div',
+            null,
+            m.name,
+            h('button', { onclick: () => (delete maps[k], this.store.save(), this.again()) }, 'Delete'),
+            h('button', { onclick: () => load(structuredClone(m)) }, 'Ride'),
+          ),
+        ),
       ),
     ];
   }
@@ -523,7 +904,11 @@ export class UI {
     const i = this.g.input,
       r = (n, v) => [h('span', null, n), h('b', null, v)];
     return [
-      h('p', null, 'There are no trick buttons. Your right thumb is your upper body: drag it to the side before the lip, and flick it the other way as you take off.'),
+      h(
+        'p',
+        null,
+        'There are no trick buttons. Your right thumb is your upper body: drag it to the side before the lip, and flick it the other way as you take off.',
+      ),
       h(
         'div.keys.to',
         null,
@@ -537,11 +922,37 @@ export class UI {
         ...r('Brake', 'Hold BRAKE'),
         ...r('Try again after a crash', 'Tap the screen'),
       ),
-      h('p', null, 'A PS4, PS5 or Xbox controller works too. Pair it in the Bluetooth settings on your phone and press any button.'),
+      h(
+        'p',
+        null,
+        'A PS4, PS5 or Xbox controller works too. Pair it in the Bluetooth settings on your phone and press any button.',
+      ),
       h('h3', null, 'Feel'),
-      !!navigator.vibrate && slider('Vibration', () => i.ryst, (v) => ((i.ryst = v), i.rumble(0.7, 0.5, 160), this.store.save()), { min: 0, max: 1, step: 0.1, fmt: (v) => (v ? `${nf(v * 100)} %` : 'Off') }),
-      h('div.row', null, toggle('Invert upper body up/down', () => i.invertY, (v) => ((i.invertY = v), this.store.save()))),
-      h('div.row', null, h('button', { onclick: () => ((this.store.data.coach = 0), (this.leanT = 0), this.close()) }, 'Show the coach again')),
+      !!navigator.vibrate &&
+        slider(
+          'Vibration',
+          () => i.ryst,
+          (v) => ((i.ryst = v), i.rumble(0.7, 0.5, 160), this.store.save()),
+          { min: 0, max: 1, step: 0.1, fmt: (v) => (v ? `${nf(v * 100)} %` : 'Off') },
+        ),
+      h(
+        'div.row',
+        null,
+        toggle(
+          'Invert upper body up/down',
+          () => i.invertY,
+          (v) => ((i.invertY = v), this.store.save()),
+        ),
+      ),
+      h(
+        'div.row',
+        null,
+        h(
+          'button',
+          { onclick: () => ((this.store.data.coach = 0), (this.leanT = 0), this.close()) },
+          'Show the coach again',
+        ),
+      ),
     ];
   }
   #styring() {
@@ -552,8 +963,23 @@ export class UI {
       K = (...a) => a.map((x) => h('kbd', null, x)),
       r = (n, p, k) => [h('span', null, n), h('b', null, K(...p)), h('b', null, K(...k))];
     return [
-      h('div.padstat' + (p ? '.on' : ''), null, h('b', null, p ? `${PADS[i.type].navn} is ready` : 'No controller found'), h('span', null, p ? 'Press any button and the game follows it.' : 'With a cable: plug the controller into your Mac and press ✕. Wireless: turn the controller off, hold Share and the PS button together until the light flashes, and pick it under System Settings > Bluetooth. Then press ✕.')),
-      h('p', null, 'There are no trick buttons. The right stick is your upper body: wind it up before the lip, and throw it the other way as you take off.'),
+      h(
+        'div.padstat' + (p ? '.on' : ''),
+        null,
+        h('b', null, p ? `${PADS[i.type].navn} is ready` : 'No controller found'),
+        h(
+          'span',
+          null,
+          p
+            ? 'Press any button and the game follows it.'
+            : 'With a cable: plug the controller into your Mac and press ✕. Wireless: turn the controller off, hold Share and the PS button together until the light flashes, and pick it under System Settings > Bluetooth. Then press ✕.',
+        ),
+      ),
+      h(
+        'p',
+        null,
+        'There are no trick buttons. The right stick is your upper body: wind it up before the lip, and throw it the other way as you take off.',
+      ),
       h(
         'div.keys',
         null,
@@ -561,10 +987,22 @@ export class UI {
         h('b', null, PADS[i.type].navn),
         h('b', null, 'Keyboard'),
         ...r('Lean and turn. In the air: pick and tweak your grab', ['L stick'], ['A', 'D', 'W', 'S']),
-        ...r('Butters and presses: weight forward on the noses or back on the tails', ['L stick forward', 'L stick back'], ['W', 'S']),
-        ...r('Spin on the nose or tail in a butter', ['R stick: wind up and throw', 'L stick to the side'], ['Arrow keys', 'A', 'D']),
+        ...r(
+          'Butters and presses: weight forward on the noses or back on the tails',
+          ['L stick forward', 'L stick back'],
+          ['W', 'S'],
+        ),
+        ...r(
+          'Spin on the nose or tail in a butter',
+          ['R stick: wind up and throw', 'L stick to the side'],
+          ['Arrow keys', 'A', 'D'],
+        ),
         ...r('Upper body: wind up and throw', ['R stick'], ['Arrow keys']),
-        ...r('In the air: tuck for flips, stretch for spins', ['L stick down + R stick up', 'L stick up + R stick down'], ['S + ↑', 'W + ↓']),
+        ...r(
+          'In the air: tuck for flips, stretch for spins',
+          ['L stick down + R stick up', 'L stick up + R stick down'],
+          ['S + ↑', 'W + ↓'],
+        ),
         ...r('Left hand', [N.l2], ['Q']),
         ...r('Right hand', [N.r2], ['E']),
         ...r('Compress your legs. Release to pop', [N.l1, N.cross], ['Space']),
@@ -581,16 +1019,42 @@ export class UI {
         ...r('Menu', [N.options], ['Esc']),
       ),
       h('h3', null, 'Feel'),
-      slider('Controller rumble', () => i.ryst, (v) => ((i.ryst = v), i.rumble(0.7, 0.5, 160), this.store.save()), { min: 0, max: 1, step: 0.1, fmt: (v) => (v ? `${nf(v * 100)} %` : 'Off') }),
-      h('div.row', null, toggle('Invert upper body up/down', () => i.invertY, (v) => ((i.invertY = v), this.store.save()))),
-      h('div.row', null, h('button', { onclick: () => ((this.store.data.coach = 0), (this.leanT = 0), this.close()) }, 'Show the coach again')),
+      slider(
+        'Controller rumble',
+        () => i.ryst,
+        (v) => ((i.ryst = v), i.rumble(0.7, 0.5, 160), this.store.save()),
+        { min: 0, max: 1, step: 0.1, fmt: (v) => (v ? `${nf(v * 100)} %` : 'Off') },
+      ),
+      h(
+        'div.row',
+        null,
+        toggle(
+          'Invert upper body up/down',
+          () => i.invertY,
+          (v) => ((i.invertY = v), this.store.save()),
+        ),
+      ),
+      h(
+        'div.row',
+        null,
+        h(
+          'button',
+          { onclick: () => ((this.store.data.coach = 0), (this.leanT = 0), this.close()) },
+          'Show the coach again',
+        ),
+      ),
     ];
   }
   /** Skriv din egen shader. Den slår igennem, mens man skriver, og en fejl vises med linjenummer. */
   #shader() {
     const g = this.g,
       ud = h('p.shud', { role: 'status' }),
-      felt = h('textarea.kode', { spellcheck: false, rows: 14, 'aria-label': 'Your shader', oninput: () => (clearTimeout(this.shT), (this.shT = setTimeout(() => koer(felt.value), 250))) });
+      felt = h('textarea.kode', {
+        spellcheck: false,
+        rows: 14,
+        'aria-label': 'Your shader',
+        oninput: () => (clearTimeout(this.shT), (this.shT = setTimeout(() => koer(felt.value), 250))),
+      });
     felt.value = g.egen || EGEN;
     const koer = (kode) => {
         const fejl = g.post.setEgen(kode);
@@ -605,36 +1069,113 @@ export class UI {
     koer(felt.value);
     return [
       h('h3', null, 'Your own shader'),
-      h('p', null, 'Edit the code and see it right away. If it does not work, the error is shown below, and the game keeps the last one that worked.'),
+      h(
+        'p',
+        null,
+        'Edit the code and see it right away. If it does not work, the error is shown below, and the game keeps the last one that worked.',
+      ),
       h('div.row', null, ...Object.values(EGNE).map((e) => h('button', { onclick: () => tag(e.kode) }, e.navn))),
       felt,
       ud,
-      h('div.row', null, h('button', { onclick: () => download('my-shader.glsl', felt.value, 'text/plain') }, 'Save as file'), h('button', { onclick: () => pickFile('.glsl,.frag,.txt', tag) }, 'Open file')),
-      h('p.lille', null, 'You can use: c (the color), uv (position 0-1), t (time), speed (km/h), air (seconds in the air), image(uv), depth(uv) in meters and rider(uv).'),
+      h(
+        'div.row',
+        null,
+        h('button', { onclick: () => download('my-shader.glsl', felt.value, 'text/plain') }, 'Save as file'),
+        h('button', { onclick: () => pickFile('.glsl,.frag,.txt', tag) }, 'Open file'),
+      ),
+      h(
+        'p.lille',
+        null,
+        'You can use: c (the color), uv (position 0-1), t (time), speed (km/h), air (seconds in the air), image(uv), depth(uv) in meters and rider(uv).',
+      ),
     ];
   }
   #lyd() {
     const g = this.g;
     return [
       h('h3', null, 'Sound'),
-      slider('Volume', () => this.store.data.vol ?? 0.8, (v) => ((this.store.data.vol = v), g.tell('volume', v), this.store.save()), { min: 0, max: 1, step: 0.05, fmt: (v) => `${nf(v * 100)} %` }),
+      slider(
+        'Volume',
+        () => this.store.data.vol ?? 0.8,
+        (v) => ((this.store.data.vol = v), g.tell('volume', v), this.store.save()),
+        { min: 0, max: 1, step: 0.05, fmt: (v) => `${nf(v * 100)} %` },
+      ),
       h('h3', null, 'Look'),
-      choice(Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.navn])), () => g.post.look, (v) => {
-        if (v === 'egen' && !g.egen) g.post.setEgen((g.egen = EGEN));
-        g.post.look = v;
-        this.store.save();
-        this.again();
-      }),
-      slider('Strength', () => g.post.styrke, (v) => ((g.post.styrke = v), this.store.save()), { min: 0, max: 1, step: 0.05, fmt: (v) => `${nf(v * 100)} %` }),
-      slider('Motion blur', () => g.post.sloer, (v) => ((g.post.sloer = v), this.store.save()), { min: 0, max: 2, step: 0.1, fmt: (v) => (v ? `${nf(v * 100)} %` : 'Off') }),
+      choice(
+        Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.navn])),
+        () => g.post.look,
+        (v) => {
+          if (v === 'egen' && !g.egen) g.post.setEgen((g.egen = EGEN));
+          g.post.look = v;
+          this.store.save();
+          this.again();
+        },
+      ),
+      slider(
+        'Strength',
+        () => g.post.styrke,
+        (v) => ((g.post.styrke = v), this.store.save()),
+        { min: 0, max: 1, step: 0.05, fmt: (v) => `${nf(v * 100)} %` },
+      ),
+      slider(
+        'Motion blur',
+        () => g.post.sloer,
+        (v) => ((g.post.sloer = v), this.store.save()),
+        { min: 0, max: 2, step: 0.1, fmt: (v) => (v ? `${nf(v * 100)} %` : 'Off') },
+      ),
       ...(g.post.look === 'egen' ? this.#shader() : []),
       h('h3', null, 'Image'),
-      choice(FINGRE ? { 700000: 'Low', 1200000: 'Normal', 2200000: 'High' } : { 2073600: '1080p', 3686400: '1440p', 8294400: '4K' }, () => g.maxPixels, (v) => ((g.maxPixels = +v), g.resize(), this.store.save()), 'Resolution'),
-      h('div.row', null, toggle(`Lower the resolution when the ${FINGRE ? 'phone' : 'computer'} is struggling`, () => g.autoSkarp, (v) => ((g.autoSkarp = v), this.store.save()))),
-      choice({ høj: 'Full', lav: 'Light' }, () => g.quality ?? 'høj', (v) => ((g.quality = v), this.store.save()), 'Cloth simulation'),
-      h('div.row', null, toggle('Show frames per second', () => !!this.store.data.fps, (v) => ((this.store.data.fps = v), (this.fpsEl.hidden = !v), this.store.save())), toggle('Show HUD', () => !this.store.data.nohud, (v) => ((this.store.data.nohud = !v), this.store.save()))),
+      choice(
+        FINGRE
+          ? { 700000: 'Low', 1200000: 'Normal', 2200000: 'High' }
+          : { 2073600: '1080p', 3686400: '1440p', 8294400: '4K' },
+        () => g.maxPixels,
+        (v) => ((g.maxPixels = +v), g.resize(), this.store.save()),
+        'Resolution',
+      ),
+      h(
+        'div.row',
+        null,
+        toggle(
+          `Lower the resolution when the ${FINGRE ? 'phone' : 'computer'} is struggling`,
+          () => g.autoSkarp,
+          (v) => ((g.autoSkarp = v), this.store.save()),
+        ),
+      ),
+      choice(
+        { høj: 'Full', lav: 'Light' },
+        () => g.quality ?? 'høj',
+        (v) => ((g.quality = v), this.store.save()),
+        'Cloth simulation',
+      ),
+      h(
+        'div.row',
+        null,
+        toggle(
+          'Show frames per second',
+          () => !!this.store.data.fps,
+          (v) => ((this.store.data.fps = v), (this.fpsEl.hidden = !v), this.store.save()),
+        ),
+        toggle(
+          'Show HUD',
+          () => !this.store.data.nohud,
+          (v) => ((this.store.data.nohud = !v), this.store.save()),
+        ),
+      ),
       h('h3', null, 'Start over'),
-      h('div.row', null, h('button', { onclick: () => confirm('Reset clothes, body, skis, grabs and physics? Your maps stay.') && (this.store.reset(), location.reload()) }, 'Reset everything except maps')),
+      h(
+        'div.row',
+        null,
+        h(
+          'button',
+          {
+            onclick: () =>
+              confirm('Reset clothes, body, skis, grabs and physics? Your maps stay.') &&
+              (this.store.reset(), location.reload()),
+          },
+          'Reset everything except maps',
+        ),
+      ),
     ];
   }
 
@@ -649,7 +1190,7 @@ export class UI {
     else if (['up', 'down', 'left', 'right'].includes(n)) {
       const a = document.activeElement;
       if (a?.type === 'range' && (n === 'left' || n === 'right')) {
-        if (a.trin) return a.trin(n === 'right' ? 1 : -1), true; // skyderen har sit eget trin
+        if (a.trin) return (a.trin(n === 'right' ? 1 : -1), true); // skyderen har sit eget trin
         a.value = +a.value + (n === 'right' ? 1 : -1) * Math.max(+a.step, (a.max - a.min) / 20);
         a.dispatchEvent(new Event('input'));
         return true;
@@ -672,7 +1213,8 @@ export class UI {
           [m, s] = n === 'up' ? [-dy, dx] : n === 'down' ? [dy, dx] : n === 'left' ? [-dx, dy] : [dx, dy];
         if (m < 6) continue;
         let d;
-        if (n === 'up' || n === 'down') d = m + Math.max(0, Math.abs(s) - q.width / 2) * 0.35; // til siden måles til feltets nærmeste kant, for en bred skyder ligger lige under hele rækken
+        if (n === 'up' || n === 'down')
+          d = m + Math.max(0, Math.abs(s) - q.width / 2) * 0.35; // til siden måles til feltets nærmeste kant, for en bred skyder ligger lige under hele rækken
         else {
           // Til siden: kun felter, der virkelig ligger ved siden af. Ellers hopper krydset op til en bred skyder i rækken over.
           const gab = n === 'left' ? r.left - q.right : q.left - r.right,
@@ -693,10 +1235,36 @@ export class UI {
 }
 /** På bræt peger pinden mod den kant, hånden griber i. */
 const BOARD_SLOTS = {
-  front: { neutral: 'Stick centered', up: 'Stick forward', down: 'Stick back', cross: 'Toward the toe side', crossUp: 'Toe side + forward', crossDown: 'Toe side + back', away: 'Toward the heel side' },
-  back: { neutral: 'Stick centered', up: 'Stick forward', down: 'Stick back', cross: 'Toward the heel side', crossUp: 'Heel side + forward', crossDown: 'Heel side + back', away: 'Toward the toe side' },
+  front: {
+    neutral: 'Stick centered',
+    up: 'Stick forward',
+    down: 'Stick back',
+    cross: 'Toward the toe side',
+    crossUp: 'Toe side + forward',
+    crossDown: 'Toe side + back',
+    away: 'Toward the heel side',
+  },
+  back: {
+    neutral: 'Stick centered',
+    up: 'Stick forward',
+    down: 'Stick back',
+    cross: 'Toward the heel side',
+    crossUp: 'Heel side + forward',
+    crossDown: 'Heel side + back',
+    away: 'Toward the toe side',
+  },
 };
-const TABS = { kør: 'Ride', tøj: 'Clothes', krop: 'Body', ski: 'Skis & board', grabs: 'Grabs & stance', fysik: 'Physics', bane: 'Map', styring: 'Controls', lyd: 'Sound & graphics' };
+const TABS = {
+  kør: 'Ride',
+  tøj: 'Clothes',
+  krop: 'Body',
+  ski: 'Skis & board',
+  grabs: 'Grabs & stance',
+  fysik: 'Physics',
+  bane: 'Map',
+  styring: 'Controls',
+  lyd: 'Sound & graphics',
+};
 
 export function shapePath(S, sx, sy) {
   const p = [],
@@ -705,7 +1273,10 @@ export function shapePath(S, sx, sy) {
     const z = (i / n - 0.5) * S.length * 0.9995;
     p.push([-z * sx, outline(S, z) * sy]);
   }
-  return `M${p.map(([x, y]) => `${x.toFixed(1)} ${(-y).toFixed(1)}`).join('L')}L${p.reverse().map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
+  return `M${p.map(([x, y]) => `${x.toFixed(1)} ${(-y).toFixed(1)}`).join('L')}L${p
+    .reverse()
+    .map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`)
+    .join('L')}Z`;
 }
 const shapeSvg = (S, board, G) =>
   `<svg class="shape" viewBox="-205 -62 410 124"><path d="${shapePath(S, 360 / Math.max(S.length, board ? 1.75 : 2.05), board ? 290 : 430)}" fill="${hex(G.c1)}" stroke="${hex(G.c2)}" stroke-width="3"/></svg>`;

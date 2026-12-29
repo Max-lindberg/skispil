@@ -4,7 +4,8 @@ import { FX } from '../render/spray.js';
 import { Tommel, felter, paaVej } from '../tommel.js';
 import { h } from './dom.js';
 
-const ikon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
+const ikon = (d) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
   IKON = {
     menu: ikon('<path d="M4 6.500h16M4 12h16M4 17.500h16"/>'),
     igen: ikon('<path d="M19.600 12.500A7.600 7.600 0 1 1 17.300 6.600"/><path d="M19.300 2.800V7.600H14.500"/>'),
@@ -12,7 +13,8 @@ const ikon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
     ud: ikon('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>'),
   },
   /** En skiluffe set fra oversiden. Tommelfingeren peger ind mod kroppen, så man kan se, hvilken hånd det er. */
-  luffe = (hoejre) => `<svg viewBox="0 0 44 46" fill="currentColor" aria-hidden="true"><g${hoejre ? ' transform="matrix(-1 0 0 1 44 0)"' : ''}><path d="M9 33V16.500C9 8.500 13 4 19 4s10 4.500 10 12.500v5l3.200-4.300c1.700-2.300 4.300-2.700 6.200-1.200 1.900 1.500 2.100 4 .5 6.300L30.500 33Z"/><rect x="8" y="35.500" width="23.500" height="6.500" rx="2.200"/></g></svg>`;
+  luffe = (hoejre) =>
+    `<svg viewBox="0 0 44 46" fill="currentColor" aria-hidden="true"><g${hoejre ? ' transform="matrix(-1 0 0 1 44 0)"' : ''}><path d="M9 33V16.500C9 8.500 13 4 19 4s10 4.500 10 12.500v5l3.200-4.300c1.700-2.300 4.300-2.700 6.200-1.200 1.900 1.500 2.100 4 .5 6.300L30.500 33Z"/><rect x="8" y="35.500" width="23.500" height="6.500" rx="2.200"/></g></svg>`;
 
 /**
  * Styringen på en telefon, som holdes vandret. Venstre tommel er venstre pind, højre tommel er højre pind, og knapperne sidder over dem.
@@ -22,22 +24,59 @@ export class Touch {
   /** goer: { menu, igen } er det, ikonerne øverst gør. */
   constructor(game, ui, store, goer) {
     const I = game.input;
-    Object.assign(this, { g: game, ui, store, I, goer: { ...goer, fuld: () => this.fuld() }, fingre: new Map(), vist: false });
+    Object.assign(this, {
+      g: game,
+      ui,
+      store,
+      I,
+      goer: { ...goer, fuld: () => this.fuld() },
+      fingre: new Map(),
+      vist: false,
+    });
     this.v = new Tommel();
     this.h = new Tommel({ svirp: true });
     this.knap = { pop: 0, brake: 0, handL: 0, handR: 0 };
     I.touch = (dt) => this.laes(dt);
     if (FINGRE) document.documentElement.classList.add('touch');
     // Til hjemmeskærmen. De to filer ligger ved siden af siden på nettet, men ikke, når spillet er åbnet som én fil
-    if (FINGRE && location.protocol.startsWith('http')) document.head.append(h('link', { rel: 'apple-touch-icon', href: 'ikon.png' }), h('link', { rel: 'manifest', href: 'manifest.webmanifest' }));
+    if (FINGRE && location.protocol.startsWith('http'))
+      document.head.append(
+        h('link', { rel: 'apple-touch-icon', href: 'ikon.png' }),
+        h('link', { rel: 'manifest', href: 'manifest.webmanifest' }),
+      );
 
-    const k = (id, indhold, navn) => h('button.kn.k-' + id, { 'data-k': id, 'aria-label': navn, tabIndex: -1, html: indhold });
-    this.kn = { pop: k('pop', '<b>POP</b>', 'Pop'), brake: k('brake', '<b>BRAKE</b>', 'Brake'), handL: k('handL', luffe(false), 'Grab with the left hand'), handR: k('handR', luffe(true), 'Grab with the right hand') };
+    const k = (id, indhold, navn) =>
+      h('button.kn.k-' + id, { 'data-k': id, 'aria-label': navn, tabIndex: -1, html: indhold });
+    this.kn = {
+      pop: k('pop', '<b>POP</b>', 'Pop'),
+      brake: k('brake', '<b>BRAKE</b>', 'Brake'),
+      handL: k('handL', luffe(false), 'Grab with the left hand'),
+      handR: k('handR', luffe(true), 'Grab with the right hand'),
+    };
     this.ring = h('div.pind.v', null, (this.prik = h('i')), h('span', null, 'Turn'));
     this.ringH = h('div.pind.h', null, h('span', null, 'Wind up and throw'));
     this.fuldKn = KAN_FULD && k('fuld', IKON.ind, 'Full screen');
-    this.lag = h('div.lag', { hidden: true }, this.ring, this.ringH, h('div.klynge.v', null, this.kn.pop, this.kn.brake), h('div.klynge.h', null, this.kn.handL, this.kn.handR), h('div.top.v', null, k('menu', IKON.menu, 'Menu')), h('div.top.h', null, this.fuldKn, k('igen', IKON.igen, 'Try again')));
-    this.vend = h('div.vend', { role: 'status' }, h('div', { html: '<svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" aria-hidden="true"><rect x="38" y="16" width="44" height="88" rx="9"/><path d="M53 94h14" stroke-linecap="round"/></svg>' }), h('strong', null, 'Turn your phone sideways'), KAN_FULD ? h('button.hot', { onclick: () => this.fuld(true) }, 'Full screen') : h('p', null, 'Nothing happens? Turn off the rotation lock in Control Center.'));
+    this.lag = h(
+      'div.lag',
+      { hidden: true },
+      this.ring,
+      this.ringH,
+      h('div.klynge.v', null, this.kn.pop, this.kn.brake),
+      h('div.klynge.h', null, this.kn.handL, this.kn.handR),
+      h('div.top.v', null, k('menu', IKON.menu, 'Menu')),
+      h('div.top.h', null, this.fuldKn, k('igen', IKON.igen, 'Try again')),
+    );
+    this.vend = h(
+      'div.vend',
+      { role: 'status' },
+      h('div', {
+        html: '<svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" aria-hidden="true"><rect x="38" y="16" width="44" height="88" rx="9"/><path d="M53 94h14" stroke-linecap="round"/></svg>',
+      }),
+      h('strong', null, 'Turn your phone sideways'),
+      KAN_FULD
+        ? h('button.hot', { onclick: () => this.fuld(true) }, 'Full screen')
+        : h('p', null, 'Nothing happens? Turn off the rotation lock in Control Center.'),
+    );
     document.body.append(this.lag, this.vend);
 
     const L = this.lag;
@@ -56,7 +95,9 @@ export class Touch {
     // ---- det, der sker omkring spillet
     this.hoejkant = matchMedia('(orientation: portrait)');
     this.hoejkant.addEventListener('change', () => this.#pause(this.hoejkant.matches));
-    addEventListener('orientationchange', () => [80, 350, 900].forEach((ms) => setTimeout(() => dispatchEvent(new Event('resize')), ms))); // Safari kender først den nye størrelse lidt efter
+    addEventListener('orientationchange', () =>
+      [80, 350, 900].forEach((ms) => setTimeout(() => dispatchEvent(new Event('resize')), ms)),
+    ); // Safari kender først den nye størrelse lidt efter
     document.addEventListener('visibilitychange', () => {
       this.#pause(document.hidden);
       if (FINGRE) document.hidden ? window.snd?.ctx.suspend() : window.snd?.ctx.resume();
@@ -69,7 +110,10 @@ export class Touch {
       this.selv = false;
       if (ui.menu) ui.again();
     });
-    game.on('start', () => FINGRE && KAN_FULD && store.data.fuld !== false && !document.fullscreenElement && this.fuld(true, true));
+    game.on(
+      'start',
+      () => FINGRE && KAN_FULD && store.data.fuld !== false && !document.fullscreenElement && this.fuld(true, true),
+    );
   }
 
   // ---------------- fuldskærm
@@ -91,12 +135,22 @@ export class Touch {
   }
   /** Det, menuen viser om fuldskærm. På iPhone er det en vejledning, for dér kan siden ikke gøre det selv. */
   menu() {
-    if (KAN_FULD) return [h('button', { onclick: () => this.fuld() }, document.fullscreenElement ? 'Exit full screen' : 'Full screen')];
+    if (KAN_FULD)
+      return [
+        h('button', { onclick: () => this.fuld() }, document.fullscreenElement ? 'Exit full screen' : 'Full screen'),
+      ];
     return [];
   }
   hjem() {
     if (!APPLE || HJEMME) return [];
-    return [h('div.hjem', null, h('b', null, 'Play in full screen'), h('span', null, 'Tap Share, then Add to Home Screen. Open Crab Park from there.'))];
+    return [
+      h(
+        'div.hjem',
+        null,
+        h('b', null, 'Play in full screen'),
+        h('span', null, 'Tap Share, then Add to Home Screen. Open Crab Park from there.'),
+      ),
+    ];
   }
 
   // ---------------- fingrene
@@ -134,8 +188,16 @@ export class Touch {
       if (sluppet) this[f.s].flyt(e.clientX, e.clientY, t); // den sidste flytning kan være med her og ingen andre steder
       sluppet ? this[f.s].op(t) : this[f.s].slip();
       // Efter et styrt er et kort tryk hvor som helst nok. Fingre, der allerede lå på glasset, tæller ikke
-      if (sluppet && f.nede && this.g.sim.ctrl.crashed && t - f.fra < 0.6 && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 14) this.#kald('igen');
-    } else if (sluppet && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-k]')?.dataset.k === f.k) this.#kald(f.k);
+      if (
+        sluppet &&
+        f.nede &&
+        this.g.sim.ctrl.crashed &&
+        t - f.fra < 0.6 &&
+        Math.hypot(e.clientX - f.x, e.clientY - f.y) < 14
+      )
+        this.#kald('igen');
+    } else if (sluppet && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-k]')?.dataset.k === f.k)
+      this.#kald(f.k);
   }
   #kald(k) {
     this.slip();
@@ -160,7 +222,10 @@ export class Touch {
         const [a, b] = [...F.values()];
         return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
       };
-    this.g.canvas.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && F.set(e.pointerId, [e.clientX, e.clientY]));
+    this.g.canvas.addEventListener(
+      'pointerdown',
+      (e) => e.pointerType === 'touch' && F.set(e.pointerId, [e.clientX, e.clientY]),
+    );
     addEventListener('pointermove', (e) => {
       const p = F.get(e.pointerId);
       if (!p || this.g.mode !== 'wardrobe') return;
@@ -192,7 +257,10 @@ export class Touch {
     for (const k in this.knap) this.kn[k].classList.toggle('paa', !!this.knap[k]);
     this.kn.handL.classList.toggle('fat', !!F[FX.grabL]);
     this.kn.handR.classList.toggle('fat', !!F[FX.grabR]);
-    for (const [s, e] of [['v', this.ring], ['h', this.ringH]]) {
+    for (const [s, e] of [
+      ['v', this.ring],
+      ['h', this.ringH],
+    ]) {
       const T = this[s],
         fri = !T.paa && T.siden >= 9,
         [x, y] = fri ? this.plads[s] : [T.mx, T.my];
@@ -220,7 +288,10 @@ export class Touch {
         r = this.ring.offsetWidth / 2,
         d = r * 1.62;
       this.v.r = this.h.r = r;
-      this.plads = { v: [p('padding-left') + d + 8, innerHeight - p('padding-bottom') - d], h: [innerWidth - p('padding-right') - d - 8, innerHeight - p('padding-bottom') - d] };
+      this.plads = {
+        v: [p('padding-left') + d + 8, innerHeight - p('padding-bottom') - d],
+        h: [innerWidth - p('padding-right') - d - 8, innerHeight - p('padding-bottom') - d],
+      };
     };
     if (!this.plads) addEventListener('resize', () => (this.slip(), maal()));
     this.plads ??= { v: [0, 0], h: [0, 0] };

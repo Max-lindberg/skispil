@@ -34,7 +34,10 @@ export function canonical(sk) {
     const kn = o.thBot.clone().applyQuaternion(P[l].q).add(P[l].p);
     P[l + 1].q.copy(P[l].q);
     P[l + 1].p.copy(o.shTop).applyQuaternion(P[l].q).negate().add(kn);
-    const an = o.shBot.clone().applyQuaternion(P[l].q).add(P[l + 1].p);
+    const an = o.shBot
+      .clone()
+      .applyQuaternion(P[l].q)
+      .add(P[l + 1].p);
     P[l + 2].q.copy(P[l].q);
     P[l + 2].p.copy(o.bootAnkle).applyQuaternion(P[l].q).negate().add(an);
   }
@@ -121,7 +124,13 @@ export function cut(kind, sk, o) {
           w = pt(a + 1, new Vector3(0, sk.fore / 2 - sk.grip + 0.075, 0)),
           d = [w[0] - e[0], w[1] - e[1], w[2] - e[2]],
           l = len(...d);
-        return { s, e, w, x: [w[0] + (d[0] / l) * 0.12, w[1] + (d[1] / l) * 0.12, w[2] + (d[2] / l) * 0.12], d: d.map((q) => q / l) };
+        return {
+          s,
+          e,
+          w,
+          x: [w[0] + (d[0] / l) * 0.12, w[1] + (d[1] / l) * 0.12, w[2] + (d[2] / l) * 0.12],
+          d: d.map((q) => q / l),
+        };
       });
     const sleeve = (x, y, z, A) => smin(cone(x, y, z, A.s, A.e, ru, re), cone(x, y, z, A.e, A.x, re, rw), 0.05);
     const fn = (x, y, z) => {
@@ -129,7 +138,19 @@ export function cut(kind, sk, o) {
         flare = 1 + 0.1 * fit * (1 - t) - 0.1 * ss(0.72, 1.05, t) - cinch * (0.07 + 0.1 * fit) * ss(0.17, 0.02, t);
       let d = ELL(x, z - 0.004, W * flare, D * flare);
       d = Math.max(d, y - shY - 0.012, hem - 0.05 - y);
-      d = smin(d, cone(x, y, z, [-shW * 0.92, shY - 0.012, 0], [shW * 0.92, shY - 0.012, 0], 0.07 * f + 0.018 * fit, 0.07 * f + 0.018 * fit), 0.09);
+      d = smin(
+        d,
+        cone(
+          x,
+          y,
+          z,
+          [-shW * 0.92, shY - 0.012, 0],
+          [shW * 0.92, shY - 0.012, 0],
+          0.07 * f + 0.018 * fit,
+          0.07 * f + 0.018 * fit,
+        ),
+        0.09,
+      );
       d = smin(d, sleeve(x, y, z, arms[0]), 0.05);
       d = smin(d, sleeve(x, y, z, arms[1]), 0.05);
       d = smin(d, cone(x, y, z, [0, shY - 0.02, 0.006], [0, neck + 0.06, -0.012], 0.092, 0.084), 0.05);
@@ -139,13 +160,19 @@ export function cut(kind, sk, o) {
     const cutF = (x, y, z) => {
       if (y < hem) return true;
       if (y > neck - z * 0.42 && len(x, z + 0.008) < 0.15 && !(hood && z > 0.075)) return true;
-      for (const A of arms) if ((x - A.w[0]) * A.d[0] + (y - A.w[1]) * A.d[1] + (z - A.w[2]) * A.d[2] > 0 && len(x - A.w[0], y - A.w[1], z - A.w[2]) < 0.27) return true;
+      for (const A of arms)
+        if (
+          (x - A.w[0]) * A.d[0] + (y - A.w[1]) * A.d[1] + (z - A.w[2]) * A.d[2] > 0 &&
+          len(x - A.w[0], y - A.w[1], z - A.w[2]) < 0.27
+        )
+          return true;
       return false;
     };
     const snap = (x, y, z) => {
       for (const A of arms) {
         const s = (x - A.w[0]) * A.d[0] + (y - A.w[1]) * A.d[1] + (z - A.w[2]) * A.d[2];
-        if (Math.abs(s) < 0.05 && len(x - A.w[0], y - A.w[1], z - A.w[2]) < 0.17) return [x - A.d[0] * s, y - A.d[1] * s, z - A.d[2] * s];
+        if (Math.abs(s) < 0.05 && len(x - A.w[0], y - A.w[1], z - A.w[2]) < 0.17)
+          return [x - A.d[0] * s, y - A.d[1] * s, z - A.d[2] * s];
       }
       if (Math.abs(y - hem) < 0.05) return [x, hem, z];
       return [x, Math.min(y, neck - z * 0.42), z];
@@ -163,9 +190,19 @@ export function cut(kind, sk, o) {
         up = ss(shY - 0.1, shY + 0.035, y) * ss(0.2, 0.1, Math.abs(x)),
         low = clamp((shY - 0.16 - y) / (shY - 0.16 - hem), 0, 1),
         hd = hood && z > 0.05 && y > shY - 0.02 ? 1 : 0;
-      const body = lerp(0.026 + 0.05 * fit * ss(0, 0.6, low) + (0.05 + 0.07 * fit) * low * low * (1 - 0.72 * cinch), 0.007, up),
+      const body = lerp(
+          0.026 + 0.05 * fit * ss(0, 0.6, low) + (0.05 + 0.07 * fit) * low * low * (1 - 0.72 * cinch),
+          0.007,
+          up,
+        ),
         sl = lerp(0.02 + 0.045 * fit * Math.sin(Math.PI * clamp(al, 0, 1)) + 0.015, 0.005, ss(0.9, 0.99, al));
-      return { zone: hd ? 3 : arm > 0.5 ? 1 + i : 0, along: arm > 0.5 ? al : 1 - low, d: hd ? 0.022 : lerp(body, sl, arm), arm, i };
+      return {
+        zone: hd ? 3 : arm > 0.5 ? 1 + i : 0,
+        along: arm > 0.5 ? al : 1 - low,
+        d: hd ? 0.022 : lerp(body, sl, arm),
+        arm,
+        i,
+      };
     };
     const ext = 0.24;
     return {
@@ -195,7 +232,13 @@ export function cut(kind, sk, o) {
         n = len(...d),
         u = d.map((q) => q / n),
         ex = 0.055 + (o.length ?? 0);
-      return { a, b, e: [e[0] + u[0] * ex, e[1] + u[1] * ex, e[2] + u[2] * ex + 0.012], x: [e[0] + u[0] * (ex + 0.14), e[1] + u[1] * (ex + 0.14), e[2] + u[2] * (ex + 0.14) + 0.012], u };
+      return {
+        a,
+        b,
+        e: [e[0] + u[0] * ex, e[1] + u[1] * ex, e[2] + u[2] * ex + 0.012],
+        x: [e[0] + u[0] * (ex + 0.14), e[1] + u[1] * (ex + 0.14), e[2] + u[2] * (ex + 0.14) + 0.012],
+        u,
+      };
     }),
     // under en lang jakke ligger bukserne tættere, så de ikke stikker ud gennem den: smalle hofter og brede ben
     J = o.jakke ? kant(sk, o.jakke) : { w: 9, hem: 9 },
@@ -210,7 +253,12 @@ export function cut(kind, sk, o) {
   };
   const cutF = (x, y, z) => {
     if (y > waist) return true;
-    for (const A of legs) if ((x - A.e[0]) * A.u[0] + (y - A.e[1]) * A.u[1] + (z - A.e[2]) * A.u[2] > 0 && len(x - A.e[0], z - A.e[2]) < 0.24) return true;
+    for (const A of legs)
+      if (
+        (x - A.e[0]) * A.u[0] + (y - A.e[1]) * A.u[1] + (z - A.e[2]) * A.u[2] > 0 &&
+        len(x - A.e[0], z - A.e[2]) < 0.24
+      )
+        return true;
     return false;
   };
   const snap = (x, y, z) => {
@@ -228,7 +276,14 @@ export function cut(kind, sk, o) {
     return {
       zone: al > 0.12 ? 1 + i : 0,
       along: al > 0.12 ? al : 0,
-      d: lerp(0.022 + 0.045 * fit * ss(0.05, 0.4, al) + 0.045 * fit * ss(0.55, 1, al), 0.004, ss(waist - 0.09, waist - 0.015, y)) * lerp(1, 0.6, hip) * lerp(1, 0.4, ss(J.hem - 0.08, J.hem + 0.06, y)),
+      d:
+        lerp(
+          0.022 + 0.045 * fit * ss(0.05, 0.4, al) + 0.045 * fit * ss(0.55, 1, al),
+          0.004,
+          ss(waist - 0.09, waist - 0.015, y),
+        ) *
+        lerp(1, 0.6, hip) *
+        lerp(1, 0.4, ss(J.hem - 0.08, J.hem + 0.06, y)),
       arm: 0,
       i,
     };
@@ -259,7 +314,12 @@ function kerne(felter) {
     o += antal * T.BYTES_PER_ELEMENT;
   }
   const mem = new WebAssembly.Memory({ initial: Math.ceil(o / 65536) }),
-    f = new WebAssembly.Instance(MODUL, { env: { __linear_memory: mem, __indirect_function_table: new WebAssembly.Table({ initial: 0, element: 'anyfunc' }) } }).exports,
+    f = new WebAssembly.Instance(MODUL, {
+      env: {
+        __linear_memory: mem,
+        __indirect_function_table: new WebAssembly.Table({ initial: 0, element: 'anyfunc' }),
+      },
+    }).exports,
     I = new Int32Array(mem.buffer, 1024, FELT.length),
     R = new Float32Array(mem.buffer, 1024, FELT.length);
   for (const [navn, [T, antal]] of Object.entries(felter)) ud[navn] = new T(mem.buffer, sted[navn], antal);
@@ -324,7 +384,8 @@ export class Garment {
       }
     const rim = new Set();
     for (const [q, c] of cnt) if (c === 1) rim.add(Math.floor(q / 1e6)).add(q % 1e6);
-    for (const v of rim) [rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]] = lag[v].snap(rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]);
+    for (const v of rim)
+      [rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]] = lag[v].snap(rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]);
     this.n = n;
     this.rest = Float32Array.from(rest);
     this.quads = Uint32Array.from(keep);
@@ -335,7 +396,20 @@ export class Garment {
     // --- vægte mod knoglerne
     const segs = C.bones.map((b) => {
       const P = C.P[b],
-        hl = b === 0 ? 0.03 : b === 1 ? sk.abd / 2 : b === 2 ? sk.chest / 2 : b === 4 || b === 6 ? sk.upper / 2 : b === 5 || b === 7 ? sk.fore / 2 : b === 8 || b === 11 ? sk.thigh / 2 : sk.shin / 2,
+        hl =
+          b === 0
+            ? 0.03
+            : b === 1
+              ? sk.abd / 2
+              : b === 2
+                ? sk.chest / 2
+                : b === 4 || b === 6
+                  ? sk.upper / 2
+                  : b === 5 || b === 7
+                    ? sk.fore / 2
+                    : b === 8 || b === 11
+                      ? sk.thigh / 2
+                      : sk.shin / 2,
         a = new Vector3(0, hl, 0).applyQuaternion(P.q).add(P.p),
         c = new Vector3(0, -hl, 0).applyQuaternion(P.q).add(P.p);
       return { b, a: [a.x, a.y, a.z], c: [c.x, c.y, c.z], r: b === 0 ? 0.1 : b < 3 ? 0.1 : 0.05 };
@@ -354,8 +428,11 @@ export class Garment {
       let t = 0;
       for (const s of segs) {
         let g = 1;
-        if (kind === 'jacket') g = s.b >= 4 ? (I.arm > 0.02 && (s.b < 6 ? 0 : 1) === I.i ? I.arm : 0) : (1 - I.arm) * (C.haeng?.(s.b, Z) ?? 1);
-        else if (s.b === 1) g = ss(-0.02, 0.1, Y); // linningen bøjer med maven. Fulgte den kun bækkenet, stod den stift ud gennem ryggen af trøjen i et dybt greb
+        if (kind === 'jacket')
+          g =
+            s.b >= 4 ? (I.arm > 0.02 && (s.b < 6 ? 0 : 1) === I.i ? I.arm : 0) : (1 - I.arm) * (C.haeng?.(s.b, Z) ?? 1);
+        else if (s.b === 1)
+          g = ss(-0.02, 0.1, Y); // linningen bøjer med maven. Fulgte den kun bækkenet, stod den stift ud gennem ryggen af trøjen i et dybt greb
         else if (s.b) g = (s.b < 11 ? 0 : 1) === I.i ? 1 : 0;
         const d = Math.max(0.004, cone(X, Y, Z, s.a, s.c, 0, 0) - (s.b < 3 ? 0.05 : 0)),
           q = g * d ** -4;
@@ -429,7 +506,9 @@ export class Garment {
           const a = nb[v][i],
             b = nb[v][j],
             d = (q, r) => this.rest[q * 3 + r] - this.rest[v * 3 + r],
-            c = (d(a, 0) * d(b, 0) + d(a, 1) * d(b, 1) + d(a, 2) * d(b, 2)) / (len(d(a, 0), d(a, 1), d(a, 2)) * len(d(b, 0), d(b, 1), d(b, 2)));
+            c =
+              (d(a, 0) * d(b, 0) + d(a, 1) * d(b, 1) + d(a, 2) * d(b, 2)) /
+              (len(d(a, 0), d(a, 1), d(a, 2)) * len(d(b, 0), d(b, 1), d(b, 2)));
           if (c < -0.72) add(a, b, 2);
         }
     // tyngde: kanten (søm og elastik) vejer mere og hænger pænt. 0 sidder fast på kroppen.
@@ -441,15 +520,28 @@ export class Garment {
       for (let i = step; i < E.length; i += 7) {
         const [a, b, t] = E[i];
         if (!(this.w[a] + this.w[b])) continue;
-        const L = len(this.rest[a * 3] - this.rest[b * 3], this.rest[a * 3 + 1] - this.rest[b * 3 + 1], this.rest[a * 3 + 2] - this.rest[b * 3 + 2]),
+        const L = len(
+            this.rest[a * 3] - this.rest[b * 3],
+            this.rest[a * 3 + 1] - this.rest[b * 3 + 1],
+            this.rest[a * 3 + 2] - this.rest[b * 3 + 2],
+          ),
           loose = Math.min(1, Math.min(this.dm[a], this.dm[b]) / 0.03);
-        T.push([a, b, Math.max(0.3 * h * sk.k, L * lerp(1, C.slack, loose)), t === 0 ? 0.92 : t === 1 ? 0.3 : 0.035 + 0.16 * stiff]);
+        T.push([
+          a,
+          b,
+          Math.max(0.3 * h * sk.k, L * lerp(1, C.slack, loose)),
+          t === 0 ? 0.92 : t === 1 ? 0.3 : 0.035 + 0.16 * stiff,
+        ]);
       }
-    [this.ea, this.eb, this.el, this.ek] = [Uint32Array, Uint32Array, Float32Array, Float32Array].map((A, j) => A.from(T, (e) => e[j]));
+    [this.ea, this.eb, this.el, this.ek] = [Uint32Array, Uint32Array, Float32Array, Float32Array].map((A, j) =>
+      A.from(T, (e) => e[j]),
+    );
     // --- kollisioner: de nærmeste kapsler pr. punkt
     this.caps = bodyCapsules(sk, board);
     // Skistøvlens skaft går højere op ad læggen end kroppens kapsel. Uden det her stikker den ud gennem buksebenet, når læggen ligger ned, og stoffet hviler på den.
-    if (C.skaft && !board) for (const c of this.caps) if ((c.part === 9 || c.part === 12) && c.r > 0.07) (c.a.y += C.skaft), (c.r += 0.007);
+    if (C.skaft && !board)
+      for (const c of this.caps)
+        if ((c.part === 9 || c.part === 12) && c.r > 0.07) ((c.a.y += C.skaft), (c.r += 0.007));
     const cw = this.caps.map((c) => {
       const P = C.P[c.part],
         a = c.a.clone().applyQuaternion(P.q).add(P.p),
@@ -480,7 +572,9 @@ export class Garment {
     this.zone = Uint8Array.from({ length: n }, (_, i) => lem(info[i * 2]));
     for (const c of this.caps) c.side = c.part >= 4 ? (c.part <= 5 || (c.part >= 8 && c.part <= 10) ? 1 : 2) : 0;
     this.armCaps = this.caps.flatMap((c, i) => (c.part >= 4 && c.part <= 7 ? [i] : [])); // arme og ben kan trykke på hinandens tøj
-    this.legCaps = this.caps.flatMap((c, i) => (c.part === 8 || c.part === 9 || c.part === 11 || c.part === 12 ? [i] : []));
+    this.legCaps = this.caps.flatMap((c, i) =>
+      c.part === 8 || c.part === 9 || c.part === 11 || c.part === 12 ? [i] : [],
+    );
     this.thighGap = C.laar ?? (kind === 'jacket' ? 0.03 : 0);
     // --- regnekernens hukommelse. Et punkt fylder fire tal dér (x, y, z, 0).
     const idx = new Uint32Array((keep.length / 4) * 6);
@@ -498,8 +592,27 @@ export class Garment {
       m = this.ea.length,
       K = (this.K = kerne({
         ...Object.fromEntries(['x', 'p', 's0', 's1', 'nr', 'rest', 'bw'].map((q) => [q, [F, n * 4]])),
-        ...{ w: [F, n], dm: [F, n], e: [F, m * 5], ci: [U, n * 4], zone: [U, n], bi: [U, n * 4], tri: [Uint16Array, idx.length], ud: [F, n * 3], un: [F, n * 3] },
-        ...{ side: [U, nc], cap0: [F, nc * 7], cap1: [F, nc * 7], B: [F, nc * 12], D: [F, nc * 12], R: [F, nc], inv: [F, nc * 3], arm: [Int32Array, this.armCaps.length * this.legCaps.length * 2] },
+        ...{
+          w: [F, n],
+          dm: [F, n],
+          e: [F, m * 5],
+          ci: [U, n * 4],
+          zone: [U, n],
+          bi: [U, n * 4],
+          tri: [Uint16Array, idx.length],
+          ud: [F, n * 3],
+          un: [F, n * 3],
+        },
+        ...{
+          side: [U, nc],
+          cap0: [F, nc * 7],
+          cap1: [F, nc * 7],
+          B: [F, nc * 12],
+          D: [F, nc * 12],
+          R: [F, nc],
+          inv: [F, nc * 3],
+          arm: [Int32Array, this.armCaps.length * this.legCaps.length * 2],
+        },
         ...{ an: [U, n], hc: [U, n * 3], hr: [F, n * 3], hd: [F, n * 12], M: [F, 14 * 16], fase: [F, 32] },
       }));
     for (const q of ['w', 'dm', 'ci', 'zone', 'bi', 'bw']) {
@@ -578,7 +691,8 @@ export class Garment {
       out[i * 7 + 3] = S[e] - cx + v.x;
       out[i * 7 + 4] = S[e + 1] - cy + v.y;
       out[i * 7 + 5] = S[e + 2] - cz + v.z;
-      out[i * 7 + 6] = c.r + this.gap + (c.part === 0 || c.part === 8 || c.part === 11 ? this.thighGap : c.part === 1 ? this.mave : 0);
+      out[i * 7 + 6] =
+        c.r + this.gap + (c.part === 0 || c.part === 8 || c.part === 11 ? this.thighGap : c.part === 1 ? this.mave : 0);
     });
   }
 
@@ -619,7 +733,9 @@ export class Garment {
     }
     // en underarm tæt på et ben (greb): så skal buksestoffet vige for ærmet. [mit lem, det andet]
     let na = 0;
-    for (const i of this.armCaps) for (const j of this.legCaps) if (segGap(cap1, i * 7, cap1, j * 7) < 0.24) K.arm.set(this.kind === 'pants' ? [j, i] : [i, j], 2 * na++);
+    for (const i of this.armCaps)
+      for (const j of this.legCaps)
+        if (segGap(cap1, i * 7, cap1, j * 7) < 0.24) K.arm.set(this.kind === 'pants' ? [j, i] : [i, j], 2 * na++);
     K.saet({ na, gx, gy, gz, ax, ay, az, h, damp: Math.exp(-2.2 * h), sp, gust: 0.32 + (env.gust ?? 0) });
     K.skridt(sub);
     K.normaler();

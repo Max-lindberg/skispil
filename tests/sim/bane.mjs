@@ -47,7 +47,9 @@ console.log(
   '\ntilløb (fart ved kant):',
   M.map((k) =>
     [14, 88, 190]
-      .map((s) => (s < k.s0 ? `${k.P.navn} fra ${s}: ${run(k.x0, s, k.s0 + k.L, s === 14 ? 0.5 : 0.5)[0].toFixed(1)}` : ''))
+      .map((s) =>
+        s < k.s0 ? `${k.P.navn} fra ${s}: ${run(k.x0, s, k.s0 + k.L, s === 14 ? 0.5 : 0.5)[0].toFixed(1)}` : '',
+      )
       .filter(Boolean)
       .join(', '),
   ).join(' | '),

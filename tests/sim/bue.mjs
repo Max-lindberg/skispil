@@ -33,10 +33,22 @@ for (const gear of kun ? [kun] : ['ski', 'board'])
       S = sim.snapshot(),
       k = r.skis[0],
       segs = k.segs.map((s) => ({ zc: s.zc, len: s.len })),
-      inv = new Matrix4().compose(new Vector3(S[16 * 7], S[16 * 7 + 1], S[16 * 7 + 2]), new Quaternion(S[16 * 7 + 3], S[16 * 7 + 4], S[16 * 7 + 5], S[16 * 7 + 6]), new Vector3(1, 1, 1)).invert(),
+      inv = new Matrix4()
+        .compose(
+          new Vector3(S[16 * 7], S[16 * 7 + 1], S[16 * 7 + 2]),
+          new Quaternion(S[16 * 7 + 3], S[16 * 7 + 4], S[16 * 7 + 5], S[16 * 7 + 6]),
+          new Vector3(1, 1, 1),
+        )
+        .invert(),
       mat = (p, q) => inv.clone().multiply(new Matrix4().compose(p, q, new Vector3(1, 1, 1))),
       // som det blev tegnet før: to stive stykker blandet
-      gl = segs.map((s, j) => ({ z: s.zc, M: mat(new Vector3(...S.slice((14 + j) * 7, (14 + j) * 7 + 3)), new Quaternion(...S.slice((14 + j) * 7 + 3, (14 + j) * 7 + 7))) })),
+      gl = segs.map((s, j) => ({
+        z: s.zc,
+        M: mat(
+          new Vector3(...S.slice((14 + j) * 7, (14 + j) * 7 + 3)),
+          new Quaternion(...S.slice((14 + j) * 7 + 3, (14 + j) * 7 + 7)),
+        ),
+      })),
       gv = (z) => {
         if (z >= segs[0].zc) return [0, 0, 0];
         if (z <= segs[4].zc) return [4, 4, 0];
@@ -54,12 +66,34 @@ for (const gear of kun ? [kun] : ['ski', 'board'])
       b = krum(B),
       mx = (q) => Math.max(...q.map(Math.abs)),
       // går kurven gennem stykkernes egne midter?
-      fejl = Math.max(...segs.map((s, j) => (j === 2 ? 0 : new Vector3().setFromMatrixPosition(ny[bue.led.findIndex((l) => Math.abs(l.z - s.zc) < 1e-9)].M).distanceTo(new Vector3().setFromMatrixPosition(gl[j].M))))),
+      fejl = Math.max(
+        ...segs.map((s, j) =>
+          j === 2
+            ? 0
+            : new Vector3()
+                .setFromMatrixPosition(ny[bue.led.findIndex((l) => Math.abs(l.z - s.zc) < 1e-9)].M)
+                .distanceTo(new Vector3().setFromMatrixPosition(gl[j].M)),
+        ),
+      ),
       mod = (q) => Math.max(0, ...q.map((x) => -x)), // bøjer den et sted den gale vej?
       god = mx(b) < 0.72 * mx(a) && mod(b) < 0.8 && fejl < 1e-3;
     n++;
     if (god) ok++;
-    console.log(`${god ? 'ok   ' : 'STYRT'} ${gear} ${e > 0 ? 'nose' : 'tail'} butter: skarpeste sted ${f(mx(a), 1)}° pr. 10 cm før, ${f(mx(b), 1)}° nu, og højst ${f(mod(a), 1)}° den gale vej før, ${f(mod(b), 1)}° nu. Kurven rammer stykkernes midte inden for ${f(fejl * 1000, 2)} mm`);
-    if (vis && vis !== 'linjer') console.log('   før ' + a.filter((_, i) => i % 8 === 0).map((q) => f(q, 1)).join(' ') + '\n   nu  ' + b.filter((_, i) => i % 8 === 0).map((q) => f(q, 1)).join(' '));
+    console.log(
+      `${god ? 'ok   ' : 'STYRT'} ${gear} ${e > 0 ? 'nose' : 'tail'} butter: skarpeste sted ${f(mx(a), 1)}° pr. 10 cm før, ${f(mx(b), 1)}° nu, og højst ${f(mod(a), 1)}° den gale vej før, ${f(mod(b), 1)}° nu. Kurven rammer stykkernes midte inden for ${f(fejl * 1000, 2)} mm`,
+    );
+    if (vis && vis !== 'linjer')
+      console.log(
+        '   før ' +
+          a
+            .filter((_, i) => i % 8 === 0)
+            .map((q) => f(q, 1))
+            .join(' ') +
+          '\n   nu  ' +
+          b
+            .filter((_, i) => i % 8 === 0)
+            .map((q) => f(q, 1))
+            .join(' '),
+      );
   }
 if (vis !== 'linjer') console.log(`bue: ${ok}/${n}`);

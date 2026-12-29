@@ -9,11 +9,17 @@ let nu = 0;
 onmessage = async ({ data: D }) => {
   const nr = (nu = D.nr),
     W = D.W,
-    rider = { ...D, sk: makeSkeleton(D.body), grabCache: {}, grabOut: [null, null], halfWidth: (z) => {
-      const t = Math.max(0, Math.min(W.length - 1.001, (z / D.shape.length + 0.5) * (W.length - 1))),
-        i = Math.floor(t);
-      return W[i] + (W[i + 1] - W[i]) * (t - i);
-    } },
+    rider = {
+      ...D,
+      sk: makeSkeleton(D.body),
+      grabCache: {},
+      grabOut: [null, null],
+      halfWidth: (z) => {
+        const t = Math.max(0, Math.min(W.length - 1.001, (z / D.shape.length + 0.5) * (W.length - 1))),
+          i = Math.floor(t);
+        return W[i] + (W[i + 1] - W[i]) * (t - i);
+      },
+    },
     L = alleGreb(D.gear, D.grabs, D.goofy),
     sendt = new Set();
   for (const akse of [2, 0, ...(D.gear === 'board' ? [3, 1] : [1, 3]), 4, 5, 6, 7, 8, 9])

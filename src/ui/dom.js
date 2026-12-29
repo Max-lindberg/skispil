@@ -18,7 +18,12 @@ export const h = (t, p, ...c) => {
 export const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888888');
 export const nf = (x, d = 0) => x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export function slider(navn, get, set, { min, max, step = 0.01, fmt = (v) => nf(v, step >= 1 ? 0 : step >= 0.1 ? 1 : 2), hjælp, std } = {}) {
+export function slider(
+  navn,
+  get,
+  set,
+  { min, max, step = 0.01, fmt = (v) => nf(v, step >= 1 ? 0 : step >= 0.1 ? 1 : 2), hjælp, std } = {},
+) {
   const o = h('output'),
     i = h('input', { type: 'range', min, max, step, value: get(), 'aria-label': navn }),
     w = h('div.sl', null, h('label', null, navn), o, i, hjælp && h('small', null, hjælp)),
@@ -57,7 +62,8 @@ export function choice(opts, get, set, label) {
   draw();
   return label ? h('div', null, h('span.lab', null, label), w) : w;
 }
-export const color = (navn, get, set) => h('label.col', null, h('input', { type: 'color', value: get(), oninput: (e) => set(e.target.value) }), navn);
+export const color = (navn, get, set) =>
+  h('label.col', null, h('input', { type: 'color', value: get(), oninput: (e) => set(e.target.value) }), navn);
 export const toggle = (navn, get, set) => {
   const b = h('button', {
     onclick: () => {
@@ -90,4 +96,11 @@ export const pickFile = (accept, cb) => {
   document.body.append(i);
   i.click();
 };
-export const slug = (s) => s.toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'map';
+export const slug = (s) =>
+  s
+    .toLowerCase()
+    .replace(/æ/g, 'ae')
+    .replace(/ø/g, 'oe')
+    .replace(/å/g, 'aa')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'map';

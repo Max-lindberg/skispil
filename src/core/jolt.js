@@ -73,10 +73,25 @@ export class Physics {
     p,
     q,
     mass,
-    { layer = LAYER.BODY, group = null, sub = 0, friction = 0.35, restitution = 0.05, inertia = 1, minI = 0, ccd = false } = {},
+    {
+      layer = LAYER.BODY,
+      group = null,
+      sub = 0,
+      friction = 0.35,
+      restitution = 0.05,
+      inertia = 1,
+      minI = 0,
+      ccd = false,
+    } = {},
   ) {
     const J = this.J,
-      s = new J.BodyCreationSettings(shape, new J.RVec3(p.x, p.y, p.z), new J.Quat(q.x, q.y, q.z, q.w), J.EMotionType_Dynamic, layer);
+      s = new J.BodyCreationSettings(
+        shape,
+        new J.RVec3(p.x, p.y, p.z),
+        new J.Quat(q.x, q.y, q.z, q.w),
+        J.EMotionType_Dynamic,
+        layer,
+      );
     s.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia;
     s.mMassPropertiesOverride.mMass = mass;
     s.mInertiaMultiplier = inertia;
@@ -109,7 +124,13 @@ export class Physics {
   }
   static(shape, p, q = { x: 0, y: 0, z: 0, w: 1 }, friction = 0.3, layer = LAYER.STATIC) {
     const J = this.J,
-      s = new J.BodyCreationSettings(shape, new J.RVec3(p.x, p.y, p.z), new J.Quat(q.x, q.y, q.z, q.w), J.EMotionType_Static, layer);
+      s = new J.BodyCreationSettings(
+        shape,
+        new J.RVec3(p.x, p.y, p.z),
+        new J.Quat(q.x, q.y, q.z, q.w),
+        J.EMotionType_Static,
+        layer,
+      );
     s.mFriction = friction;
     s.mRestitution = 0;
     const b = this.bi.CreateBody(s);

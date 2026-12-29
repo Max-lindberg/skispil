@@ -6,7 +6,17 @@ import { krabbe as maerke } from './logo.js';
  * Hvert motiv tegnes to gange: farven for sig, og en maske med hvor det dækker (rød), hvor højt det står (grøn), og hvor lodden det er (blå).
  * Så kan frotté-bogstaver være tykke og bløde, mens et serigrafisk tryk ligger fladt i stoffet.
  */
-export const MOTIVER = { ingen: 'None', lille: 'Small logo', bue: 'Arched terry', gotisk: 'Gothic', graffiti: 'Marker pen', billede: 'Picture letter', lys: 'Night light', krabbe: 'The crab', lyn: 'Vintage' };
+export const MOTIVER = {
+  ingen: 'None',
+  lille: 'Small logo',
+  bue: 'Arched terry',
+  gotisk: 'Gothic',
+  graffiti: 'Marker pen',
+  billede: 'Picture letter',
+  lys: 'Night light',
+  krabbe: 'The crab',
+  lyn: 'Vintage',
+};
 const N = 1024,
   PI = Math.PI;
 
@@ -97,18 +107,62 @@ class Flade {
 function krabbe(T, x, y, s, farve, { kant = null, b = 0.02, h = 0.1, udgave = 'krabbe' } = {}) {
   const e = (b / s) * 580; // logoet er tegnet med 580 enheder til hver side
   maerke(T.F, x, y, s * 2, { krop: farve, bag: kant ?? undefined, kant: e }, udgave);
-  if (T.M) maerke(T.M, x, y, s * 2, { krop: `rgb(255,${Math.round(h * 255)},0)`, bag: kant ? `rgb(255,${Math.round(h * 160)},0)` : undefined, kant: e }, udgave);
+  if (T.M)
+    maerke(
+      T.M,
+      x,
+      y,
+      s * 2,
+      {
+        krop: `rgb(255,${Math.round(h * 255)},0)`,
+        bag: kant ? `rgb(255,${Math.round(h * 160)},0)` : undefined,
+        kant: e,
+      },
+      udgave,
+    );
 }
 
 // ------------------------------------------------------------------ bogstaver
 /** Kraftige skolebogstaver med fødder, tegnet på et net på 10 × 14. Første omrids er yderkanten, resten er huller. */
 const SKOLE = {
-  C: [[2, 0, 8, 0, 10, 2, 10, 5.2, 6.8, 5.2, 6.8, 3.7, 6.2, 3.1, 3.9, 3.1, 3.2, 3.8, 3.2, 10.2, 3.9, 10.9, 6.2, 10.9, 6.8, 10.3, 6.8, 8.8, 10, 8.8, 10, 12, 8, 14, 2, 14, 0, 12, 0, 2]],
-  R: [[0, 0, 7.8, 0, 9.9, 2.1, 9.9, 6, 8.3, 7.8, 9.9, 11, 10.7, 11, 10.7, 14, 7.3, 14, 5, 8.7, 4.3, 8.7, 4.3, 11, 5.2, 11, 5.2, 14, 0, 14, 0, 11, 1.1, 11, 1.1, 3, 0, 3], [4.3, 3, 6.2, 3, 6.7, 3.5, 6.7, 5.2, 6.2, 5.7, 4.3, 5.7]],
-  A: [[3, 0, 7.4, 0, 9.7, 11, 10.6, 11, 10.6, 14, 6, 14, 6, 11, 6.7, 11, 6.45, 9.7, 3.95, 9.7, 3.7, 11, 4.4, 11, 4.4, 14, -0.2, 14, -0.2, 11, 0.7, 11], [5.2, 3.4, 5.95, 7.1, 4.45, 7.1]],
-  B: [[0, 0, 7.7, 0, 9.7, 2, 9.7, 5.2, 8.4, 6.8, 10, 8.4, 10, 12, 8, 14, 0, 14, 0, 11, 1.1, 11, 1.1, 3, 0, 3], [4.3, 2.9, 6.1, 2.9, 6.5, 3.3, 6.5, 5, 6.1, 5.4, 4.3, 5.4], [4.3, 8.2, 6.4, 8.2, 6.8, 8.6, 6.8, 10.7, 6.4, 11.1, 4.3, 11.1]],
-  P: [[0, 0, 7.8, 0, 10, 2.2, 10, 6.6, 7.8, 8.8, 4.3, 8.8, 4.3, 11, 5.4, 11, 5.4, 14, 0, 14, 0, 11, 1.1, 11, 1.1, 3, 0, 3], [4.3, 3, 6.3, 3, 6.8, 3.5, 6.8, 5.3, 6.3, 5.8, 4.3, 5.8]],
-  K: [[0, 0, 5.2, 0, 5.2, 3, 4.3, 3, 4.3, 5.1, 6.4, 3, 5.8, 3, 5.8, 0, 10.5, 0, 10.5, 3, 9.8, 3, 7, 6.3, 9.7, 11, 10.7, 11, 10.7, 14, 6.6, 14, 4.8, 9, 4.3, 9.6, 4.3, 11, 5.2, 11, 5.2, 14, 0, 14, 0, 11, 1.1, 11, 1.1, 3, 0, 3]],
+  C: [
+    [
+      2, 0, 8, 0, 10, 2, 10, 5.2, 6.8, 5.2, 6.8, 3.7, 6.2, 3.1, 3.9, 3.1, 3.2, 3.8, 3.2, 10.2, 3.9, 10.9, 6.2, 10.9,
+      6.8, 10.3, 6.8, 8.8, 10, 8.8, 10, 12, 8, 14, 2, 14, 0, 12, 0, 2,
+    ],
+  ],
+  R: [
+    [
+      0, 0, 7.8, 0, 9.9, 2.1, 9.9, 6, 8.3, 7.8, 9.9, 11, 10.7, 11, 10.7, 14, 7.3, 14, 5, 8.7, 4.3, 8.7, 4.3, 11, 5.2,
+      11, 5.2, 14, 0, 14, 0, 11, 1.1, 11, 1.1, 3, 0, 3,
+    ],
+    [4.3, 3, 6.2, 3, 6.7, 3.5, 6.7, 5.2, 6.2, 5.7, 4.3, 5.7],
+  ],
+  A: [
+    [
+      3, 0, 7.4, 0, 9.7, 11, 10.6, 11, 10.6, 14, 6, 14, 6, 11, 6.7, 11, 6.45, 9.7, 3.95, 9.7, 3.7, 11, 4.4, 11, 4.4, 14,
+      -0.2, 14, -0.2, 11, 0.7, 11,
+    ],
+    [5.2, 3.4, 5.95, 7.1, 4.45, 7.1],
+  ],
+  B: [
+    [0, 0, 7.7, 0, 9.7, 2, 9.7, 5.2, 8.4, 6.8, 10, 8.4, 10, 12, 8, 14, 0, 14, 0, 11, 1.1, 11, 1.1, 3, 0, 3],
+    [4.3, 2.9, 6.1, 2.9, 6.5, 3.3, 6.5, 5, 6.1, 5.4, 4.3, 5.4],
+    [4.3, 8.2, 6.4, 8.2, 6.8, 8.6, 6.8, 10.7, 6.4, 11.1, 4.3, 11.1],
+  ],
+  P: [
+    [
+      0, 0, 7.8, 0, 10, 2.2, 10, 6.6, 7.8, 8.8, 4.3, 8.8, 4.3, 11, 5.4, 11, 5.4, 14, 0, 14, 0, 11, 1.1, 11, 1.1, 3, 0,
+      3,
+    ],
+    [4.3, 3, 6.3, 3, 6.8, 3.5, 6.8, 5.3, 6.3, 5.8, 4.3, 5.8],
+  ],
+  K: [
+    [
+      0, 0, 5.2, 0, 5.2, 3, 4.3, 3, 4.3, 5.1, 6.4, 3, 5.8, 3, 5.8, 0, 10.5, 0, 10.5, 3, 9.8, 3, 7, 6.3, 9.7, 11, 10.7,
+      11, 10.7, 14, 6.6, 14, 4.8, 9, 4.3, 9.6, 4.3, 11, 5.2, 11, 5.2, 14, 0, 14, 0, 11, 1.1, 11, 1.1, 3, 0, 3,
+    ],
+  ],
 };
 /** Et bogstav, hvor hvert punkt flyttes af en funktion. Lange kanter deles op, så de kan bue. */
 function bogstav(c, flyt) {
@@ -154,15 +208,25 @@ function pen(P, bredde, vinkel, tyk = 0.012) {
     const [ax, ay] = P[i],
       [bx, by] = P[i + 1],
       h = new Path2D(),
-      Q = [[ax - nx, ay - ny - e], [ax + nx, ay + ny - e], [ax - nx, ay - ny + e], [ax + nx, ay + ny + e], [bx - nx, by - ny - e], [bx + nx, by + ny - e], [bx - nx, by - ny + e], [bx + nx, by + ny + e]];
+      Q = [
+        [ax - nx, ay - ny - e],
+        [ax + nx, ay + ny - e],
+        [ax - nx, ay - ny + e],
+        [ax + nx, ay + ny + e],
+        [bx - nx, by - ny - e],
+        [bx + nx, by + ny - e],
+        [bx - nx, by - ny + e],
+        [bx + nx, by + ny + e],
+      ];
     // omridset om de to spidser
     Q.sort((p, r) => p[0] - r[0] || p[1] - r[1]);
     const kryds = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]),
-      halv = (L) => L.reduce((H, p) => {
-        while (H.length > 1 && kryds(H.at(-2), H.at(-1), p) <= 0) H.pop();
-        H.push(p);
-        return H;
-      }, []),
+      halv = (L) =>
+        L.reduce((H, p) => {
+          while (H.length > 1 && kryds(H.at(-2), H.at(-1), p) <= 0) H.pop();
+          H.push(p);
+          return H;
+        }, []),
       H = [...halv(Q).slice(0, -1), ...halv(Q.slice().reverse()).slice(0, -1)];
     H.forEach((p, j) => (j ? h.lineTo(...p) : h.moveTo(...p)));
     h.closePath();
@@ -177,7 +241,16 @@ function glat(P, n = 14) {
     const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]];
     for (let j = 0; j < n; j++) {
       const t = j / n;
-      ud.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3)));
+      ud.push(
+        [0, 1].map(
+          (k) =>
+            0.5 *
+            (2 * b[k] +
+              (c[k] - a[k]) * t +
+              (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t +
+              (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3),
+        ),
+      );
     }
   }
   ud.push(P.at(-1));
@@ -197,7 +270,8 @@ const rude = (x, y, s) => {
 /** plads(type, foran) = midte, bredde og højde i meter på kroppen. tegn(T, farver, foran). */
 const TEGN = {
   bue: {
-    plads: (t, foran) => (foran ? [0, 0.246, 0.36, 0.3] : t === 'hoodie' ? [0, 0.095, 0.38, 0.3167] : [0, 0.235, 0.38, 0.3167]),
+    plads: (t, foran) =>
+      foran ? [0, 0.246, 0.36, 0.3] : t === 'hoodie' ? [0, 0.095, 0.38, 0.3167] : [0, 0.235, 0.38, 0.3167],
     tegn(T, { blaek, kant, kant2 }, foran, lynlaas) {
       T.bund(kant2);
       // midt for sidder lynlåsen, så der er lidt luft mellem de to midterste bogstaver
@@ -209,7 +283,8 @@ const TEGN = {
         T.streg(p, kant2, 0.05, { h: 0.12 });
         T.fyld(p, blaek, { h: 0.3, regel: 'evenodd' });
       }
-      for (const s of [-1, 1]) krabbe(T, s * 0.68, 0.36, 0.125, blaek, { h: 0.3, kant: kant2, b: 0.028, udgave: 'lille' });
+      for (const s of [-1, 1])
+        krabbe(T, s * 0.68, 0.36, 0.125, blaek, { h: 0.3, kant: kant2, b: 0.028, udgave: 'lille' });
     },
   },
   gotisk: {
@@ -220,30 +295,177 @@ const TEGN = {
         b = 0.27,
         s = (P, w = b, o = {}) => T.fyld(pen(glat(P), w, a), blaek, { h: 0.34, ...o });
       // et stort C med dobbelt ryg, som en skriver ville have tegnet det
-      s([[0.1, -0.86], [-0.34, -0.72], [-0.6, -0.36], [-0.66, 0.06], [-0.56, 0.46], [-0.26, 0.76], [0.14, 0.84], [0.46, 0.68], [0.68, 0.42]]);
-      s([[-0.14, -0.74], [0.12, -0.62], [0.36, -0.74], [0.62, -0.86]], 0.25);
-      s([[0.56, -0.8], [0.6, -0.56], [0.54, -0.36]], 0.17);
-      s([[-0.16, -0.52], [-0.12, -0.1], [-0.18, 0.44]], 0.12);
-      s([[0.06, -0.46], [0.1, -0.1], [0.04, 0.5]], 0.035);
-      for (const [x, y, r] of [[-0.14, -0.02, 0.1], [0.07, 0.0, 0.055], [-0.93, -0.1, 0.075], [-0.91, 0.24, 0.06]]) T.fyld(rude(x, y, r), blaek, { h: 0.34 });
-      s([[-0.88, -0.42], [-0.76, -0.24], [-0.88, 0.04]], 0.05);
-      s([[0.68, 0.42], [0.8, 0.2], [0.72, 0.06]], 0.04);
+      s([
+        [0.1, -0.86],
+        [-0.34, -0.72],
+        [-0.6, -0.36],
+        [-0.66, 0.06],
+        [-0.56, 0.46],
+        [-0.26, 0.76],
+        [0.14, 0.84],
+        [0.46, 0.68],
+        [0.68, 0.42],
+      ]);
+      s(
+        [
+          [-0.14, -0.74],
+          [0.12, -0.62],
+          [0.36, -0.74],
+          [0.62, -0.86],
+        ],
+        0.25,
+      );
+      s(
+        [
+          [0.56, -0.8],
+          [0.6, -0.56],
+          [0.54, -0.36],
+        ],
+        0.17,
+      );
+      s(
+        [
+          [-0.16, -0.52],
+          [-0.12, -0.1],
+          [-0.18, 0.44],
+        ],
+        0.12,
+      );
+      s(
+        [
+          [0.06, -0.46],
+          [0.1, -0.1],
+          [0.04, 0.5],
+        ],
+        0.035,
+      );
+      for (const [x, y, r] of [
+        [-0.14, -0.02, 0.1],
+        [0.07, 0.0, 0.055],
+        [-0.93, -0.1, 0.075],
+        [-0.91, 0.24, 0.06],
+      ])
+        T.fyld(rude(x, y, r), blaek, { h: 0.34 });
+      s(
+        [
+          [-0.88, -0.42],
+          [-0.76, -0.24],
+          [-0.88, 0.04],
+        ],
+        0.05,
+      );
+      s(
+        [
+          [0.68, 0.42],
+          [0.8, 0.2],
+          [0.72, 0.06],
+        ],
+        0.04,
+      );
       // kloen: C'ets ende bider sammen om en lille rude
       T.fyld(rude(0.52, 0.02, 0.1), blaek, { h: 0.34 });
     },
   },
   graffiti: {
-    plads: (t, foran) => (foran ? (t === 'hoodie' ? [0, 0.235, 0.34, 0.255] : [0, 0.215, 0.34, 0.255]) : t === 'hoodie' ? [0, 0.1, 0.4, 0.3] : [0, 0.215, 0.41, 0.3075]),
+    plads: (t, foran) =>
+      foran
+        ? t === 'hoodie'
+          ? [0, 0.235, 0.34, 0.255]
+          : [0, 0.215, 0.34, 0.255]
+        : t === 'hoodie'
+          ? [0, 0.1, 0.4, 0.3]
+          : [0, 0.215, 0.41, 0.3075],
     tegn(T, { tusch }) {
       T.bund(tusch);
       const R = tilfaeldig(77),
         BOG = {
-          C: [[[0.92, 0.2], [0.55, -0.02], [0.12, 0.34], [0.1, 0.78], [0.46, 1.02], [0.98, 0.78]]],
-          R: [[[0.2, -0.04], [0.16, 0.5], [0.06, 1.08]], [[-0.1, 0.14], [0.5, -0.06], [0.88, 0.16], [0.6, 0.44], [0.14, 0.54]], [[0.3, 0.5], [0.62, 0.78], [1.06, 1.02]]],
-          A: [[[-0.06, 1.06], [0.26, 0.48], [0.52, -0.08], [0.66, 0.46], [0.9, 1.1]], [[0.04, 0.72], [0.5, 0.62], [1.06, 0.6]]],
-          B: [[[0.18, -0.06], [0.12, 1.04]], [[-0.08, 0.1], [0.5, -0.04], [0.8, 0.16], [0.56, 0.42], [0.16, 0.5], [0.72, 0.52], [0.94, 0.78], [0.56, 1.02], [-0.06, 1.04]]],
-          P: [[[0.22, -0.06], [0.16, 0.6], [0.04, 1.2]], [[-0.12, 0.16], [0.44, -0.06], [0.92, 0.12], [0.74, 0.46], [0.12, 0.62]]],
-          K: [[[0.18, -0.12], [0.08, 1.06]], [[0.98, -0.1], [0.5, 0.36], [0.14, 0.56], [0.6, 0.74], [1.16, 1.14]]],
+          C: [
+            [
+              [0.92, 0.2],
+              [0.55, -0.02],
+              [0.12, 0.34],
+              [0.1, 0.78],
+              [0.46, 1.02],
+              [0.98, 0.78],
+            ],
+          ],
+          R: [
+            [
+              [0.2, -0.04],
+              [0.16, 0.5],
+              [0.06, 1.08],
+            ],
+            [
+              [-0.1, 0.14],
+              [0.5, -0.06],
+              [0.88, 0.16],
+              [0.6, 0.44],
+              [0.14, 0.54],
+            ],
+            [
+              [0.3, 0.5],
+              [0.62, 0.78],
+              [1.06, 1.02],
+            ],
+          ],
+          A: [
+            [
+              [-0.06, 1.06],
+              [0.26, 0.48],
+              [0.52, -0.08],
+              [0.66, 0.46],
+              [0.9, 1.1],
+            ],
+            [
+              [0.04, 0.72],
+              [0.5, 0.62],
+              [1.06, 0.6],
+            ],
+          ],
+          B: [
+            [
+              [0.18, -0.06],
+              [0.12, 1.04],
+            ],
+            [
+              [-0.08, 0.1],
+              [0.5, -0.04],
+              [0.8, 0.16],
+              [0.56, 0.42],
+              [0.16, 0.5],
+              [0.72, 0.52],
+              [0.94, 0.78],
+              [0.56, 1.02],
+              [-0.06, 1.04],
+            ],
+          ],
+          P: [
+            [
+              [0.22, -0.06],
+              [0.16, 0.6],
+              [0.04, 1.2],
+            ],
+            [
+              [-0.12, 0.16],
+              [0.44, -0.06],
+              [0.92, 0.12],
+              [0.74, 0.46],
+              [0.12, 0.62],
+            ],
+          ],
+          K: [
+            [
+              [0.18, -0.12],
+              [0.08, 1.06],
+            ],
+            [
+              [0.98, -0.1],
+              [0.5, 0.36],
+              [0.14, 0.56],
+              [0.6, 0.74],
+              [1.16, 1.14],
+            ],
+          ],
         },
         slut = T.begge((g) => {
           g.rotate(-0.09);
@@ -251,20 +473,39 @@ const TEGN = {
           g.translate(-0.04, 0);
         }),
         drop = [];
-      const ord = (o, x, y, b, h, luft) => [...o].forEach((c, i) => {
-        const X = x + i * (b + luft),
-          Y = y + (R() - 0.5) * 0.05;
-        for (const S of BOG[c]) {
-          const P = glat(S.map(([u, v]) => [X + u * b + (1 - v) * 0.07, Y + v * h]), 12);
-          T.fyld(pen(P, 0.105, 0.62, 0.05), tusch, { h: 0.03, a: 0.97 });
-          const [ex, ey] = P.at(-1);
-          if (R() < 0.42 && ey > Y + h * 0.7) drop.push([ex - 0.01, ey, 0.05 + R() * 0.2]);
-        }
-      });
+      const ord = (o, x, y, b, h, luft) =>
+        [...o].forEach((c, i) => {
+          const X = x + i * (b + luft),
+            Y = y + (R() - 0.5) * 0.05;
+          for (const S of BOG[c]) {
+            const P = glat(
+              S.map(([u, v]) => [X + u * b + (1 - v) * 0.07, Y + v * h]),
+              12,
+            );
+            T.fyld(pen(P, 0.105, 0.62, 0.05), tusch, { h: 0.03, a: 0.97 });
+            const [ex, ey] = P.at(-1);
+            if (R() < 0.42 && ey > Y + h * 0.7) drop.push([ex - 0.01, ey, 0.05 + R() * 0.2]);
+          }
+        });
       ord('CRAB', -0.84, -0.62, 0.36, 0.52, 0.09);
       ord('PARK', -0.72, 0.07, 0.36, 0.52, 0.09);
       // streg under og en lille krabbe tegnet i ét træk
-      T.fyld(pen(glat([[-0.8, 0.74], [-0.2, 0.66], [0.5, 0.69], [0.92, 0.6], [0.55, 0.72]]), 0.07, 0.7, 0.03), tusch, { a: 0.95 });
+      T.fyld(
+        pen(
+          glat([
+            [-0.8, 0.74],
+            [-0.2, 0.66],
+            [0.5, 0.69],
+            [0.92, 0.6],
+            [0.55, 0.72],
+          ]),
+          0.07,
+          0.7,
+          0.03,
+        ),
+        tusch,
+        { a: 0.95 },
+      );
       for (const [x, y, l] of drop) {
         const p = new Path2D();
         p.roundRect(x - 0.011, y, 0.022, l, 0.011);
@@ -308,7 +549,14 @@ const TEGN = {
       g.clip(p, 'evenodd');
       // morgen over parken: himmel, sol, tre fjelde, graner og et skred af sne
       let q = g.createLinearGradient(0, -1, 0, 0.75);
-      for (const [a, c] of [[0, '#243a74'], [0.34, '#7a6fa8'], [0.55, '#f0a27c'], [0.68, '#ffd9a0'], [1, '#fff2dc']]) q.addColorStop(a, c);
+      for (const [a, c] of [
+        [0, '#243a74'],
+        [0.34, '#7a6fa8'],
+        [0.55, '#f0a27c'],
+        [0.68, '#ffd9a0'],
+        [1, '#fff2dc'],
+      ])
+        q.addColorStop(a, c);
       g.fillStyle = q;
       g.fillRect(-1, -1, 2, 2);
       q = g.createRadialGradient(0.3, -0.08, 0, 0.3, -0.08, 0.5);
@@ -323,7 +571,10 @@ const TEGN = {
         g.moveTo(-1, 1);
         for (let i = 0; i <= 60; i++) {
           const x = -1 + i / 30;
-          g.lineTo(x, y - a * Math.abs(Math.sin(x * f + s)) - a * 0.35 * Math.abs(Math.sin(x * f * 2.7 + s * 2)) - R() * a * 0.06);
+          g.lineTo(
+            x,
+            y - a * Math.abs(Math.sin(x * f + s)) - a * 0.35 * Math.abs(Math.sin(x * f * 2.7 + s * 2)) - R() * a * 0.06,
+          );
         }
         g.lineTo(1, 1);
         g.fill();
@@ -347,7 +598,14 @@ const TEGN = {
         const a = R() * 6.28,
           d = R() ** 0.6 * 0.42,
           r = 0.03 + R() * 0.09;
-        q = g.createRadialGradient(-0.22 + Math.cos(a) * d, 0.5 + Math.sin(a) * d * 0.5, 0, -0.22 + Math.cos(a) * d, 0.5 + Math.sin(a) * d * 0.5, r);
+        q = g.createRadialGradient(
+          -0.22 + Math.cos(a) * d,
+          0.5 + Math.sin(a) * d * 0.5,
+          0,
+          -0.22 + Math.cos(a) * d,
+          0.5 + Math.sin(a) * d * 0.5,
+          r,
+        );
         q.addColorStop(0, 'rgba(255,255,255,.62)');
         q.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = q;
@@ -366,7 +624,16 @@ const TEGN = {
         cy = -0.2;
       T.bund('#03060d');
       let q = g.createRadialGradient(0, cy, 0, 0, cy, 1.35);
-      for (const [a, c] of [[0, '#e9fbff'], [0.1, '#a9e6ff'], [0.22, '#45b2ff'], [0.42, '#1163e0'], [0.66, '#07277c'], [0.88, '#030c2a'], [1, '#03060d']]) q.addColorStop(a, c);
+      for (const [a, c] of [
+        [0, '#e9fbff'],
+        [0.1, '#a9e6ff'],
+        [0.22, '#45b2ff'],
+        [0.42, '#1163e0'],
+        [0.66, '#07277c'],
+        [0.88, '#030c2a'],
+        [1, '#03060d'],
+      ])
+        q.addColorStop(a, c);
       g.fillStyle = q;
       g.fillRect(-1, -A, 2, 2 * A);
       // lysstråler ud fra midten og fra to projektører
@@ -435,8 +702,32 @@ const TEGN = {
         for (const [x, y] of glat(P, 10)) g.lineTo(x, y);
         g.stroke();
       };
-      bakke([[-1.05, 0.62], [-0.6, 0.66], [-0.1, 0.6], [0.4, 0.68], [1.05, 0.58]], '#0a2f86', 'rgba(150,215,255,.55)');
-      bakke([[-1.05, 0.8], [-0.66, 0.86], [-0.4, 0.82], [-0.22, 0.68], [-0.13, 0.56], [-0.11, 0.6], [-0.1, 0.92], [0.3, 0.95], [1.05, 0.8]], '#04102f', 'rgba(170,228,255,.9)');
+      bakke(
+        [
+          [-1.05, 0.62],
+          [-0.6, 0.66],
+          [-0.1, 0.6],
+          [0.4, 0.68],
+          [1.05, 0.58],
+        ],
+        '#0a2f86',
+        'rgba(150,215,255,.55)',
+      );
+      bakke(
+        [
+          [-1.05, 0.8],
+          [-0.66, 0.86],
+          [-0.4, 0.82],
+          [-0.22, 0.68],
+          [-0.13, 0.56],
+          [-0.11, 0.6],
+          [-0.1, 0.92],
+          [0.3, 0.95],
+          [1.05, 0.8],
+        ],
+        '#04102f',
+        'rgba(170,228,255,.9)',
+      );
       // skiløberen midt i et greb, foran lyset
       g.save();
       g.translate(0.05, -0.66);
@@ -478,7 +769,13 @@ const TEGN = {
         m.globalAlpha = 0.14;
         m.fillStyle = 'rgb(255,0,0)';
         m.beginPath();
-        m.roundRect(-0.99 + t * 0.2, -A * (0.99 - t * 0.13), 1.98 - t * 0.4, A * (1.98 - t * (foran ? 0.14 : 0.26)), 0.16);
+        m.roundRect(
+          -0.99 + t * 0.2,
+          -A * (0.99 - t * 0.13),
+          1.98 - t * 0.4,
+          A * (1.98 - t * (foran ? 0.14 : 0.26)),
+          0.16,
+        );
         m.fill();
       }
       m.restore();
@@ -493,7 +790,14 @@ const TEGN = {
   },
   lille: {
     // ved halsen på en trøje, på venstre bryst når der er lynlås
-    plads: (t, foran) => (foran ? (t === 'hoodie' ? [-0.095, 0.275, 0.062, 0.062] : t === 'jakke' ? [0.092, 0.33, 0.06, 0.06] : [0, 0.372, 0.05, 0.05]) : [0, t === 'hoodie' ? 0.19 : 0.355, 0.075, 0.075]),
+    plads: (t, foran) =>
+      foran
+        ? t === 'hoodie'
+          ? [-0.095, 0.275, 0.062, 0.062]
+          : t === 'jakke'
+            ? [0.092, 0.33, 0.06, 0.06]
+            : [0, 0.372, 0.05, 0.05]
+        : [0, t === 'hoodie' ? 0.19 : 0.355, 0.075, 0.075],
     tegn(T, { blaek }) {
       T.bund(blaek);
       krabbe(T, 0, -0.14, 0.8, blaek, { h: 0.5, udgave: 'lille' });
@@ -541,7 +845,10 @@ export class Tryk {
     u.uTrykF.value = this.tF;
     u.uTrykM.value = this.tM;
     const f = trykFarver(o);
-    [['bryst', u.uBryst], ['ryg', u.uRyg]].forEach(([sted, felt], i) => {
+    [
+      ['bryst', u.uBryst],
+      ['ryg', u.uRyg],
+    ].forEach(([sted, felt], i) => {
       const m = TEGN[o[sted]];
       if (!m) return void felt.value.set(0, 0, 0, 0);
       const [x, y, b, h] = m.plads(o.type, !i),
@@ -560,7 +867,10 @@ export function ark(kun) {
   const ud = {};
   for (const n of Object.keys(TEGN)) {
     if (kun && !kun.includes(n)) continue;
-    for (const [s, c1] of [['lys', '#d8d5cd'], ['mørk', '#17181b']])
+    for (const [s, c1] of [
+      ['lys', '#d8d5cd'],
+      ['mørk', '#17181b'],
+    ])
       ud[`${n} ${s}`] = () => {
         const F = laerred(N, N),
           M = laerred(N, N),

@@ -68,7 +68,10 @@ export class Arme {
         bu = c.butter;
       o.set(RO.ud + 1.6 * Math.sin(t), RO.frem + RO.fri * fri + 2.6 * Math.sin(t * 0.83 + 1), 0);
       o.lerp(_v.set(70, 22, 0), up); // «Arme ud til siden» i menuen
-      o.lerp(sg * c.svS > 0 ? _v.set(INDE[0], INDE[1], 0) : _v.set(YDRE[0], YDRE[1], 0), Math.min(1, Math.abs(c.svS) * 1.5));
+      o.lerp(
+        sg * c.svS > 0 ? _v.set(INDE[0], INDE[1], 0) : _v.set(YDRE[0], YDRE[1], 0),
+        Math.min(1, Math.abs(c.svS) * 1.5),
+      );
       if (bu.s) o.lerp(bu.e > 0 ? _v.set(SNUDE[0], SNUDE[1], 0) : _v.set(HALE[0], HALE[1], 0), bu.s * 0.8);
       o.lerp(_v.set(RAIL[0], RAIL[1], 0), c.railS * 0.85);
     }
@@ -102,7 +105,9 @@ export class Arme {
       n = this.ref,
       s = v > 1e-4 ? Math.sin(Math.min(v, 1.75)) / v : 1;
     // to retninger på tværs af den hængende arm: ud til siden og frem
-    _x.set(sg, 0, 0).addScaledVector(n, -sg * n.x).normalize();
+    _x.set(sg, 0, 0)
+      .addScaledVector(n, -sg * n.x)
+      .normalize();
     _f.set(0, 0, -1).addScaledVector(n, n.z).addScaledVector(_x, _x.z).normalize();
     // Lang, men ikke stiv: 24-36° bøjet i albuen. Armen, der går ind over kroppen, bukker mest.
     const l = (sk.upper + sk.grip) * lerp(0.981, 0.956, smooth(0, 1, Math.max(-k, 0)));

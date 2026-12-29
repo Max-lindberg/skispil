@@ -22,7 +22,12 @@ export class Game {
   constructor(J, canvas, save = {}, { mobil = false } = {}) {
     this.canvas = canvas;
     this.save = save;
-    const r = (this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
+    const r = (this.renderer = new WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    }));
     r.outputColorSpace = SRGBColorSpace;
     r.toneMapping = NeutralToneMapping;
     r.shadowMap.enabled = true;
@@ -145,8 +150,14 @@ export class Game {
     const T = this.world.T;
     this.spray.u.uSun.value.copy(this.world.dir);
     this.spray.u.uS.value.set(...T.sun).multiplyScalar(T.night ? 0.25 : T.snow ? 0.1 : Math.min(2.4, T.si * 0.42));
-    this.spray.u.uC.value.set(...T.sun).lerp(new Vector3(0.87, 0.95, 1.1), 0.9).multiplyScalar(T.night ? 0.42 : 1.0);
-    this.spray.u.uA.value.set(...T.hor).lerp(new Vector3(0.78, 0.87, 1), 0.75).multiplyScalar(T.night ? 0.3 : 0.95);
+    this.spray.u.uC.value
+      .set(...T.sun)
+      .lerp(new Vector3(0.87, 0.95, 1.1), 0.9)
+      .multiplyScalar(T.night ? 0.42 : 1.0);
+    this.spray.u.uA.value
+      .set(...T.hor)
+      .lerp(new Vector3(0.78, 0.87, 1), 0.75)
+      .multiplyScalar(T.night ? 0.3 : 0.95);
     this.tell('time', id);
     this.flakes.u.uC.value.set(1, 1, 1).multiplyScalar(T.night ? 0.5 : 1);
   }
@@ -170,7 +181,18 @@ export class Game {
       if (data.slut) r.paaVej = false;
     };
     this.traad.onerror = () => (r.paaVej = false);
-    this.traad.postMessage({ nr, gear: r.gear, body: r.cfg.body, shape: r.shape, grabs: r.cfg.grabs ?? GRABS, goofy: !!r.stance.goofy, footLocal: r.footLocal.map((f) => ({ ...f })), boardYaw: r.boardYaw, inertiK: r.inertiK, W: Array.from({ length: 161 }, (_, i) => r.halfWidth((i / 160 - 0.5) * L)) });
+    this.traad.postMessage({
+      nr,
+      gear: r.gear,
+      body: r.cfg.body,
+      shape: r.shape,
+      grabs: r.cfg.grabs ?? GRABS,
+      goofy: !!r.stance.goofy,
+      footLocal: r.footLocal.map((f) => ({ ...f })),
+      boardYaw: r.boardYaw,
+      inertiK: r.inertiK,
+      W: Array.from({ length: 161 }, (_, i) => r.halfWidth((i / 160 - 0.5) * L)),
+    });
   }
   applyRider(gear = this.gear, keep = true) {
     const sp = this.sim.spawn;
@@ -214,15 +236,28 @@ export class Game {
     const op = k?.type ? k.L - 20 : -7,
       fart = k?.type ? Math.sqrt(196 + 21 * (k.lipY - k.Y[Math.floor(op / 0.05)])) : k && 3.5 * Math.sqrt(k.P.gap);
     if (k)
-      tur.push([{ x: k.x0 + k.n * op, s: k.s0 + k.c * op, v: fart, yaw: k.o.yaw }, 2.6, (t, c, i) => {
-        const op = c.grounded && c.lip?.k.kind === 'kicker' && c.lip.t > 0.3 ? -1 : t < 1.3 ? 1 : 0;
-        i.tx = -0.7 * op;
-        i.ty = -0.6 * op;
-        i.crouch = op < 0 ? 1 : 0;
-        if (!c.grounded) i[c.airT < 0.65 ? 'handR' : 'handL'] = c.airT > 0.12 ? 1 : 0;
-      }]);
-    if (rl) tur.push([{ x: rl.seg[0].ax, s: -rl.seg[0].az - 6, v: 7, yaw: rl.o?.yaw }, 1.3, (t, c, i) => (i.tx = c.onRail ? 0.8 : 0)]);
-    tur.push([{ x: 0, s: 80, v: 9 }, 1, (t, c, i) => ((i.lean = t < 0.6 ? Math.sin(t * 6) : 0), (i.brake = t > 0.6 ? 1 : 0))]);
+      tur.push([
+        { x: k.x0 + k.n * op, s: k.s0 + k.c * op, v: fart, yaw: k.o.yaw },
+        2.6,
+        (t, c, i) => {
+          const op = c.grounded && c.lip?.k.kind === 'kicker' && c.lip.t > 0.3 ? -1 : t < 1.3 ? 1 : 0;
+          i.tx = -0.7 * op;
+          i.ty = -0.6 * op;
+          i.crouch = op < 0 ? 1 : 0;
+          if (!c.grounded) i[c.airT < 0.65 ? 'handR' : 'handL'] = c.airT > 0.12 ? 1 : 0;
+        },
+      ]);
+    if (rl)
+      tur.push([
+        { x: rl.seg[0].ax, s: -rl.seg[0].az - 6, v: 7, yaw: rl.o?.yaw },
+        1.3,
+        (t, c, i) => (i.tx = c.onRail ? 0.8 : 0),
+      ]);
+    tur.push([
+      { x: 0, s: 80, v: 9 },
+      1,
+      (t, c, i) => ((i.lean = t < 0.6 ? Math.sin(t * 6) : 0), (i.brake = t > 0.6 ? 1 : 0)),
+    ]);
     tur.push([{ x: -T.half - 14, s: 80, v: 9, vælt: true }, 1, (t, c, i) => (i.lean = Math.sin(t * 6))]);
     let n = 0;
     for (const [sp, sek, styr] of tur) {
@@ -237,7 +272,14 @@ export class Game {
         this.stamp();
         this.spray.emit(this.S, this.fx, 1 / 60, 1.7, this.gear === 'board', 0.1);
         this.spray.step(1 / 60, (x, z) => T.visible(x, z), 0, 0);
-        if (n++ % 8 === 0) this.view.update(this.S, 1 / 60, { wind: [0, 0, 0], g: this.tw.gravity, t: t, grab: [this.fx[FX.grabL], this.fx[FX.grabR]], sub: 5 });
+        if (n++ % 8 === 0)
+          this.view.update(this.S, 1 / 60, {
+            wind: [0, 0, 0],
+            g: this.tw.gravity,
+            t: t,
+            grab: [this.fx[FX.grabL], this.fx[FX.grabR]],
+            sub: 5,
+          });
       }
       await new Promise((r) => setTimeout(r, 0));
     }
@@ -267,7 +309,10 @@ export class Game {
           uz = 2 * (qy * qz + qx * qw);
         if (uy < 0.25) continue;
         const sg = this.view.segs[j],
-          w = (sh.waist + ((sg.zc < 0 ? sh.tip : sh.tail) - sh.waist) * Math.min(1, Math.abs(sg.zc) / (0.42 * sh.length)) ** 2) / 2,
+          w =
+            (sh.waist +
+              ((sg.zc < 0 ? sh.tip : sh.tail) - sh.waist) * Math.min(1, Math.abs(sg.zc) / (0.42 * sh.length)) ** 2) /
+            2,
           bx = x - ux * 0.012,
           by = y - uy * 0.012,
           bz = z - uz * 0.012,
@@ -284,9 +329,20 @@ export class Game {
         fz /= l;
         // vinkelret i kortet: højre = (-fz, fx)
         const m = (L + R) / 2,
-          roll = (R - L) / (2 * w) * Math.sign(rx * -fz + rz * fx || 1),
+          roll = ((R - L) / (2 * w)) * Math.sign(rx * -fz + rz * fx || 1),
           pw = T.powder(bx, bz);
-        this.tracks.stamp(bx, bz, fx, fz, sg.len / 2 + 0.05, w * Math.max(0.35, Math.hypot(rx, rz)), Math.min(0.4, Math.max(0.004, m) + 0.004), clampA(roll, 3), Math.abs(roll) > 0.12 && pw < 0.05 ? -Math.sign(roll) : 0, Math.min(0.022, Math.abs(roll) * 0.05));
+        this.tracks.stamp(
+          bx,
+          bz,
+          fx,
+          fz,
+          sg.len / 2 + 0.05,
+          w * Math.max(0.35, Math.hypot(rx, rz)),
+          Math.min(0.4, Math.max(0.004, m) + 0.004),
+          clampA(roll, 3),
+          Math.abs(roll) > 0.12 && pw < 0.05 ? -Math.sign(roll) : 0,
+          Math.min(0.022, Math.abs(roll) * 0.05),
+        );
       }
   }
 
@@ -348,17 +404,41 @@ export class Game {
       vis = (x, z) => T.visible(x, z);
     vis.base = (x, z) => T.base(x, -z);
     this.com.set((S[0] + S[14]) / 2, (S[1] + S[15]) / 2, (S[2] + S[16]) / 2);
-    this.view.update(S, this.clothDt ?? sdt, { wind: w, g: this.tw.gravity, t: this.clothDt ? this.time : F[0], grab: [F[FX.grabL], F[FX.grabR]], sub: this.#subs(dt) });
+    this.view.update(S, this.clothDt ?? sdt, {
+      wind: w,
+      g: this.tw.gravity,
+      t: this.clothDt ? this.time : F[0],
+      grab: [F[FX.grabL], F[FX.grabR]],
+      sub: this.#subs(dt),
+    });
     if (sdt > 0) {
       this.spray.emit(S, F, sdt, 1.7, this.gear === 'board', this.gear === 'board' ? 0.13 : 0.05);
       this.spray.step(sdt, vis, w[0], w[2]);
     }
     if (camera) camera(this.camera);
     else if (this.mode === 'wardrobe') this.orbit.update(this.focusPoint ?? this.com, vis, this.orbitBase ?? 0);
-    else this.cam.update(Math.max(dt, 1e-4) * (this.mode === 'play' ? 1 : 0.0001), this.com, _v.set(F[22], F[23], F[24]), S, vis, F[3] ? 0 : F[7], 1, F[FX.grabL] || F[FX.grabR]);
+    else
+      this.cam.update(
+        Math.max(dt, 1e-4) * (this.mode === 'play' ? 1 : 0.0001),
+        this.com,
+        _v.set(F[22], F[23], F[24]),
+        S,
+        vis,
+        F[3] ? 0 : F[7],
+        1,
+        F[FX.grabL] || F[FX.grabR],
+      );
     // med menuen åben flyttes billedet til siden, så rytteren ikke gemmer sig bag den
     const sh = this.mode === 'pause' && !camera ? (this.menuShift ?? 0) : 0;
-    if (sh) this.camera.setViewOffset(this.canvas.width, this.canvas.height, -sh * this.canvas.width, 0, this.canvas.width, this.canvas.height);
+    if (sh)
+      this.camera.setViewOffset(
+        this.canvas.width,
+        this.canvas.height,
+        -sh * this.canvas.width,
+        0,
+        this.canvas.width,
+        this.canvas.height,
+      );
     else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.view.head.visible = !(this.cam.view === 'head' && !camera && this.mode !== 'wardrobe');
     this.world.focus(this.com, this.frameN);
@@ -371,7 +451,14 @@ export class Game {
     P.info.fart = Math.hypot(F[FX.vx], F[FX.vy], F[FX.vz]) * 3.6;
     P.info.luft = F[FX.ground] ? 0 : F[FX.airT];
     P.fish = !camera && this.mode !== 'wardrobe' && this.cam.view === 'film' ? 1 : 0;
-    P.render(this.world.scene, this.camera, { T: this.world.T, sol: this.world.dir, dt: still ? 0 : dt, t: this.time, lamper: this.world.T.night ? this.world.lamper(this.camera.position) : null, rytter: this.#hvor(vis) });
+    P.render(this.world.scene, this.camera, {
+      T: this.world.T,
+      sol: this.world.dir,
+      dt: still ? 0 : dt,
+      t: this.time,
+      lamper: this.world.T.night ? this.world.lamper(this.camera.position) : null,
+      rytter: this.#hvor(vis),
+    });
   }
 }
 const _s = new Vector3(),

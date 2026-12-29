@@ -18,7 +18,13 @@ export class Maerke {
     this.op = h('kbd', null, '→');
     this.ned0 = h('kbd', null, '←');
     this.hj = h('p');
-    this.boks = h('div.fartboks', { role: 'status' }, h('strong', null, 'Speed from your marker'), h('div', null, this.ned0, this.tal, h('i', null, 'km/h'), this.op), this.hj);
+    this.boks = h(
+      'div.fartboks',
+      { role: 'status' },
+      h('strong', null, 'Speed from your marker'),
+      h('div', null, this.ned0, this.tal, h('i', null, 'km/h'), this.op),
+      this.hj,
+    );
     ui.hud.append(this.boks);
     game.on('map', () => this.hent());
     game.hooks.push((dt) => this.#tick(dt));
@@ -66,7 +72,10 @@ export class Maerke {
     gem(this.store.data.maerker, m, this.g.mark);
     this.g.mark = m;
     this.store.save();
-    this.ui.toast(`Marker set: ${kmt(m)} km/h${this.g.input.last === 'touch' ? '' : `. Hold ${this.#N.down} and press ← → to change the speed`}`, 5000);
+    this.ui.toast(
+      `Marker set: ${kmt(m)} km/h${this.g.input.last === 'touch' ? '' : `. Hold ${this.#N.down} and press ← → to change the speed`}`,
+      5000,
+    );
   }
   /** Fra menuen på en telefon, hvor der ikke er en knap til mærket: det sættes dér, hvor han holdt pause. */
   #her() {
@@ -95,7 +104,16 @@ export class Maerke {
     this.op.classList.toggle('slut', kmt(m) >= LOFT);
     if (this.hjN !== N.down) {
       this.hjN = N.down;
-      this.hj.replaceChildren('Hold ', h('kbd', null, N.down), ', and press ', h('kbd', null, '←'), ' ', h('kbd', null, '→'), '. Ride from there with ', h('kbd', null, N.up));
+      this.hj.replaceChildren(
+        'Hold ',
+        h('kbd', null, N.down),
+        ', and press ',
+        h('kbd', null, '←'),
+        ' ',
+        h('kbd', null, '→'),
+        '. Ride from there with ',
+        h('kbd', null, N.up),
+      );
     }
     this.boks.classList.add('on');
   }
@@ -108,11 +126,13 @@ export class Maerke {
       q.t += dt;
       if (!(I.last === 'pad' ? I.prev[PAD.down] : I.keys.has('KeyM'))) {
         if (!q.sat && !this.luk) this.#saet();
-        else if (!q.sat && !q.skruet) this.ui.toast(`The marker was not moved. A short press on ${this.#N.down} sets a new one here`, 3500); // han trykkede måske bare langsomt
+        else if (!q.sat && !q.skruet)
+          this.ui.toast(`The marker was not moved. A short press on ${this.#N.down} sets a new one here`, 3500); // han trykkede måske bare langsomt
         this.tryk = null;
       } else if (this.g.mark && q.t > HOLD) this.#vis();
     }
-    if (p?.kode) I.keys.delete(p.kode); // piletasterne er også overkroppen, og den skal ikke vride sig imens
+    if (p?.kode)
+      I.keys.delete(p.kode); // piletasterne er også overkroppen, og den skal ikke vride sig imens
     else if (p && !I.prev[p.d > 0 ? PAD.right : PAD.left]) this.pil = null;
     if (this.pil && this.g.mark) for (p.t += dt; p.t > VENT; p.t -= GENTAG) this.#skru(p.d);
     if (this.luk && !this.tryk && !this.pil && (this.luk -= dt) <= 0) this.#skjul();
@@ -137,17 +157,41 @@ export class Maerke {
     const g = this.g,
       m = g.mark,
       N = this.#N,
-      her = g.input.last === 'touch' && h('button', { onclick: () => this.#her() }, m ? 'Move it to where you are' : 'Set it where you are'),
+      her =
+        g.input.last === 'touch' &&
+        h('button', { onclick: () => this.#her() }, m ? 'Move it to where you are' : 'Set it where you are'),
       ud = [h('h3', null, 'Your marker')];
-    if (!m && her) return [...ud, h('p', null, 'A start point you set yourself: pause the game where you want it, and set it here.'), h('div.row', null, her)];
-    if (!m) return [...ud, h('p', null, `A start point you set yourself: ride there and press ${N.down}. Then you jump back with ${N.up} and pick the speed here.`)];
+    if (!m && her)
+      return [
+        ...ud,
+        h('p', null, 'A start point you set yourself: pause the game where you want it, and set it here.'),
+        h('div.row', null, her),
+      ];
+    if (!m)
+      return [
+        ...ud,
+        h(
+          'p',
+          null,
+          `A start point you set yourself: ride there and press ${N.down}. Then you jump back with ${N.up} and pick the speed here.`,
+        ),
+      ];
     const gemt = () => {
         this.store.save();
         w.classList.toggle('ch', m.fart !== m.sat);
         igen.hidden = m.fart === m.sat;
       },
-      w = slider('Start speed', () => kmt(m), (v) => (saetFart(m, v), gemt()), { min: 0, max: LOFT, step: TRIN, fmt: () => `${kmt(m)} km/h` }),
-      igen = h('button', { onclick: () => ((m.fart = m.sat), w.sync(), gemt(), i.focus()) }, `Back to ${kmt({ fart: m.sat })} km/h`),
+      w = slider(
+        'Start speed',
+        () => kmt(m),
+        (v) => (saetFart(m, v), gemt()),
+        { min: 0, max: LOFT, step: TRIN, fmt: () => `${kmt(m)} km/h` },
+      ),
+      igen = h(
+        'button',
+        { onclick: () => ((m.fart = m.sat), w.sync(), gemt(), i.focus()) },
+        `Back to ${kmt({ fart: m.sat })} km/h`,
+      ),
       i = w.querySelector('input');
     // ← og → går ét trin ad gangen, både på controlleren og på tastaturet
     i.trin = (d) => (skru(m, d), w.sync(), gemt());
