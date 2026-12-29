@@ -40,7 +40,7 @@ These are the choices that hold the game together. A change that breaks one of t
 | Command | What it does | Time |
 |---|---|---|
 | `npm run sim -- --gear=ski --kun=rails,grabs` | The physics tests whose names begin with those words | seconds to minutes |
-| `npm run sim -- --gear=ski` | All physics tests on skis | 5–15 minutes |
+| `npm run sim -- --gear=ski` | All physics tests on skis | 5–15 minutes on an M1 Pro |
 | `npm run build && npm run smoke` | Starts the finished game in Chrome and rides from every start | half a minute |
 | `npm test` | Everything, including frame rate and video export | 20 minutes or more |
 

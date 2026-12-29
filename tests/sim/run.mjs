@@ -114,6 +114,16 @@ const kun = process.argv
   ?.slice(6)
   .split(',');
 if (kun) jobs.splice(0, jobs.length, ...jobs.filter((j) => kun.some((k) => j[0].startsWith(k))));
+// --del=2/4 kører hver fjerde gruppe, så GitHub kan dele prøverne mellem fire maskiner. En gruppe deles aldrig, for kravet gælder hele gruppen
+const del = process.argv
+  .find((a) => a.startsWith('--del='))
+  ?.slice(6)
+  .split('/')
+  .map(Number);
+if (del) {
+  const navne = [...new Set(jobs.map((j) => j[0]))];
+  jobs.splice(0, jobs.length, ...jobs.filter((j) => navne.indexOf(j[0]) % del[1] === del[0] - 1));
+}
 await Promise.all(
   Array.from({ length: Math.min(8, availableParallelism()) }, async () => {
     while (i < jobs.length) {
