@@ -100,7 +100,7 @@ export const DEFAULT_MAP = {
     [505, 0],
   ],
   spawns: [
-    { navn: 'Top', x: 12, s: 5 },
+    { navn: 'Top', x: 12, s: 5, v: 5.56 },
     { navn: 'Medium', x: 12, s: 10, v: 3 },
     { navn: 'Large', x: 12, s: 78, v: 13.5 },
     { navn: 'XXL', x: 12, s: 192, v: 18.5 },
@@ -209,6 +209,7 @@ export class Terrain {
       else if (o.type === 'rail') this.rails.push(this.#buildRail(o));
     }
     this.ramps = [...this.kickers.filter((k) => !k.type), ...this.rails.map((r) => r.rampK).filter(Boolean)];
+    for (const k of this.kickers) k.vKant = kantfart(this, k);
     this.#plant(map.seed ?? 11);
   }
 
@@ -919,6 +920,28 @@ export class Terrain {
 }
 
 const _g = { h: 0, gx: 0, gs: 0, k: null, ramp: false, gr: null };
+
+/** Så hurtigt skal han over kanten for at lande et stykke nede ad landingen, når han bare lader benene være. Se #fart i controller.js. */
+function kantfart(T, k) {
+  const { x, y, z } = k.lip,
+    th = Math.atan((T.height(x - k.n * 0.05, z + k.c * 0.05) - T.height(x - k.n * 0.4, z + k.c * 0.4)) / 0.35),
+    maal = k.knuckle + (k.type && !k.o.midt ? 8 : 4); // de gamle hop og dem med et rør bag sig er afstemt til en landing lige efter knækket
+  let a = 3,
+    b = 35;
+  for (let i = 0; i < 9; i++) {
+    const v = (a + b) / 2,
+      p = ballistic(
+        T,
+        { x, y: y + 0.05, z },
+        { x: k.n * v * Math.cos(th), y: v * Math.sin(th), z: -k.c * v * Math.cos(th) },
+        0.004,
+        1 / 30,
+      );
+    if ((p.x - k.x0) * k.n + (-p.z - k.s0) * k.c < maal) a = v;
+    else b = v;
+  }
+  return b;
+}
 
 /** Kaster en kugle fra kanten og finder landing: bruges til at måle hoppene og til rytterens forudsigelse. */
 export function ballistic(terrain, p, v, drag = 0.0045, dt = 1 / 60, tmax = 6, clear = 0) {

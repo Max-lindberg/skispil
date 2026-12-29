@@ -490,6 +490,7 @@ export class Controller {
     else {
       this.pred = null;
     }
+    this.#fart(dt, input);
     this.#railPlan(dt, input);
     const bu = this.butter.tick(dt, input);
     this.railS = damp(
@@ -860,6 +861,41 @@ export class Controller {
             : inWind > 0.3
               ? 'windup'
               : 'ride';
+  }
+  /**
+   * Fart til det næste hop. Kommer han for langsomt, bremser sneen og vinden mindre, til farten passer.
+   * Der er aldrig noget, der skubber: det meste, hjælpen kan, er at fjerne modstanden. Derfor kan den ikke mærkes som et træk.
+   */
+  #fart(dt, input) {
+    const { r, tw } = this,
+      p = r.feet,
+      g = tw.gravity;
+    let m = 0;
+    if (this.grounded && !this.onRail && !this.crashed && input.brake < 0.1 && this.speed > 2) {
+      let bd = 1e9,
+        K = null,
+        D = 0;
+      for (const k of this.terrain.kickers) {
+        const dx = p.x - k.x0,
+          ds = -p.z - k.s0,
+          d = k.L - (dx * k.n + ds * k.c); // så langt er der til kanten
+        if (d < 0.5 || d > 90 || r.vcom.x * k.n - r.vcom.z * k.c < 1.5) continue;
+        const e = Math.max(0, Math.abs(dx * k.c - ds * k.n) - k.halfW); // og så langt ved siden af er han
+        if (e > 6 || d + e * 3 >= bd) continue;
+        bd = d + e * 3;
+        K = k;
+        D = d;
+      }
+      // Den fart, der skal til her, for at han har den rigtige på kanten: højden op til den plus det, sving og overgange koster undervejs (0,9 m/s² på resten af vejen)
+      if (K)
+        m = smooth(
+          -1,
+          0.5,
+          Math.sqrt(Math.max(0, (K.vKant * K.vKant * g) / 9.81 + 2 * g * (K.lip.y - p.y) + 1.8 * D)) - this.speed,
+        );
+    }
+    this.let = damp(this.let ?? 0, m * tw.speedHelp, 5, dt);
+    r.glid = 1 - this.let;
   }
   /** På vej mod et rail eller et hop. Al hjælp omkring rails ligger i railhjaelp.js. */
   #railPlan(dt, input) {
@@ -1911,7 +1947,7 @@ export class Controller {
     const v = r.vcom,
       sp = v.length(),
       rho = (0.5 * 1.1 * lerp(0.57, 0.47, clamp(this.crouch, 0, 1)) * tw.airDrag) / r.totalNow;
-    acc.copy(v).multiplyScalar(-rho * sp);
+    acc.copy(v).multiplyScalar(-rho * sp * (this.grounded ? r.glid : 1));
     this.assistNm = 0;
     const lf = clamp((r.Fn / (r.totalNow * tw.gravity) - 0.05) / 0.4, 0, 1);
     this.gF = lf > (this.gF ?? 0) ? lf : damp(this.gF ?? 0, lf, 60, dt);
@@ -2149,7 +2185,9 @@ export class Controller {
       this.#torso(lf);
     }
     if (this.onRail && this.rail && !this.crashed) this.hjaelp.laas();
-    r.field(alpha, acc, dt, Math.min(1, this.ro * 3)); // i den løse stilling arbejder hjælpen hele tiden lidt. Den må dreje ham, men ikke bremse ham
+    // I den løse stilling, og når han holder overkroppen vredet op, arbejder hjælpen hele tiden lidt. Den må dreje ham, men hverken bremse ham eller give ham fart
+    const vredet = this.grounded && !this.throwing ? smooth(0.12, 0.4, Math.hypot(this.rs.x, this.rs.y)) : 0;
+    r.field(alpha, acc, dt, Math.min(1, Math.max(vredet, this.ro * 3)));
   }
 
   /** Hofterne retter bækkenet op i forhold til verden: et indre momentpar mellem bækken og lår (summen er nul). */

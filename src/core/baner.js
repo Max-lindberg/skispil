@@ -99,7 +99,7 @@ export const PARK = {
     [452, 0],
   ],
   spawns: [
-    { navn: 'Top', x: 0, s: 3 },
+    { navn: 'Top', x: 0, s: 3, v: 5.56 }, // 20 km/t fra start
     { navn: 'Rails', x: -7.4, s: 32, v: 12.9 },
     { navn: 'Knuckle', x: 27, s: 76, v: 12.0 },
     { navn: 'Wall', x: 0, s: 112, v: 15.3 },

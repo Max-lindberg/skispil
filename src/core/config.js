@@ -54,6 +54,15 @@ export const TWEAKS = {
     hjælp: 'The body tucks or opens by itself to hit the landing. Does not touch the angular momentum',
   },
   railLock: { v: 1, min: 0, max: 2, step: 0.05, g: 'Assists', navn: 'Rail lock' },
+  speedHelp: {
+    v: 1,
+    min: 0,
+    max: 1,
+    step: 0.05,
+    g: 'Assists',
+    navn: 'Speed help',
+    hjælp: 'Too slow for the next jump? The skis glide more easily until the speed fits. Nothing pushes you',
+  },
   airControl: {
     v: 0,
     min: 0,

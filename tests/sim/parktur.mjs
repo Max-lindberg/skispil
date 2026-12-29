@@ -9,7 +9,7 @@ const xs = (process.argv[2] ?? '0').split(',').map(Number),
   T = sim.terrain;
 let ok = 0;
 for (const x of xs) {
-  sim.respawn({ navn: 'x', x, s: X.s ?? 3, v: X.v ?? 0 });
+  sim.respawn({ navn: 'x', x, s: X.s ?? 3, v: X.v ?? T.map.spawns[0].v ?? 0 }); // samme startfart som i spillet
   const L = [],
     spor = [];
   let luft = null;

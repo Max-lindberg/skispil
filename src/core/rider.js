@@ -248,6 +248,7 @@ export class Rider {
     this.kWant = 0; // ønsket krumning af sporet, 1/m
     this.tone = 1;
     this.glat = 0; // 1 = balancehjælpen er et rent moment uden skub (se butter.js)
+    this.glid = 1; // 0 = sneen bremser slet ikke (farthjælpen)
     this.ende = 0; // 1 = skien står på sin bøjede ende
     this.tmpS = {};
   }
@@ -692,7 +693,7 @@ export class Rider {
         fb = -f;
         const cl = clamp(vl / 0.25, -1, 1);
         fl =
-          -cl * Math.min(tw.glide * N + (c.tip ? 0.3 * N : 0), c.m * Math.abs(vl) * inv * 0.5) -
+          -cl * Math.min(tw.glide * this.glid * N + (c.tip ? 0.3 * N : 0), c.m * Math.abs(vl) * inv * 0.5) -
           Math.abs(fb) * 0.05 * cl;
         c.slip = Math.abs(f) >= cap * 0.999 ? Math.abs(vs) : 0;
       } else {

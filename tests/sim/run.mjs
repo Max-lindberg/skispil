@@ -62,6 +62,9 @@ jobs.push(['park hældning ski', 'haeld.mjs']);
 for (const i of ['3', '4'])
   for (const d of ['spin', 'left']) jobs.push(['park kast ned på rør ski', 'roerkast.mjs', i, d]);
 jobs.push(['park railnavne ski', 'railnavn.mjs'], ['park ind i siden af rail ski', 'siderail.mjs']);
+// hele turen med to tommelfingre på glasset, der styrer skævt og kaster: har han fart nok til at komme over bordet? Og bremser det ikke at holde højre pind nede?
+for (const fro of ['1', '2', '3', '4', '5']) jobs.push(['park med tomlerne ski', 'tommeltur.mjs', '6', fro]);
+jobs.push(['glider med vredet krop ski', 'vridfart.mjs']);
 // mærket: rolig start med præcis den valgte fart, også når tyngden er ændret, og det, der gemmes i browseren
 for (const d of ['gemt', '4', '9.81', '15'])
   jobs.push([d === 'gemt' ? 'mærket gemmes ski' : `mærket, tyngde ${d} ski`, 'maerke.mjs', 'ski', d, 'v']);
@@ -74,9 +77,9 @@ for (const g of ['ski', 'board']) {
     for (const d of ['spin', 'back', 'front', 'cork'])
       for (const a of ['0.3', '0.45', '0.65']) jobs.push([`halve ${g}`, 'kort.mjs', g, s, d, a, '{"tau":[0.28,0.36]}']);
   if (g === 'ski') jobs.push(['pudder', 'pudder.mjs'], ['tøj', 'toj.mjs']);
-  // grabs, som et menneske bruger dem, og rails med skæv linje og forskellig fart
+  // grabs, som et menneske bruger dem, og rails med skæv linje og forskellig fart. 72 kast pr. hop, for med 24 afgør et enkelt kast, om kravet er nået
   for (const s of ['Medium', 'Large', 'XXL'])
-    jobs.push([`hånden når skien ${g}`, 'grabsjusk.mjs', g, s, '24', '{"kun":1}']);
+    jobs.push([`hånden når skien ${g}`, 'grabsjusk.mjs', g, s, '72', '{"kun":1}']);
   for (const v of [6, 7, 8.5])
     for (const dx of [-0.12, 0.12]) jobs.push([`rails skævt ${g}`, 'rail.mjs', g, JSON.stringify({ v, dx })]);
   jobs.push([`ro i kroppen ${g}`, 'ro.mjs', g]);
@@ -190,6 +193,7 @@ const krav = {
   'park knuckle huck ski': 0.93,
   'park rails ski': 0.95,
   'park hældning ski': 0.994,
+  'park med tomlerne ski': 0.9,
   'hånden når skien ski': 0.88,
   'hånden når skien board': 0.88,
   'landet med grab ski': 0.88,
