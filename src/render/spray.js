@@ -79,7 +79,8 @@ export function readFx(sim, o = new Float32Array(FX.N)) {
 const MAX = 7000;
 /** Snestænk: lette korn med luftmodstand, der falder ned og lægger sig. */
 export class Spray {
-  constructor(scene) {
+  /** stoej = det fælles støjbillede fra snow.js. Det river puffene op, så de bliver til snerøg i stedet for kugler. */
+  constructor(scene, stoej) {
     this.n = 0;
     this.i = 0;
     this.p = new Float32Array(MAX * 3);
@@ -100,23 +101,24 @@ export class Spray {
       uC: { value: new Vector3(1, 1, 1) },
       uA: { value: new Vector3(0.6, 0.7, 0.85) },
       uS: { value: new Vector3(1, 1, 1) },
+      uN: { value: stoej },
     };
     const m = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: this.u,
-      vertexShader: `attribute vec3 ip, iv; attribute vec4 ia; uniform vec3 uSun; varying vec2 q; varying float al, sz; varying float sd, ph;
-        void main(){ float k = ia.x / max(ia.y, 1e-3); q = position.xy; sz = ia.z;
+      vertexShader: `attribute vec3 ip, iv; attribute vec4 ia; uniform vec3 uSun; varying vec2 q; varying float al, sz; varying float sd, ph, ko;
+        void main(){ float k = ia.x / max(ia.y, 1e-3); q = position.xy; sz = ia.z; ko = k;
           if (ia.y <= 0.0 || k >= 1.0) { gl_Position = vec4(0., 0., 2., 1.); al = 0.; return; }
-          al = ia.w * smoothstep(0.0, 0.06, k) * pow(1.0 - k, 1.4); sd = fract(ia.y * 91.7); float mod = max(dot(normalize(ip - cameraPosition), uSun), 0.0); ph = 0.9 * pow(mod, 8.0) + 0.35 * mod * mod; // modlys: sneen lyser op, når solen står bag den
+          al = ia.w * smoothstep(0.0, 0.06, k) * pow(1.0 - k, 1.4) * mix(1.0, smoothstep(0.7, 2.6, distance(ip, cameraPosition)), step(0.05, ia.z)); sd = fract(ia.y * 91.7); float mod = max(dot(normalize(ip - cameraPosition), uSun), 0.0); ph = 0.9 * pow(mod, 8.0) + 0.35 * mod * mod; // modlys: sneen lyser op, når solen står bag den
           float s = ia.z * (1.0 + 2.6 * k);
           vec4 c = viewMatrix * vec4(ip, 1.0); vec3 vv = mat3(viewMatrix) * iv; float sp = length(vv.xy);
           vec2 d = sp > 0.01 ? vv.xy / sp : vec2(0., 1.); float st = 1.0 + min(sp * 0.10, 1.6) * step(s, 0.10);
           vec2 o = d * position.y * s * st + vec2(d.y, -d.x) * position.x * s; c.xy += o; gl_Position = projectionMatrix * c; }`,
-      fragmentShader: `varying vec2 q; varying float al, sz, sd, ph; uniform vec3 uC, uA, uS;
+      fragmentShader: `layout(location = 1) out highp vec4 gAux; varying vec2 q; varying float al, sz, sd, ph, ko; uniform vec3 uC, uA, uS; uniform sampler2D uN;
         void main(){ float r = dot(q, q); if (r > 1.0) discard; float a = exp(-r * 2.6) - 0.074;
-          float g = 0.85 + 0.3 * sin(q.x * 5.0 + sd * 40.0) * sin(q.y * 6.0 + sd * 70.0); a *= sz > 0.05 ? g : 1.0;
-          vec3 c = sz > 0.05 ? mix(uA * 0.80, uC * 1.10, smoothstep(-0.95, 0.65, q.y + 0.35 * (g - 1.0))) : mix(uA, uC, 0.62 + 0.28 * q.y); c += uS * ph * (1.0 - 0.45 * r); gl_FragColor = vec4(c, clamp(a * al, 0.0, 1.0));
+          float g = 1.0; if (sz > 0.05) { float d = sd * 6.28 + ko * 0.6; vec2 w = mat2(cos(d), sin(d), -sin(d), cos(d)) * q; float n = texture2D(uN, w * 0.17 + sd * 7.3).b * 0.62 + texture2D(uN, w * 0.43 + sd * 3.1 + ko * 0.05).b * 0.38; g = 0.75 + 0.9 * (n - 0.35); a *= smoothstep(0.22 + 0.30 * ko, 0.62 + 0.25 * ko, n + 0.42 * (1.0 - r)) * 1.5; }
+          vec3 c = sz > 0.05 ? mix(uA * 0.80, uC * 1.10, smoothstep(-0.95, 0.65, q.y + 0.35 * (g - 1.0))) : mix(uA, uC, 0.62 + 0.28 * q.y); c += uS * ph * (1.0 - 0.45 * r); gl_FragColor = vec4(c, clamp(a * al, 0.0, 1.0)); gAux = vec4(0.0, 0.0, 0.0, gl_FragColor.a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -170,7 +172,7 @@ export class Spray {
         edge = F[k + 3],
         rate =
           kg *
-            (Math.max(0, slip - 0.35) * 95 + pow * sp * 260 + sp * 3.2 + Math.max(0, edge - 0.12) * sp * 95) *
+            (Math.max(0, slip - 0.35) * 95 + pow * sp * 260 + sp * 3.2 + Math.max(0, edge - 0.12) * sp * 115) *
             (F[4] ? 0 : 1) +
           hit * 20000;
       this.carry[i] += Math.min(rate * dt, 340);
@@ -210,8 +212,8 @@ export class Spray {
           Math.max(F[23] * carry, -2.5) + up,
           F[24] * carry + oz * R() + sz * (0.45 + R() * 0.7) + (powd || hit ? (R() - 0.5) * 2.2 * (hit + 0.5) : 0),
           big ? 0.55 + R() * (powd ? 1.3 : 0.9) : 0.35 + R() * 0.6,
-          big ? 0.08 + R() * (powd ? 0.22 : hit ? 0.2 : 0.13) : 0.007 + R() * 0.016,
-          big ? (powd ? 0.3 : hit ? 0.3 : 0.2) : 0.95,
+          big ? 0.09 + R() * (powd ? 0.27 : hit ? 0.24 : 0.16) : 0.006 + R() * 0.014,
+          big ? (powd ? 0.28 : hit ? 0.28 : 0.17) : 0.95,
         );
       }
     }
@@ -283,7 +285,7 @@ export class Snowfall {
           vec3 p = mod(s.xyz * B + w - uP, B) - B * .5 + uP; vec4 c = viewMatrix * vec4(p, 1.); float d = -c.z; al = step(s.w, uK) * smoothstep(.4, 1.6, d) * smoothstep(13., 8., d);
           c.xy += position.xy * (0.007 + 0.017 * fract(s.w * 17.)); gl_Position = al > 0. ? projectionMatrix * c : vec4(0., 0., 2., 1.); }`,
       fragmentShader:
-        'varying vec2 q; varying float al; uniform vec3 uC; void main(){ float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(uC, al * (1. - r) * .85); }',
+        'layout(location = 1) out highp vec4 gAux; varying vec2 q; varying float al; uniform vec3 uC; void main(){ float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(uC, al * (1. - r) * .85); gAux = vec4(0., 0., 0., gl_FragColor.a); }',
     });
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;

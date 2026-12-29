@@ -137,7 +137,7 @@ Prøven er `tests/sim/railfri.mjs` (alle dele, eller fx `ski forbi v`). Kravet o
 - En tommelfinger kører i en bue. 17 grader skævt tæller derfor som lige (`ret`). Uden det landede prøvespilleren 126 af 150 hop, med det 138.
 - **Prøv altid i den rigtige Safari (`tests/ios/koer.sh`, i simulatoren), ikke kun i Chrome med telefonmål.** Fire fejl kunne kun ses dér: `vmin` regner med skærmen uden Safaris linjer, så knapperne lå oven i hinanden (brug `dvmin`). Tidsstemplet på fingerens hændelser kan stå stille, så farten bliver nul (`#tid`). `:hover` hænger fast på den knap, man sidst rørte. Og et svirp kan komme som én eneste flytning.
 - I Safari på tværs er der kun 292 af skærmens 402 punkter tilbage, når der er to faner. Fra hjemmeskærmen er der 402.
-- Sporene i sneen er 3840 × 11520 punkter på en computer, men mange telefoner kan højst have 8192 på en led. Derfor 2560 × 7680 (`smaaSpor`). Skyggerne er 2048 mod 4096, og der tegnes højst 1,2 mio. punkter. Er telefonen presset, tegnes scenen helt ned til 45 % af det normale.
+- Sporene i sneen er 3840 × 11520 punkter på en computer, men mange telefoner kan højst have 8192 på en led. Derfor 2560 × 7680 (`smaaSpor`). Skyggerne er 2048 mod 4096, skyggerne i kroge er slået fra, skoven har færre træer, og der tegnes højst 1,2 mio. punkter. Er telefonen presset, tegnes scenen helt ned til 45 % af det normale.
 - `public/` har ikonet og manifestet til hjemmeskærmen. De kan ikke ligge inde i HTML-filen. Mangler de, virker spillet stadig, men ikonet bliver et bogstav.
 
 ## Valg, jeg har truffet
@@ -167,10 +167,15 @@ Prøven er `tests/sim/railfri.mjs` (alle dele, eller fx `ski forbi v`). Kravet o
 - Tøj, hjelm, luffer og støvler er beregnet ud fra tal, så alt kan ændres. Der er ingen billed- eller lydfiler.
 - Lyden laves af støj og toner, mens man spiller. Replay og video bruger samme lyd.
 - Jibbers' fælles bibliotek med baner er udeladt, fordi det kræver en server. Baner, replays og videoer er filer.
-- Kameraet følger farten, men ikke kroppens små ryk, og det læner sig med i svingene. Rykkene er faldet med ca. tre fjerdedele (`tests/kamera.mjs`). `Filmer med fiskeøje` er en ven på ski lige bagved, som bliver på sneen og filmer opad.
-- Billedet går gennem spillets egne shaders (`post.js`): scenen tegnes i HDR i 75 % størrelse og bygges op til fuld skarphed over flere billeder, og så kommer glød, solstråler, sløring ved fart, linse, farver og korn. Rytteren er altid skarp.
-- Skyerne er rumfang, som lyset følges ind igennem (`himmel.js`). De regnes én gang pr. lysstemning. Nordlyset regnes for hvert billede.
-- Seks looks, og `Egen shader` er en editor i spillet: man skriver GLSL, ser det med det samme og får fejl med linjenummer. Koden gemmes i browseren og kan gemmes som fil.
+- Kameraet følger farten, men ikke kroppens små ryk, og det læner sig med i svingene. Rykkene er faldet med ca. tre fjerdedele (`tests/kamera.mjs`). `Fisheye filmer` er en ven på ski lige bagved, som bliver på sneen og filmer opad. `Helmet cam` og `Body cam` sidder på hjelmen og brystet og ryster lidt mere, jo hurtigere det går.
+- Billedet går gennem spillets egne shaders (`post.js`): scenen tegnes i HDR i 75 % størrelse og bygges op til fuld skarphed over flere billeder, og så kommer glød, solstråler, sløring ved fart, linse, farver og korn. Rytteren er altid skarp. Filmkurven (AgX) ruller lyset blødt af, så sneen beholder sin form i solen, og en lysmåler stiller kameraet ind efter billedet.
+- Alle materialer skriver også i et ekstra billede (`gAux`, se `luft()` i `himmel.js`): hvor meget af lyset der kommer fra himlen, hvor rytteren er, og hvor sneen glimter. Et nyt materiale i scenen skal gennem `luft()`, og en egen shader skal selv skrive `gAux`.
+- Himlens farve regnes ud fra, hvordan luft spreder lys, og solens farve og disen foran fjeldene kommer af samme regnestykke (`himmel.js`). Skyerne er rumfang, som lyset følges ind igennem. Det hele regnes én gang pr. lysstemning. Nordlyset regnes for hvert billede.
+- Solens skygger ligger i tre kort (`skygge.js`): hele banen, 64 m omkring rytteren og rytteren selv. Kun det sidste tegnes for hvert billede. På sneen er de faste skygger desuden bagt ned i ét kort set oppefra. Skygger i kroge ligger i `ao.js`.
+- Sneens riller, klumper og gamle spor tegnes én gang ved opstart (`sneflade.js`). Fjeldenes kløfter skæres på grafikkortet efter samme princip: vandet løber ned ad bakken (`fjeld.js`).
+- Tæt på er en gran et par hundrede grene. Længere væk er den et billede af det samme træ fra otte sider, så der kan stå over 20.000 (`skov.js`). Træerne langs pisten står, hvor `terrain.js` siger, for dem kan man køre ind i.
+- Den nye grafik koster: 71-102 billeder i sekundet i 2560 × 1440 mod 94-130 før, målt på skift, og natten er tungest. `tests/park.mjs --kun=fps` kræver, at 99 % ligger over 60, og det klarer den ikke endnu.
+- Syv looks, og `Egen shader` er en editor i spillet: man skriver GLSL, ser det med det samme og får fejl med linjenummer. Koden gemmes i browseren og kan gemmes som fil.
 - Har man aldrig selv ændret stillingen, får man den nye, afslappede. Egne ændringer bliver stående. `Løs stil` under Grabs og stance skruer op og ned for den: 0 % er rank og ens i begge sider.
 - Alle valg gemmes i browseren på den computer, man spiller på.
 - Under indlæsningen (ca. 3 sekunder) køres et usynligt hop, rail og styrt igennem, så browseren har oversat koden, før det gælder.
@@ -181,7 +186,7 @@ Prøven er `tests/sim/railfri.mjs` (alle dele, eller fx `ski forbi v`). Kravet o
 ## Filer
 
 - `src/core/`: ren simulering, kører også i Node. `config.js` har alle tal, man kan justere.
-- `src/render/`: sne, verden, rytter, tøj, stænk og kamera.
+- `src/render/`: sne, verden, rytter, tøj, stænk og kamera. `himmel.js`: himmel, skyer og luften foran alting. `skygge.js` og `ao.js`: skygger. `snow.js` og `sneflade.js`: sneen. `fjeld.js`, `skov.js` og `lift.js`: fjelde, graner, stolelift og lysmaster. `post.js`: filmen.
 - `src/ui/`: startbillede, HUD, menuer, baneværksted og replaylinje.
 - `src/audio.js`, `src/replay.js`, `src/input.js`, `src/game.js`, `src/main.js`.
 - `src/core/baner.js`: banerne. `src/core/former.js`: den skulpterede sne (borde, afsæt, kupler). `tools/linje.mjs` regner farten igennem en bane på et sekund, `tools/hoejde.mjs` finder højden på et bord, `tools/roerende.mjs` viser stødet efter enden af et langt rør, og `tools/snit.mjs` viser højde og hældning på tværs.

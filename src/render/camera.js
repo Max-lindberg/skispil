@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { clamp, lerp, smooth } from '../core/math.js';
 
 const V = (x, y, z) => new Vector3(x, y, z),
@@ -10,6 +10,7 @@ export const VIEWS = {
   side: 'From the side',
   low: 'Low',
   head: 'Helmet cam',
+  krop: 'Body cam',
 };
 
 /** Kritisk dæmpet fjeder: bevæger sig blødt mod målet uden ryk i starten og uden at svinge over. Regnet eksakt, så den er ens ved alle billedhastigheder. */
@@ -46,6 +47,8 @@ export class FollowCam {
     this.fresh = true;
     this.shake = 0;
     this.st = 0;
+    this.paa = new Quaternion(); // hvor kameraet på kroppen peger hen
+    this.vip = 0.0; // så meget er det vippet op i forhold til brystet
     this.reset();
   }
   reset() {
@@ -185,16 +188,27 @@ export class FollowCam {
     const f = this.fv.til(fov, dt),
       rul = this.rul.til(air ? 0 : clamp(-this.yaw.v * sp * 0.0075, -0.085, 0.085), dt);
     this.st += dt;
-    if (this.view === 'head' && S) {
-      const e = 21;
+    if ((this.view === 'head' || this.view === 'krop') && S) {
+      // Kameraet sidder på kroppen: på hjelmen, eller på brystet, hvor hænder, knæ og skispidser er med i billedet
+      const krop = this.view === 'krop',
+        e = krop ? 14 : 21,
+        t = this.st;
       _q.set(S[e + 3], S[e + 4], S[e + 5], S[e + 6]);
       this.pos
-        .set(0, 0.1, -0.13)
+        .set(0, 0.1, krop ? -0.27 : -0.13)
         .applyQuaternion(_q)
         .add(_b.set(S[e], S[e + 1], S[e + 2]));
+      if (krop) _q.multiply(_r.setFromAxisAngle(_b.set(1, 0, 0), this.vip)); // brystet læner sig frem, så kameraet er vippet op i selen
+      this.paa.slerp(_q, ny ? 1 : 1 - Math.exp(-(krop ? 12 : 14) * dt));
       this.cam.position.copy(this.pos);
-      this.cam.quaternion.slerp(_q, ny ? 1 : 1 - Math.exp(-14 * dt));
-      this.cam.fov = 92;
+      this.cam.quaternion.copy(this.paa);
+      // sneen kan mærkes: små rystelser, der vokser med farten, og et slag ved landing
+      const ry = (air ? 0.1 : Math.min(1, sp / 18)) * 0.0042 + this.shake * 0.02;
+      this.cam.rotateX((Math.sin(t * 53) * 0.6 + Math.sin(t * 87 + 1) * 0.4) * ry);
+      this.cam.rotateY(Math.sin(t * 41 + 2) * ry * 0.7);
+      this.cam.rotateZ(Math.sin(t * 34 + 4) * ry * 0.8);
+      this.shake *= Math.exp(-6 * dt);
+      this.cam.fov = krop ? 88 : 92;
     } else {
       const t = this.st,
         hd = film ? 1 : 0.22; // lidt hånd på kameraet
@@ -227,13 +241,13 @@ export class FollowCam {
     this.shake = Math.min(1.4, this.shake + x);
   }
 }
-import { Quaternion } from 'three';
 const _a = V(0, 0, 0),
   _b = V(0, 0, 0),
   _c = V(0, 0, 0),
   _o = V(0, 0, 0),
   _l = V(0, 0, 0),
-  _q = new Quaternion();
+  _q = new Quaternion(),
+  _r = new Quaternion();
 
 /** Kredser om et punkt: garderobe og redigering. */
 export class OrbitCam {

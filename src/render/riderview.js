@@ -27,6 +27,7 @@ import { Bue } from './bue.js';
 import { glasMateriale, remMateriale, retro, skumMateriale, stelMateriale } from './briller.js';
 import { Garment } from './cloth.js';
 import { luft } from './himmel.js';
+import { LAG } from './skygge.js';
 import { KRABBE, krabbe } from './logo.js';
 import { fuld } from './looks.js';
 import { box, cone, ellipsoid, len, smaxf, smin, solid } from './sdf.js';
@@ -595,6 +596,30 @@ const M = (g, mat) => {
   return m;
 };
 
+/** Hud: lyset trænger et stykke ind og kommer rødt ud igen, så skyggekanten bliver blød og varm. Kun der, hvor farven er hudens, for halsedisse og ansigt er ét net. */
+function hud(m, farve) {
+  const c = new Color(farve);
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uHud = { value: c };
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHud; float gHud;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        gHud = smoothstep(0.20, 0.06, distance(diffuseColor.rgb, uHud)); { float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(l), diffuseColor.rgb, 0.70) * vec3(1.04, 0.97, 0.98), gHud); }`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        { float w = dot(geometryNormal, directionalLights[0].direction); vec3 k = vec3(0.42, 0.16, 0.09); vec3 om = clamp((w + k) / (1.0 + k), 0.0, 1.0) - clamp(w, 0.0, 1.0); reflectedLight.directDiffuse += directionalLights[0].color * gSol * om * diffuseColor.rgb * RECIPROCAL_PI * gHud; }
+        #endif`,
+      );
+  };
+  m.customProgramCacheKey = () => 'hud';
+  return m;
+}
+
 /**
  * Alt det synlige ved rytteren. Tegnes udelukkende ud fra en tilstand S (alle kroppes sted og drejning), så live og replay er samme kode.
  */
@@ -641,7 +666,7 @@ export class RiderView {
     // --- hoved
     const H = new Group(),
       isH = look.head.type === 'helmet';
-    H.add(M(paint(face(look.mask.on), [look.skin, look.mask.c1]), vc(0.72)));
+    H.add(M(paint(face(look.mask.on), [look.skin, look.mask.c1]), hud(vc(0.58), look.skin)));
     H.add(
       M(
         paint(isH ? helmet() : beanie(look.head.type === 'pom'), [look.head.c1, look.head.c2]),
@@ -721,7 +746,9 @@ export class RiderView {
             0.05,
           ),
         0.2,
-        new MeshStandardMaterial({ color: look.mask.on ? look.mask.c1 : look.skin, roughness: 0.72 }),
+        look.mask.on
+          ? new MeshStandardMaterial({ color: look.mask.c1, roughness: 0.72 })
+          : hud(new MeshStandardMaterial({ color: look.skin, roughness: 0.58 }), look.skin),
         0.012,
       );
     fill(1, (x, y, z) => ellipsoid(x, y, z, 0, 0, 0, 0.13 * fz, 0.14, 0.09 * fz), 0.2);
@@ -903,7 +930,10 @@ export class RiderView {
       R.traverse((o) => o.material === m && (o.onBeforeRender = kam));
     }
     this.recolor(this.look);
-    R.traverse((o) => [].concat(o.material ?? []).forEach(luft));
+    R.traverse((o) => {
+      if (o.castShadow) o.layers.enable(LAG.rytter);
+      [].concat(o.material ?? []).forEach((m) => luft(m, true));
+    });
     this.last = null;
   }
 

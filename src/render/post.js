@@ -2,25 +2,34 @@ import {
   BufferAttribute,
   BufferGeometry,
   Camera,
+  CustomBlending,
   DepthTexture,
   GLSL3,
   HalfFloatType,
   LinearFilter,
+  LinearMipmapNearestFilter,
   Matrix4,
   Mesh,
   NearestFilter,
   NoBlending,
+  NormalBlending,
   RGBAFormat,
   RGBFormat,
+  RGFormat,
   RawShaderMaterial,
+  RedFormat,
   Scene,
+  SrcColorFactor,
+  UnsignedByteType,
   UnsignedInt101111Type,
   UnsignedIntType,
   Vector2,
   Vector3,
   Vector4,
   WebGLRenderTarget,
+  ZeroFactor,
 } from 'three';
+import { AO, AO_DYB, AO_PAA, AO_RENS } from './ao.js';
 
 /**
  * Filmen: scenen tegnes i HDR på et skjult billede, og så går den gennem spillets egne shaders:
@@ -73,6 +82,24 @@ export const LOOKS = {
     ca: 0.0009,
     halo: 0.2,
     vhs: 1,
+  },
+  // Et kamera på kroppen: vidvinkel, hårdt lys, lidt farve, og videoen er pakket hårdt sammen
+  bodycam: {
+    navn: 'Body cam',
+    sat: 0.8,
+    kon: 1.2,
+    sh: [0.95, 1.0, 1.03],
+    hi: [1.0, 1.0, 0.965],
+    korn: 0.055,
+    vig: 0.5,
+    ca: 0.0013,
+    halo: 0.12,
+    linse: 0.3,
+    blok: 1,
+    top: 1.03,
+    skarp: 0.45,
+    maaler: [1.0, 1.1, 3.2],
+    eks: -1.12,
   },
   sorthvid: {
     navn: 'Black and white',
@@ -192,10 +219,10 @@ void main(){ float d = texture(tD, uv).r; vec2 q = (uv - uSun) * vec2(uA, 1.0); 
 const STRAALE = `uniform sampler2D tS; uniform vec2 uSun; uniform float uL;
 void main(){ vec2 s = (uSun - uv) * uL / 12.0, p = uv; vec3 c = vec3(0.0); float w = 1.0, W = 0.0; for (int i = 0; i < 12; i++) { c += texture(tS, clamp(p, 0.0, 1.0)).rgb * w; W += w; w *= 0.93; p += s; } ud = vec4(c / W, 1.0); }`;
 
-const STED = `uniform sampler2D tD; uniform mat4 uInv, uPrev; uniform vec3 uRytC; uniform vec4 uRytP;
+const STED = `uniform highp sampler2D tD; uniform sampler2D tA; uniform mat4 uInv, uPrev;
 vec3 sted(vec2 p, float z){ vec4 w = uInv * vec4(vec3(p, min(z, 0.999999)) * 2.0 - 1.0, 1.0); return w.xyz / w.w; } // stedet i verden set fra kameraet, i meter
 vec3 sted(vec2 p){ return sted(p, texture(tD, p).r); }
-float erRytter(vec3 w){ return smoothstep(1.45, 1.3, length(w - uRytC)) * smoothstep(0.015, 0.05, dot(w, uRytP.xyz) - uRytP.w); }
+float erRytter(vec2 p){ return texture(tA, p).g; }
 `;
 
 /**
@@ -222,7 +249,7 @@ void main(){
     s += c * w; W += w; m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); float e = texelFetch(tD, q, 0).r; if (e < z) { z = e; dp = vec2(q) + 0.5; }
   }
   s /= W; m1 /= 9.0; vec3 sg = sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) * 1.3; lo = max(lo, m1 - sg); hi = min(hi, m1 + sg);
-  vec2 p0 = (dp - uJ) / uSz; vec3 w = sted(p0, z); float ry = erRytter(w); vec4 q = uPrev * vec4(w - uRytV * ry, 1.0); vec2 v = uv - p0 + q.xy / q.w * 0.5 + 0.5;
+  vec2 p0 = (dp - uJ) / uSz; vec3 w = sted(p0, z); float ry = texelFetch(tA, ivec2(dp), 0).g; vec4 q = uPrev * vec4(w - uRytV * ry, 1.0); vec2 v = uv - p0 + q.xy / q.w * 0.5 + 0.5;
   float n = 0.0, conf = exp(-2.3 * dot(d0, d0)); vec3 h = s;
   if (uNul < 0.5 && q.w > 0.0 && v.x > 0.0 && v.y > 0.0 && v.x < 1.0 && v.y < 1.0) {
     vec4 f = foer(v); h = ycc(tm(f.rgb)); n = f.a; vec3 ce = 0.5 * (lo + hi), a = abs((h - ce) / (0.5 * (hi - lo) + 2e-4)); float k = max(a.x, max(a.y, a.z)); if (k > 1.0) { h = ce + (h - ce) / k; n /= 1.0 + 0.6 * (k - 1.0); }
@@ -232,9 +259,9 @@ void main(){
 
 const FILM =
   STED +
-  `uniform sampler2D tS, tB, tR;
+  `uniform sampler2D tS, tB, tR, tE; uniform vec3 uAgx; uniform vec3 uEks, uHvid; uniform float uGlimt;
  uniform vec2 uRes, uSun; uniform vec3 uSh, uHi, uSunC;
-uniform float uSkarp, uMB, uExp, uSat, uKon, uKorn, uVig, uCA, uHalo, uGlow, uRay, uT, uFish, uVhs, uFart, uLuft, uFlare, uAsp;
+uniform float uSkarp, uMB, uExp, uSat, uKon, uKorn, uVig, uCA, uHalo, uGlow, uRay, uT, uFish, uLinse, uBlok, uVhs, uFart, uLuft, uFlare, uAsp;
 uniform vec3 uRytS; uniform vec4 uLamp[8]; uniform float uLampN; uniform vec3 uCam;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float hs(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -244,12 +271,12 @@ vec3 scene(vec2 p, float j){
   if (uMB > 0.0) {
     // Hvor var dette punkt i forrige billede? Rytteren selv er altid skarp, for kameraet følger ham.
     vec3 w = sted(p); vec4 q = uPrev * vec4(w, 1.0); bool naer = length((p - uRytS.xy) * vec2(uAsp, 1.0)) < uRytS.z;
-    vec2 v = q.w > 0.0 ? (p - (q.xy / q.w * 0.5 + 0.5)) * uMB : vec2(0.0); if (naer) v *= 1.0 - erRytter(w);
+    vec2 v = q.w > 0.0 ? (p - (q.xy / q.w * 0.5 + 0.5)) * uMB : vec2(0.0); if (naer) v *= 1.0 - erRytter(p);
     float l = length(v * uRes);
     if (l > 1.5) {
       v *= min(1.0, 0.05 * uRes.x / l);
       vec3 s = a; float W = 1.0; int n = l > 8.0 ? 8 : 4;
-      for (int i = 0; i < n; i++) { vec2 z = clamp(p + v * ((float(i) + j) / float(n) - 0.5), vec2(0.0), vec2(1.0)); float k = naer ? 1.0 - erRytter(sted(z)) : 1.0; s += min(texture(tS, z).rgb, vec3(12.0)) * k; W += k; }
+      for (int i = 0; i < n; i++) { vec2 z = clamp(p + v * ((float(i) + j) / float(n) - 0.5), vec2(0.0), vec2(1.0)); float k = naer ? 1.0 - erRytter(z) : 1.0; s += min(texture(tS, z).rgb, vec3(12.0)) * k; W += k; }
       return s / W;
     }
   }
@@ -258,12 +285,20 @@ vec3 scene(vec2 p, float j){
   vec2 x = 1.0 / uRes; vec3 b = texture(tS, p + vec2(x.x, 0.0)).rgb, c = texture(tS, p - vec2(x.x, 0.0)).rgb, d = texture(tS, p + vec2(0.0, x.y)).rgb, e = texture(tS, p - vec2(0.0, x.y)).rgb;
   return clamp(a + (a * 4.0 - b - c - d - e) * uSkarp, min(a, min(min(b, c), min(d, e))), max(a, max(max(b, c), max(d, e))));
 }
-vec3 neutral(vec3 c){ // Khronos PBR Neutral: tøjets farver holder, og sneen brænder ikke ud
-  const float s = 0.76, d = 0.15; float x = min(c.r, min(c.g, c.b)), o = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= o; float p = max(c.r, max(c.g, c.b)); if (p < s) return c; float n = 1.0 - (1.0 - s) * (1.0 - s) / (p + 1.0 - 2.0 * s); c *= n / p; return mix(c, vec3(n), 1.0 - 1.0 / (d * (p - n) + 1.0));
+// Filmkurven (AgX): lyset ruller blødt af i toppen, som på en rigtig film. Sneen beholder sin form i solen i stedet for at blive et hvidt felt.
+const mat3 AG1 = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0113, 0.8956), AG2 = mat3(0.856627153315983, 0.137318972929847, 0.11189821299995, 0.0951212405381588, 0.761241990602591, 0.0767994186031903, 0.0482516061458583, 0.101439036467562, 0.811302368396859),
+  AG3 = mat3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826, -0.11060664309660323, 1.157823702216272, -0.11060664309660294, -0.016493938717834573, -0.016493938717834257, 1.2519364065950405), AG4 = mat3(1.6605, -0.1246, -0.0182, -0.5876, 1.1329, -0.1006, -0.0728, -0.0083, 1.1187);
+vec3 toner(vec3 c){
+  c = AG2 * (AG1 * c); c = clamp((log2(max(c, 1e-10)) + 12.47393) / 16.5, 0.0, 1.0); vec3 a = c * c, b = a * a;
+  c = 15.5 * b * a - 40.14 * b * c + 31.96 * b - 6.868 * a * c + 0.4298 * a + 0.1191 * c - 0.00232;
+  c = pow(max(c, 0.0), vec3(uAgx.x)); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(l + (c - l) * uAgx.y, 0.0) * uAgx.z; // mere kontrast og farve, end kurven selv giver
+  c = min(c, 0.82) + 0.22 * (1.0 - exp(-max(c - 0.82, 0.0) / 0.22)); // og toppen må brænde ud i hvidt som i et kamera
+  return clamp(AG4 * pow(max(AG3 * c, 0.0), vec3(2.2)), 0.0, 1.0);
 }
-vec3 billede(vec2 p){ return pow(neutral(max(texture(tS, p).rgb * uExp, 0.0)), vec3(0.4545)); }
+vec3 eksp(){ return uHvid * uExp * exp2(clamp(uEks.x - texelFetch(tE, ivec2(0), 0).r, -uEks.y, uEks.z)); }
+vec3 billede(vec2 p){ return pow(toner(max(texture(tS, p).rgb * eksp(), 0.0)), vec3(0.4545)); }
 float dybde(vec2 p){ return length(sted(p)); }
-float rytter(vec2 p){ return erRytter(sted(p)); }
+float rytter(vec2 p){ return erRytter(p); }
 vec3 image(vec2 p){ return billede(p); }
 float depth(vec2 p){ return dybde(p); }
 float rider(vec2 p){ return rytter(p); }
@@ -271,12 +306,13 @@ float rider(vec2 p){ return rytter(p); }
 void main(){
   vec2 p = uv, m = uv - 0.5; float r2 = dot(m * vec2(uAsp, 1.0), m * vec2(uAsp, 1.0));
   float rc = 0.25 * (uAsp * uAsp + 1.0);
-  if (uFish > 0.0) p = 0.5 + m * (1.0 + 0.62 * uFish * r2) / (1.0 + 0.62 * uFish * rc);
+  float bue = max(0.62 * uFish, uLinse); if (bue > 0.0) p = 0.5 + m * (1.0 + bue * r2) / (1.0 + bue * rc);
   float j = ign(gl_FragCoord.xy + fract(uT) * 37.0);
   if (uVhs > 0.0) { float ln = floor(p.y * 240.0); p.x += (hs(vec2(ln, floor(uT * 24.0))) - 0.5) * 0.0016 + smoothstep(0.985, 1.0, sin(p.y * 7.0 + uT * 1.7)) * 0.006 * (hs(vec2(ln, uT)) - 0.3); }
   vec3 c = scene(p, j);
   vec2 ca = m * (uCA * (1.0 + 5.0 * r2) * 2.0);
   if (uCA > 0.0) { c.r = mix(c.r, texture(tS, p + ca).r, 0.85); c.b = mix(c.b, texture(tS, p - ca).b, 0.85); }
+  c += texture(tA, p).b * uSunC * uGlimt;
   // projektører i den kolde luft: lyset spreder sig i tågen mellem kameraet og det, man ser
   if (uLampN > 0.0) {
     vec3 ray = sted(p); float L = min(length(ray), 260.0); ray = normalize(ray); float s = 0.0;
@@ -291,7 +327,7 @@ void main(){
     vec2 q = (uv - uSun) * vec2(uAsp, 1.0); g += vec3(0.55, 0.75, 1.0) * exp(-abs(q.y) * 260.0) * exp(-abs(q.x) * 3.2) * 1.6;
     c += g * uSunC * uFlare * 0.045;
   }
-  c = neutral(max(c * uExp, 0.0));
+  c = toner(max(c * eksp(), 0.0));
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, uSat) * mix(uSh, uHi, smoothstep(0.08, 0.85, l));
   c = mix(c, c * c * (3.0 - 2.0 * c), clamp((uKon - 1.0) * 2.2, -0.4, 1.0));
@@ -299,13 +335,23 @@ void main(){
   if (uFish > 0.0) c *= 1.0 - uFish * smoothstep(0.62, 1.0, r2 / rc) * 0.96;
   c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   if (uVhs > 0.0) { vec3 q = c; q.rb = mix(c.rb, pow(max(vec2(texture(tB, p + vec2(0.004, 0.0)).r, texture(tB, p - vec2(0.003, 0.0)).b) * 0.0 + c.rb, 0.0), vec2(0.96)), 0.5); c = mix(q, vec3(l), 0.04) * (0.94 + 0.06 * sin(p.y * uRes.y * 1.4)); c += vec3(0.02, 0.0, 0.028); }
+  if (uBlok > 0.0) {
+    // Pakket video: farven gemmes groft, og hvor der næsten intet sker, bliver billedet til små felter
+    vec2 b = 8.0 * uRes.y / 1080.0 / uRes, o = (floor(p / b) + 0.5) * b, d = b * 0.25; vec3 q = 0.25 * (texture(tS, o + d).rgb + texture(tS, o - d).rgb + texture(tS, o + vec2(d.x, -d.y)).rgb + texture(tS, o + vec2(-d.x, d.y)).rgb);
+    q = toner(max((q + bl * uGlow) * eksp(), 0.0)); float ql = dot(q, vec3(0.2126, 0.7152, 0.0722)); q = mix(vec3(ql), q, uSat) * mix(uSh, uHi, smoothstep(0.08, 0.85, ql)); q = mix(q, q * q * (3.0 - 2.0 * q), clamp((uKon - 1.0) * 2.2, -0.4, 1.0)) * (1.0 - uVig * smoothstep(0.12, 0.95, r2)); q = 1.055 * pow(max(q, 1e-5), vec3(1.0 / 2.4)) - 0.055;
+    float a = dot(c, vec3(0.299, 0.587, 0.114)), e = dot(q, vec3(0.299, 0.587, 0.114)), f = a - e; vec3 fa = mix(c - a, (q - e) * min(a / max(e, 0.05), 1.0), 0.6 * uBlok); c = max(e + f * mix(1.0, smoothstep(0.0, 0.045, abs(f)), 0.75 * uBlok) + fa, 0.0);
+  }
 #ifdef EGEN
   c = clamp(look(c, uv, uT, uFart, uLuft), 0.0, 1.0);
 #endif
-  float k = hs(gl_FragCoord.xy + fract(uT * 7.13) * 911.0) - 0.5;
+  float k = hs(floor(gl_FragCoord.xy * mix(1.0, 760.0 / uRes.y, uBlok)) + floor(fract(uT * 7.13) * 911.0)) - 0.5;
   c += k * (uKorn * (1.0 - 0.6 * l) + 0.004);
   ud = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
+
+// Lysmåleren: billedets middellys på en logaritmisk skala. Den følger langsomt med, som et øje eller et kamera.
+const MAALER = `uniform sampler2D tS; uniform float uK, uFase;
+void main(){ float s = 0.0, w = 0.0; for (int y = 0; y < 8; y++) for (int x = 0; x < 12; x++) { vec2 p = (vec2(x, y) + fract(vec2(0.754877, 0.56984) * uFase + vec2(y, x) * 0.37)) / vec2(12.0, 8.0); float k = 0.35 + exp(-dot(p - 0.5, p - 0.5) * 6.0); s += k * log2(max(dot(min(texture(tS, p).rgb, vec3(16.0)), vec3(0.2126, 0.7152, 0.0722)), 1e-3)); w += k; } ud = vec4(s / w, 0.0, 0.0, uK); }`;
 
 export class Post {
   constructor(renderer) {
@@ -341,11 +387,26 @@ export class Post {
         uSz: new Vector2(),
         uOz: new Vector2(),
         uNul: 1,
-        uRytC: new Vector3(0, 0, -5),
-        uRytP: new Vector4(0, 1, 0, -9),
+        tA: null,
         uRytV: new Vector3(),
       }),
     );
+    // skygge i kroge
+    this.ao = 1; // 0 = fra
+    const P = { value: new Vector4(1, 1, 0.08, 14000) };
+    this.mDyb = pas(AO_DYB, { ...U({ tD: null }), uP: P });
+    this.mAo = pas(AO, { ...U({ tD: null, tL: null, uSz: new Vector2(), uFase: 0, uPix: 1, uR: 1.5 }), uP: P });
+    this.mAoRens = pas(AO_RENS, U({ tS: null }));
+    this.mAoPaa = pas(AO_PAA, { ...U({ tD: null, tO: null, tA: null, uK: 1 }), uP: P });
+    Object.assign(this.mAoPaa, {
+      blending: CustomBlending,
+      blendSrc: ZeroFactor,
+      blendDst: SrcColorFactor,
+      transparent: true,
+    });
+    // lysmåleren: ét punkt, som blandes lidt op for hvert billede
+    this.mMaaler = pas(MAALER, U({ tS: null, uK: 1, uFase: 0 }));
+    Object.assign(this.mMaaler, { blending: NormalBlending, transparent: true });
     this.ryt = new Vector3();
     this.mStr = pas(STRAALE, U({ tS: null, uSun: new Vector2(), uL: 1 }));
     this.u = U({
@@ -353,6 +414,12 @@ export class Post {
       tD: null,
       tB: null,
       tR: null,
+      tA: null,
+      tE: null,
+      uAgx: new Vector3(1.32, 1.22, 1.17),
+      uEks: new Vector3(-0.9, 0.5, 0.4),
+      uHvid: new Vector3(1, 1, 1),
+      uGlimt: 5,
       uInv: new Matrix4(),
       uPrev: new Matrix4(),
       uRes: new Vector2(),
@@ -373,6 +440,8 @@ export class Post {
       uRay: 0,
       uT: 0,
       uFish: 0,
+      uLinse: 0,
+      uBlok: 0,
       uVhs: 0,
       uFart: 0,
       uLuft: 0,
@@ -381,9 +450,7 @@ export class Post {
       uLamp: Array.from({ length: 8 }, () => new Vector4()),
       uLampN: 0,
       uCam: new Vector3(),
-      uRytC: new Vector3(0, 0, -5),
       uRytS: new Vector3(0.5, 0.5, 0.2),
-      uRytP: new Vector4(0, 1, 0, -9),
     });
     this.mFilm = pas(FILM, this.u, { SLOER: 1 });
     this.prev = new Matrix4();
@@ -422,8 +489,7 @@ export class Post {
   }
 
   #byg(w, h) {
-    this.hdr?.depthTexture?.dispose();
-    this.hdr?.dispose();
+    this.#slipScenen();
     const T = (a, b, o = {}) =>
       new WebGLRenderTarget(Math.max(1, a), Math.max(1, b), {
         type: UnsignedInt101111Type,
@@ -438,7 +504,34 @@ export class Post {
       b0 = Math.round(h * this.skala),
       d = new DepthTexture(a0, b0, UnsignedIntType);
     d.minFilter = d.magFilter = NearestFilter;
-    this.hdr = T(a0, b0, { depthBuffer: true, depthTexture: d });
+    this.hdr = T(a0, b0, { depthBuffer: true, depthTexture: d, count: 2 });
+    Object.assign(this.hdr.textures[1], { type: UnsignedByteType, format: RGBAFormat });
+    // samme billede uden dybde og ekstra lag, så skyggen i krogene kan ganges på bagefter
+    this.r.initRenderTarget(this.hdr);
+    this.lag = T(a0, b0);
+    this.lag.texture = this.hdr.textures[0];
+    this.r.initRenderTarget(this.lag);
+    this.r.info.memory.textures--; // three tæller det delte billede to gange
+    this.kroge = [0, 1].map(() =>
+      T((a0 + 1) >> 1, (b0 + 1) >> 1, {
+        type: HalfFloatType,
+        format: RGFormat,
+        minFilter: NearestFilter,
+        magFilter: NearestFilter,
+      }),
+    );
+    this.dyb = T(a0 >> 1, b0 >> 1, {
+      type: HalfFloatType,
+      format: RedFormat,
+      minFilter: LinearMipmapNearestFilter,
+      generateMipmaps: true,
+    });
+    this.maal ??= T(1, 1, {
+      type: HalfFloatType,
+      format: RGBAFormat,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
     this.brugt = this.skala;
     if (this.size.x === w && this.size.y === h && this.tid) return; // kun scenens størrelse er ændret
     this.tid?.forEach((t) => t.dispose());
@@ -454,11 +547,16 @@ export class Post {
     this.ray = [T(w >> 2, h >> 2), T(w >> 2, h >> 2)];
     this.size.set(w, h);
   }
-  free() {
+  #slipScenen() {
     this.hdr?.depthTexture?.dispose();
-    for (const t of [this.hdr, ...(this.tid ?? []), ...(this.ned ?? []), ...(this.op ?? []), ...(this.ray ?? [])])
+    for (const t of [this.lag, this.hdr, this.dyb, ...(this.kroge ?? [])]) t?.dispose();
+    this.hdr = this.lag = null;
+  }
+  free() {
+    this.#slipScenen();
+    for (const t of [this.maal, ...(this.tid ?? []), ...(this.ned ?? []), ...(this.op ?? []), ...(this.ray ?? [])])
       t?.dispose();
-    this.hdr = this.tid = null;
+    this.maal = this.tid = null;
   }
   #koer(m, til) {
     this.q.material = m;
@@ -475,6 +573,16 @@ export class Post {
       u = this.u;
     if (!this.hdr || this.size.x !== w || this.size.y !== h || this.brugt !== this.skala) this.#byg(w, h);
     camera.updateMatrixWorld();
+    // En krum linse forstørrer midten. Synsvinklen gøres større, så rytteren fylder det samme
+    const L = LOOKS[this.look] ?? LOOKS.rent,
+      k = this.styrke,
+      linse = Math.max((L.linse ?? 0) * k, this.linse ?? 0),
+      fov = camera.fov;
+    if (linse > 0) {
+      const rc = 0.25 * ((w / h) ** 2 + 1);
+      camera.fov = (360 / Math.PI) * Math.atan(Math.tan((fov * Math.PI) / 360) * (1 + linse * rc) ** 0.68);
+      camera.updateProjectionMatrix();
+    }
     // ---- bevægelse siden sidste billede, regnet i forhold til kameraet, så tallene holder langt nede ad bakken
     const vp = _n.multiplyMatrices(camera.projectionMatrix, _m.extractRotation(camera.matrixWorldInverse)),
       hop = this.prevPos.distanceTo(camera.position) > 4;
@@ -484,16 +592,16 @@ export class Post {
     this.prevPos.copy(camera.position);
     const q = this.mTid.uniforms;
     if (rytter) {
-      // hvor rytteren er: en kugle om kroppen, men kun det, der er over sneen
-      const [c, s, n] = rytter,
-        dist = u.uRytC.value.copy(c).sub(camera.position).length();
-      u.uRytP.value.set(n.x, n.y, n.z, _q.copy(s).sub(camera.position).dot(n));
+      // hvor rytteren er på skærmen, og hvor langt han har flyttet sig siden sidst
+      const c = rytter,
+        dist = c.distanceTo(camera.position);
       _q.copy(c).project(camera);
       u.uRytS.value.set(
         _q.x * 0.5 + 0.5,
         _q.y * 0.5 + 0.5,
         0.06 + 0.8 / Math.max(0.5, dist * Math.tan((camera.fov * Math.PI) / 360)),
       );
+      if (dist < 1.3) u.uRytS.value.set(0.5, 0.5, 9); // kameraet sidder på ham selv
       q.uRytV.value.copy(c).sub(this.ryt);
       if (q.uRytV.value.length() > 4) q.uRytV.value.set(0, 0, 0);
       this.ryt.copy(c);
@@ -512,20 +620,54 @@ export class Post {
     r.render(scene, camera);
     E[8] = e8;
     E[9] = e9;
+    const aux = this.hdr.textures[1];
+    if (this.ao > 0) {
+      // ---- skygge i kroge
+      const A = this.mAo.uniforms,
+        B = this.mAoPaa.uniforms;
+      A.uP.value.set(1 / E[0], 1 / E[5], camera.near, camera.far);
+      A.tD.value = B.tD.value = this.hdr.depthTexture;
+      A.uSz.value.set(a0, b0);
+      A.uPix.value = 0.5 * b0 * E[5];
+      A.uFase.value = this.n;
+      this.mDyb.uniforms.tD.value = this.hdr.depthTexture;
+      this.#koer(this.mDyb, this.dyb);
+      A.tL.value = this.dyb.texture;
+      this.#koer(this.mAo, this.kroge[0]);
+      this.mAoRens.uniforms.tS.value = this.kroge[0].texture;
+      this.#koer(this.mAoRens, this.kroge[1]);
+      B.tO.value = this.kroge[1].texture;
+      B.tA.value = aux;
+      B.uK.value = this.ao;
+      const auto = r.autoClear;
+      r.autoClear = false;
+      this.#koer(this.mAoPaa, this.lag);
+      r.autoClear = auto;
+    }
     // ---- udjævning over tid
     const [ny, gl0] = (this.tid = [this.tid[1], this.tid[0]]);
     q.tS.value = this.hdr.texture;
     q.tD.value = this.hdr.depthTexture;
+    q.tA.value = aux;
     q.tH.value = gl0.texture;
     q.uInv.value.copy(u.uInv.value);
     q.uPrev.value.copy(u.uPrev.value);
-    q.uRytC.value.copy(u.uRytC.value);
-    q.uRytP.value.copy(u.uRytP.value);
     q.uSz.value.set(a0, b0);
     q.uOz.value.set(w, h);
     q.uNul.value = hop || this.nul ? 1 : 0;
+    // ---- lysmåleren
+    const M = this.mMaaler.uniforms;
+    M.tS.value = ny.texture;
+    M.uFase.value = this.n;
+    M.uK.value = hop || this.nul ? 1 : 1 - Math.exp(-Math.max(dt, 0.004) * (LOOKS[this.look]?.maaler?.[2] ?? 1.6));
     this.nul = false;
     this.#koer(this.mTid, ny);
+    {
+      const auto = r.autoClear;
+      r.autoClear = false;
+      this.#koer(this.mMaaler, this.maal);
+      r.autoClear = auto;
+    }
     // ---- glød
     let kilde = ny.texture,
       sw = w,
@@ -575,11 +717,11 @@ export class Post {
     }
     u.uMB.value = hop || !(dt > 0) ? 0 : Math.min(1.6, (0.011 * this.sloer) / dt);
     // ---- film
-    const L = LOOKS[this.look] ?? LOOKS.rent,
-      k = this.styrke,
-      mix = (a, b) => a + (b - a) * k;
+    const mix = (a, b) => a + (b - a) * k;
     u.tS.value = ny.texture;
     u.tD.value = this.hdr.depthTexture;
+    u.tA.value = aux;
+    u.tE.value = this.maal.texture;
     u.tB.value = op.texture;
     u.tR.value = this.ray[0].texture;
     u.uRes.value.set(w, h);
@@ -587,6 +729,9 @@ export class Post {
     u.uSun.value.set(x, y);
     u.uSunC.value.set(...T.sun);
     u.uExp.value = T.exp;
+    // hvidbalancen: et kamera gør solens lys næsten hvidt, og så bliver skyggerne blå
+    const hv = T.hvid ?? 0;
+    u.uHvid.value.set(...T.sun.map((x) => x ** -hv));
     u.uGlow.value = (T.glow ?? 0.07) * (0.6 + 0.4 * k);
     u.uSat.value = mix(1, L.sat);
     u.uKon.value = mix(1, L.kon);
@@ -598,6 +743,15 @@ export class Post {
     u.uHalo.value = L.halo * k;
     u.uVhs.value = L.vhs ? k : 0;
     u.uFish.value = this.fish;
+    u.uLinse.value = linse;
+    u.uBlok.value = (L.blok ?? 0) * k;
+    u.uSkarp.value = mix(0.22, L.skarp ?? 0.22);
+    u.uAgx.value.z = 1.17 * mix(1, L.top ?? 1);
+    u.uEks.value.set(
+      mix(-0.9, L.eks ?? -0.9) + (T.lys ?? 0),
+      mix(0.5, L.maaler?.[0] ?? 0.5),
+      mix(0.4, L.maaler?.[1] ?? 0.4),
+    );
     u.uT.value = t % 1000;
     u.uFart.value = this.info.fart;
     u.uLuft.value = this.info.luft;
@@ -609,6 +763,10 @@ export class Post {
     u.uLampN.value = n;
     for (let i = 0; i < n; i++) u.uLamp.value[i].set(...lamper[i]);
     this.#koer(this.look === 'egen' && this.mEgen ? this.mEgen : this.mFilm, null);
+    if (linse > 0) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
   }
 }
 const halton = (i, b) => {

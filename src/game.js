@@ -1,4 +1,4 @@
-import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { NeutralToneMapping, PerspectiveCamera, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { PARK } from './core/baner.js';
 import { Sim, defaultRider } from './core/sim.js';
 import { GRABS, defaults } from './core/config.js';
@@ -30,8 +30,6 @@ export class Game {
     }));
     r.outputColorSpace = SRGBColorSpace;
     r.toneMapping = NeutralToneMapping;
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = PCFShadowMap;
     r.info.autoReset = false;
     this.maxPixels = save.pixels ?? (mobil ? 1.2e6 : 2560 * 1440);
     this.autoSkarp = save.autoSkarp ?? true;
@@ -40,6 +38,7 @@ export class Game {
     Object.assign(this.skarp, mobil ? { fart: 58, bund: 0.45 } : { fart: 80, bund: 0.6 });
     this.camera = new PerspectiveCamera(60, 1, 0.08, 14000);
     this.post = new Post(r);
+    if (mobil) this.post.ao = 0; // på en telefon går skyggerne i kroge ud over skarpheden, og de kan ikke ses på så lille en skærm
     Object.assign(this.post, save.film ?? {});
     this.egen = save.egen ?? '';
     if (this.egen) this.post.setEgen(this.egen);
@@ -51,10 +50,10 @@ export class Game {
     this.sim = new Sim(J, { map: this.map, rider: this.cfg[this.gear], tweaks: this.tw });
     if (mobil || r.capabilities.maxTextureSize < TRACK.H) smaaSpor();
     this.tracks = new Tracks();
-    this.snow = new SnowLook(this.tracks);
+    this.snow = new SnowLook(this.tracks, r, mobil);
     this.world = new World(r, this.sim.terrain, this.snow, mobil ? 2048 : 4096);
     this.view = new RiderView(this.world.scene, this.cfg[this.gear], this.look);
-    this.spray = new Spray(this.world.scene);
+    this.spray = new Spray(this.world.scene, this.snow.uniforms.uSnow.value);
     this.flakes = new Snowfall(this.world.scene);
     this.cam = new FollowCam(this.camera);
     this.cam.view = save.view ?? 'follow';
@@ -150,16 +149,19 @@ export class Game {
     const T = this.world.T;
     this.spray.u.uSun.value.copy(this.world.dir);
     this.spray.u.uS.value.set(...T.sun).multiplyScalar(T.night ? 0.25 : T.snow ? 0.1 : Math.min(2.4, T.si * 0.42));
-    this.spray.u.uC.value
-      .set(...T.sun)
-      .lerp(new Vector3(0.87, 0.95, 1.1), 0.9)
-      .multiplyScalar(T.night ? 0.42 : 1.0);
-    this.spray.u.uA.value
-      .set(...T.hor)
-      .lerp(new Vector3(0.78, 0.87, 1), 0.75)
-      .multiplyScalar(T.night ? 0.3 : 0.95);
+    // snerøg i solen er lige så lys som sneen under den, og på skyggesiden er den lidt mørkere og blå af himlen
+    const him = T.E ? T.env * Math.min(1, Math.sin((T.el * Math.PI) / 180) * 1.6 + 0.3) : 0.6,
+      A = (T.E ? [0.5, 0.62, 0.85] : T.hor).map((x) => x * him),
+      { uC, uA } = this.spray.u;
+    if (T.night) {
+      uC.value.set(0.56, 0.57, 0.58);
+      uA.value.set(0.3, 0.32, 0.36);
+    } else {
+      uC.value.set(...T.sun.map((x, i) => x * T.si * 0.155 + A[i]));
+      uA.value.set(...T.sun.map((x, i) => x * T.si * 0.075 + A[i]));
+    }
     this.tell('time', id);
-    this.flakes.u.uC.value.set(1, 1, 1).multiplyScalar(T.night ? 0.5 : 1);
+    this.flakes.u.uC.value.copy(uC.value);
   }
 
   /** Skift mellem ski og bræt eller nye mål. */
@@ -390,14 +392,6 @@ export class Game {
   }
 
   /** Tegner en tilstand. Bruges af både spil, replay og videoeksport. */
-  /** Rytterens midte, sneen under ham og dens hældning: så filmen ved, hvad der er rytter, og hvad der er bakke. */
-  #hvor(vis) {
-    const { x, z } = this.com,
-      y = vis(x, z);
-    _s.set(x, y, z);
-    _n.set(y - vis(x + 0.6, z), 0.6, y - vis(x, z + 0.6)).normalize();
-    return [this.com, _s, _n];
-  }
   draw(S, F, sdt, dt, camera = null) {
     const T = this.sim.terrain,
       w = this.wind(F[0]),
@@ -443,6 +437,7 @@ export class Game {
     this.view.head.visible = !(this.cam.view === 'head' && !camera && this.mode !== 'wardrobe');
     this.world.focus(this.com, this.frameN);
     this.world.update(F[0] + this.time * 0, this.tw.wind);
+    this.world.skov.naer(this.camera.position);
     this.flakes.update(this.time, this.camera.position, w, this.world.T.snow ? 1 : 0.05);
     this.tracks.flush(this.renderer);
     this.renderer.info.reset();
@@ -451,17 +446,16 @@ export class Game {
     P.info.fart = Math.hypot(F[FX.vx], F[FX.vy], F[FX.vz]) * 3.6;
     P.info.luft = F[FX.ground] ? 0 : F[FX.airT];
     P.fish = !camera && this.mode !== 'wardrobe' && this.cam.view === 'film' ? 1 : 0;
+    P.linse = !camera && this.mode !== 'wardrobe' && (this.cam.view === 'head' || this.cam.view === 'krop') ? 0.32 : 0;
     P.render(this.world.scene, this.camera, {
       T: this.world.T,
       sol: this.world.dir,
       dt: still ? 0 : dt,
       t: this.time,
       lamper: this.world.T.night ? this.world.lamper(this.camera.position) : null,
-      rytter: this.#hvor(vis),
+      rytter: this.com,
     });
   }
 }
-const _s = new Vector3(),
-  _n = new Vector3(),
-  _v = new Vector3(),
+const _v = new Vector3(),
   clampA = (x, m) => Math.max(-m, Math.min(m, x));

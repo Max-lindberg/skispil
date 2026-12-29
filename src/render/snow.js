@@ -11,6 +11,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { FLADE, bagSne } from './sneflade.js';
 
 /** Jævn støj, der gentager sig uden søm. */
 export function tileNoise(size, cells, seed = 1, oct = 4, gain = 0.5) {
@@ -186,18 +187,20 @@ export class Tracks {
   }
 }
 
-/** Fælles for alt sne: farve, bølger, præparerede riller, spor og glimt. */
+/** Fælles for alt sne: overfladens form (sneflade.js), spor, lyset inde i sneen og glimt. */
 export class SnowLook {
-  constructor(tracks) {
+  constructor(tracks, renderer, lille = false) {
+    const F = bagSne(renderer, lille);
     this.uniforms = {
       uSnow: { value: snowTexture() },
+      uPiste: { value: F.piste },
+      uPudder: { value: F.pudder },
+      uSpor: { value: F.spor },
       uTrack: { value: tracks.tex },
       uTrackSize: { value: new Vector2(TRACK.W * TRACK.CELL, TRACK.H * TRACK.CELL) },
       uHalf: { value: 44 },
       uSun: { value: new Vector3(0, 1, 0) },
       uGlint: { value: 1 },
-      uTint: { value: new Vector3(1, 1, 1) },
-      uDeep: { value: new Vector3(0.36, 0.56, 0.86) },
       uLamp: { value: 0 },
       uMast: { value: 7 }, // nummeret på det nederste par master
       uLampK: { value: 1 }, // dæmper lamperne på en smal piste
@@ -205,8 +208,8 @@ export class SnowLook {
   }
   /** ramp: hop og snekanter (egne mesh). dye: malede linjer i 'dye'-attributten. */
   material({ displace = false, dye = false } = {}) {
-    const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0 });
-    m.envMapIntensity = 1;
+    const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0 });
+    m.defines = { ...m.defines, EGEN_SOL: 1 }; // sneen har sin egen vej til skyggerne: sneSkygge()
     const U = this.uniforms;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
@@ -238,65 +241,68 @@ export class SnowLook {
           `#include <common>
           varying vec3 vW; varying vec3 vNW;
           ${dye ? 'varying float vDye;' : ''}
-          uniform sampler2D uSnow, uTrack; uniform vec2 uTrackSize; uniform float uHalf, uGlint, uLamp, uMast, uLampK; uniform vec3 uSun, uTint, uDeep;
+          uniform sampler2D uSnow, uTrack, uPiste, uPudder, uSpor; uniform vec2 uTrackSize; uniform float uHalf, uGlint, uLamp, uMast, uLampK; uniform vec3 uSun;
           float trk(vec2 p){ return (texture2D(uTrack, p / uTrackSize).r * 255.0 - 24.0) * 0.0018; }
-          float gTrack; float gSpark; float gPow;`,
+          vec3 h33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+          float gTrack, gPow, gKorn; vec2 gH; vec3 gNs;
+          // Glimt: små krystalflader, der hver vender sin vej. En af dem spejler solen, når den står præcis rigtigt, og slukker igen, når man kører forbi.
+          float glimt(vec2 p, vec3 n, vec3 H, float px){
+            float l = log2(max(px * 1.5, 0.0024) / 0.0024), li = floor(l), f = l - li, s = 0.0;
+            for (int k = 0; k < 2; k++) { float c = 0.0024 * exp2(li + float(k)); vec2 q = p / c, i = floor(q); vec3 r = h33(vec3(i, li + float(k) + 1.0)), o = h33(vec3(i.yx, li + float(k) + 9.0)); vec3 m = normalize(n * 0.55 + (r - 0.5) * 1.7); float a = dot(m, H);
+              s += smoothstep(0.9955, 0.9995, a) * (0.15 + 1.6 * o.z * o.z * o.z) * smoothstep(0.42, 0.12, length(fract(q) - 0.3 - 0.4 * o.xy)) * (k == 0 ? 1.0 - f : f); }
+            return s;
+          }`,
         )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          float dist = length(cameraPosition - vW);
-          vec4 sA = texture2D(uSnow, vW.xz * 0.021), sB = texture2D(uSnow, vW.xz * 0.23), sC = texture2D(uSnow, vW.xz * 1.9 + sB.rg * 0.3);
-          float ax = abs(vW.x + (sA.b - 0.5) * 3.0);
-          gPow = smoothstep(uHalf - 1.0, uHalf + 5.0, ax);
-          float d0 = trk(vW.xz);
-          gTrack = d0;
-          vec3 alb = mix(vec3(0.905, 0.93, 0.965), vec3(0.945, 0.96, 0.985), gPow);
-          alb *= 0.965 + 0.07 * (sA.b - 0.5) + 0.05 * (sB.b - 0.5);
-          // dybe spor bliver blå, fordi lyset har rejst gennem sneen
-          alb = mix(alb, alb * mix(vec3(1.0), uDeep, 0.6), clamp(d0 * 3.2, 0.0, 0.75));
-          alb *= uTint;
-          ${dye ? 'alb = mix(alb, vDye > 1.5 ? vec3(0.90, 0.16, 0.36) : vec3(0.05, 0.33, 0.80), clamp(vDye > 1.5 ? vDye - 1.0 : vDye, 0.0, 1.0) * 0.72);' : ''}
+          float dist = length(cameraPosition - vW), px = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));
+          vec2 P = vW.xz; vec4 sA = texture2D(uSnow, P * 0.021), sB = texture2D(uSnow, P * 0.23);
+          gPow = smoothstep(uHalf - 1.0, uHalf + 5.0, abs(P.x + (sA.b - 0.5) * 3.0));
+          float stejl = smoothstep(0.90, 0.74, normalize(vNW).y), flad = (1.0 - gPow) * (1.0 - stejl), d0 = trk(P); gTrack = d0;
+          // Pistemaskinen kører i baner på 5,2 m. Hver anden kører den anden vej, og der ligger en lille vold, hvor to baner mødes
+          float bane = (P.x + (sA.g - 0.5) * 0.35) / 5.2, nr = floor(bane), fb0 = fract(bane) - 0.5, vej = mod(nr, 2.0) * 2.0 - 1.0; vec2 q1 = vec2(P.x + nr * 0.37, P.y * vej + nr * 1.71) / ${FLADE.piste.toFixed(1)};
+          vec2 Px = dFdx(P), Py = dFdy(P); vec4 d1 = vec4(0.5, 0.5, 0.62, 0.0), d2 = d1, d3 = texture2D(uSpor, vec2(P.x, P.y) / ${FLADE.spor.toFixed(1)}); float ko = 0.5 - abs(fb0), vold = exp(-ko * ko * 700.0) * flad, urort = clamp(1.0 - d0 * 45.0, 0.0, 1.0);
+          if (flad > 0.003) { d1 = textureGrad(uPiste, q1, Px * vec2(1.0, vej) / ${FLADE.piste.toFixed(1)}, Py * vec2(1.0, vej) / ${FLADE.piste.toFixed(1)}); d1.g = (d1.g - 0.5) * vej + 0.5; }
+          if (${dye ? 'true' : 'flad < 0.997 || urort < 0.99'}) d2 = textureGrad(uPudder, (P + (sA.rg - 0.5) * 1.5) / ${FLADE.pudder.toFixed(1)}, Px / ${FLADE.pudder.toFixed(1)}, Py / ${FLADE.pudder.toFixed(1)});
+          gH = (d1.rg * 2.0 - 1.0) * flad * urort * 1.05 + (d2.rg * 2.0 - 1.0) * (gPow * 1.15 + stejl * 0.55 + (1.0 - urort) * 0.35) + (d3.rg * 2.0 - 1.0) * mix(0.85, 1.25, gPow) * (1.0 - stejl) * urort;
+          gH.x += sign(fb0) * ko * vold * 10.0 * urort; gH += (sA.rg - 0.5) * mix(0.24, 0.42, gPow) + (sB.rg - 0.5) * mix(0.20, 0.36, max(gPow, stejl * 0.7));
+          float dyb = mix(d1.b * flad + 0.62 * (1.0 - flad), d2.b, max(gPow, stejl)); // riller og huller ligger lavere og får mindre lys
+          vec3 alb = mix(vec3(0.915, 0.925, 0.94), vec3(0.94, 0.945, 0.955), gPow); alb *= 0.975 + 0.05 * (sA.b - 0.5) + 0.04 * (sB.b - 0.5) + flad * vej * 0.008;
+          alb *= mix(vec3(1.0), vec3(0.78, 0.86, 0.95), smoothstep(0.60, 0.42, dyb) * 0.75);
+          alb = mix(alb, alb * vec3(0.72, 0.84, 0.97), clamp(d0 * 3.0, 0.0, 0.7)); // i dybe spor har lyset rejst gennem sneen og er blevet blåt
+          ${
+            dye
+              ? `float mal = clamp(vDye > 1.5 ? vDye - 1.0 : vDye, 0.0, 1.0); mal = smoothstep(0.08, 0.62, mal - (1.0 - mal) * (d2.b - 0.35) * 1.4 - (sB.b - 0.5) * 0.35) * (0.72 + 0.28 * smoothstep(0.35, 0.65, dyb)) * smoothstep(0.04, 0.3, vDye);
+          alb = mix(alb, vDye > 1.5 ? vec3(0.82, 0.10, 0.24) : vec3(0.03, 0.20, 0.62), mal * 0.80);`
+              : ''
+          }
           diffuseColor.rgb = alb;`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.55, 0.72, gPow); roughnessFactor = mix(roughnessFactor, 0.42, clamp(gTrack * 30.0, 0.0, 1.0) * (1.0 - gPow));',
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
           {
-            vec3 nW = normalize(vNW);
-            float px = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));
-            vec2 g = (sA.rg - 0.5) * 0.35 * gPow + (sB.rg - 0.5) * mix(0.16, 0.34, gPow) + (sC.rg - 0.5) * 0.22 * exp(-dist * 0.07);
-            // præpareret piste: fine riller i kørselsretningen
-            float rl = 6.2831853 / 0.075, cord = (1.0 - gPow) * clamp(0.030 / max(px, 1e-4) - 0.55, 0.0, 1.0) * smoothstep(0.93, 0.985, nW.y + 0.055);
-            g.x += cos(vW.x * rl) * 0.13 * cord * clamp(1.0 - d0 * 60.0, 0.0, 1.0);
-            // spor
-            float e = max(0.034, px), k = clamp(1.35 - px * 7.0, 0.0, 1.0);
-            if (k > 0.0) {
-              vec2 tg = vec2(trk(vW.xz + vec2(e, 0.)) - trk(vW.xz - vec2(e, 0.)), trk(vW.xz + vec2(0., e)) - trk(vW.xz - vec2(0., e))) / (2.0 * e);
-              g -= clamp(tg, -1.6, 1.6) * -1.0 * k * 0.85 * -1.0;
-            }
-            vec3 n2 = normalize(nW + vec3(-g.x, 0.0, -g.y) * -1.0);
-            normal = normalize((viewMatrix * vec4(n2, 0.0)).xyz);
-            // glimt: enkelte krystaller spejler solen
-            vec3 V = normalize(cameraPosition - vW), Hh = normalize(V + uSun);
-            vec4 q1 = texture2D(uSnow, vW.xz * 3.1), q2 = texture2D(uSnow, vW.zx * 2.3 + 0.37);
-            vec3 nn = normalize(n2 + (vec3(q1.a, q2.a, q1.g) - 0.5) * 1.15);
-            float sp = pow(max(dot(nn, Hh), 0.0), 520.0);
-            gSpark = sp * uGlint * exp(-dist * 0.035) * 7.0;
+            vec3 nW = normalize(vNW); float e = max(0.034, px), k = clamp(1.35 - px * 7.0, 0.0, 1.0); vec2 g = gH;
+            if (k > 0.0) { vec2 tg = vec2(trk(P + vec2(e, 0.)) - trk(P - vec2(e, 0.)), trk(P + vec2(0., e)) - trk(P - vec2(0., e))) / (2.0 * e); g -= clamp(tg, -1.8, 1.8) * k; }
+            gNs = normalize(nW - vec3(g.x, 0.0, g.y) * (faceDirection < 0.0 ? 0.0 : 1.0)); normal = normalize((viewMatrix * vec4(gNs, 0.0)).xyz) * faceDirection;
+            gSol = sneSkygge(vW, nW, dist);
+            gKorn = dist < 48.0 && max(gSol, uLamp) > 0.02 ? glimt(P, gNs, normalize(normalize(cameraPosition - vW) + uSun), px) * uGlint * smoothstep(48.0, 20.0, dist) : 0.0;
           }`,
-        )
-        .replace(
-          '#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>
-          `,
         )
         .replace(
           '#include <lights_fragment_end>',
           `#include <lights_fragment_end>
           {
-            // lys, der spreder sig inde i sneen: blødere overgang til skygge
-            float w = dot(normal, normalize((viewMatrix * vec4(uSun, 0.0)).xyz));
-            reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.10, 0.13, 0.17) * smoothstep(-0.5, 0.35, w);
+            // Lys, der spreder sig inde i sneen: det siver rundt om små kanter og ind i skyggen, og det blå når længst
+            float w = dot(gNs, uSun); vec3 om = clamp((w + vec3(0.18, 0.24, 0.34)) / (1.0 + vec3(0.18, 0.24, 0.34)), 0.0, 1.0) - clamp(w, 0.0, 1.0);
+            #if NUM_DIR_LIGHTS > 0
+            reflectedLight.directDiffuse += directionalLights[0].color * gSol * om * diffuseColor.rgb * RECIPROCAL_PI * 0.85;
+            #endif
             if (uLamp > 0.5) {
               // lyskegler fra masterne langs pisten (hver 60 m på begge sider)
               float s = -vW.z, k = clamp(floor((s - 20.0) / 60.0 + 0.5), 0.0, uMast), L = 0.0;
@@ -305,11 +311,11 @@ export class SnowLook {
                 d.x += (q == 0 ? -1.0 : 1.0) * 17.0; d.y -= 4.0; L += exp(-dot(d * vec2(0.034, 0.045), d * vec2(0.034, 0.045)));
               }
               float nl = 0.55 + 0.45 * clamp(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.25, 0.0)).xyz)), 0.0, 1.0);
-              reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.93, 0.80) * L * uLampK * 0.30 * nl;
+              reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.955, 0.88) * L * uLampK * 0.30 * nl;
             }
-            reflectedLight.directSpecular += vec3(gSpark) * step(0.001, reflectedLight.directDiffuse.r);
           }`,
-        );
+        )
+        .replace('#include <fog_fragment>', '#include <fog_fragment>\nGLIMT = gKorn * max(gSol, uLamp);');
     };
     m.customProgramCacheKey = () => `sne-${displace}-${dye}`;
     return m;

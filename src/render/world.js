@@ -6,7 +6,6 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
@@ -30,108 +29,94 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DU, SKRAENT, kantH, kantV, side, sted } from '../core/former.js';
 import { clamp, fbm, lerp, makeNoise, smooth } from '../core/math.js';
-import { Himmel, LUFT, luft } from './himmel.js';
+import { Fjeld } from './fjeld.js';
+import { Himmel, LUFT, luft, solfarve } from './himmel.js';
+import { liftmast, liftstol, lysmast, slidt } from './lift.js';
 import { krabbe } from './logo.js';
+import { Skov } from './skov.js';
+import { Skygger } from './skygge.js';
 
 /**
  * Lysstemninger. az = solens retning (90 = lige frem ned ad bakken, 180 = til venstre), el = højde.
- * skyer/skyBase/skyTyk/skyLys/slør: skydækket. dis/luftG/luftD: hvor meget luften lyser og dækker. glow/straal/flare: filmen (post.js).
+ * E = solens styrke uden for atmosfæren. Så regnes solens og himlens farver ud (himmel.js), og mie er, hvor diset luften er. Uden E er farverne valgt i hånden (nat og snevejr).
+ * hvid = hvidbalance (0-1), lys = hvor lyst kameraet stiller sig ind (i blændetrin). skyer/skyBase/skyTyk/slør: skydækket. dis = hvor hurtigt fjeldene forsvinder i det fjerne, [blåt, hvidt]. glow/straal/flare/exp: filmen (post.js).
  */
 export const TIMES = {
   formiddag: {
     navn: 'Morning',
-    az: 147,
-    el: 30,
-    sun: [1.0, 0.9, 0.75],
-    si: 4.4,
-    top: [0.022, 0.125, 0.48],
-    hor: [0.43, 0.65, 0.95],
-    fog: [0.42, 0.62, 0.92],
-    env: 0.58,
-    exp: 0.9,
+    az: 142,
+    el: 23,
+    E: 11,
+    mie: 0.7,
+    env: 0.55,
+    exp: 1.05,
+    hvid: 0.85,
     glint: 1,
-    skyer: 0.37,
-    skyBase: 1.5,
-    skyTyk: 1.7,
-    skyLys: 1.15,
-    skyNed: 0.2,
+    skyer: 0.3,
+    skyBase: 1.6,
+    skyTyk: 2.2,
     skySeed: 3.7,
-    slør: 0.4,
-    dis: 0.3,
-    luftG: 0.3,
-    luftD: 0.00015,
-    straal: 0.35,
-    glow: 0.07,
+    slør: 0.6,
+    luftD: [0.00009, 0.00004],
+    straal: 0.3,
+    glow: 0.05,
   },
   middag: {
     navn: 'Midday sun',
     az: 150,
-    el: 54,
-    sun: [1.0, 0.96, 0.88],
-    si: 3.9,
-    top: [0.018, 0.115, 0.47],
-    hor: [0.42, 0.66, 0.96],
-    fog: [0.42, 0.64, 0.94],
-    env: 0.58,
-    exp: 0.86,
+    el: 50,
+    E: 10,
+    mie: 0.5,
+    env: 0.55,
+    exp: 0.8,
+    hvid: 0.85,
     glint: 1.2,
-    skyer: 0.31,
-    skyBase: 1.8,
+    skyer: 0.05,
+    skyBase: 2.0,
     skyTyk: 1.3,
-    skyLys: 1.15,
-    skyNed: 0.24,
     skySeed: 11.2,
-    slør: 0.25,
-    dis: 0.2,
-    luftG: 0.2,
-    luftD: 0.00013,
-    straal: 0.25,
-    glow: 0.065,
+    slør: 0.3,
+    luftD: [0.00008, 0.00003],
+    straal: 0.2,
+    glow: 0.045,
   },
   solnedgang: {
     navn: 'Sunset',
-    az: 122,
-    el: 8.5,
-    sun: [1.0, 0.65, 0.4],
-    si: 5.4,
-    top: [0.075, 0.17, 0.5],
-    hor: [0.76, 0.47, 0.4],
-    fog: [0.5, 0.38, 0.5],
-    env: 0.72,
-    exp: 0.95,
+    az: 110,
+    el: 3.6,
+    E: 22,
+    mie: 1.8,
+    env: 0.8,
+    exp: 0.5,
+    lys: -0.42,
+    hvid: 0.3,
     glint: 0.8,
-    skyer: 0.36,
-    skyBase: 2.0,
+    skyer: 0.34,
+    skyBase: 2.2,
     skyTyk: 1.2,
-    skyLys: 1.0,
-    skyNed: 0.1,
-    skySeed: 6.1,
-    slør: 0.6,
-    dis: 0.85,
-    baelte: [0.26, 0.1, 0.16],
-    luftG: 0.6,
-    luftD: 0.00018,
-    straal: 0.7,
-    glow: 0.09,
+    skySeed: 17.9,
+    slør: 0.35,
+    luftD: [0.0001, 0.00007],
+    straal: 0.6,
+    glow: 0.08,
   },
   overskyet: {
     navn: 'Snowfall',
     az: 190,
     el: 44,
     sun: [0.86, 0.91, 1.0],
-    si: 1.0,
-    top: [0.56, 0.62, 0.7],
-    hor: [0.74, 0.79, 0.85],
-    fog: [0.74, 0.79, 0.85],
+    si: 1.4,
+    top: [0.42, 0.5, 0.62],
+    hor: [0.62, 0.69, 0.78],
     env: 1.0,
-    exp: 1.0,
+    exp: 1.1,
+    lys: -0.55,
     glint: 0.2,
-    luftD: 0.0034,
+    luftD: [0, 0.0027],
     snow: 1,
     skyer: 0,
-    slør: 0.5,
+    slør: 0,
     dis: 0.05,
-    luftG: 0.05,
     glow: 0.05,
   },
   nat: {
@@ -139,27 +124,34 @@ export const TIMES = {
     az: 118,
     el: 33,
     sun: [0.55, 0.7, 1.0],
-    si: 0.5,
+    si: 1.0,
     top: [0.004, 0.009, 0.032],
     hor: [0.02, 0.036, 0.085],
-    fog: [0.012, 0.022, 0.055],
-    env: 0.55,
-    exp: 1.25,
+    env: 1.05,
+    exp: 0.85,
+    lys: -2.1,
     glint: 1.2,
     night: 1,
-    skyer: 0.34,
+    skyer: 0.1,
     skyBase: 1.9,
     skyTyk: 1.0,
-    skyLys: 0.1,
+    skyLys: 0.05,
+    skyNed: 0.1,
     skySeed: 21.4,
     slør: 0,
     dis: 0.1,
     nord: 1,
-    luftG: 0.05,
-    luftD: 0.0002,
+    luftD: [0.0001, 0.0001],
     glow: 0.11,
   },
 };
+for (const T of Object.values(TIMES))
+  if (T.E) {
+    const c = solfarve(T.el, T.mie),
+      m = Math.max(...c);
+    T.sun = c.map((x) => x / m);
+    T.si = T.E * m;
+  }
 
 const V = (x, y, z) => new Vector3(x, y, z);
 
@@ -172,20 +164,14 @@ export class World {
     this.scene = new Scene();
     this.scene.fog = new FogExp2(0xffffff, 0.00024);
     this.sun = new DirectionalLight(0xffffff, 3);
-    this.sun.castShadow = true;
-    const sh = this.sun.shadow;
-    sh.mapSize.set(skygge, skygge);
-    Object.assign(sh.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 190 });
-    sh.bias = -0.00025;
-    sh.normalBias = 0.03;
-    sh.radius = 2.2;
     this.scene.add(this.sun, this.sun.target);
-    this.himmel = new Himmel(renderer);
+    this.skygger = new Skygger(renderer, this.scene, skygge);
+    this.himmel = new Himmel(renderer, skygge < 4096);
     this.sky = this.himmel.mesh;
     this.scene.add(this.sky);
     // projektører: de to nærmeste master lyser på rytteren, resten males på sneen i snow.js
     this.spots = [0, 1].map(() => {
-      const s = new SpotLight(0xfff1d8, 0, 95, 1.05, 0.9, 1.6);
+      const s = new SpotLight(0xfff6ea, 0, 95, 1.05, 0.9, 1.6);
       s.visible = false;
       this.scene.add(s, s.target);
       return s;
@@ -193,7 +179,9 @@ export class World {
     this.course = new Group();
     this.scene.add(this.course);
     this.mSnow = snow.material({ displace: true });
-    this.mFar = this.#farMaterial();
+    this.fjeld = new Fjeld(renderer, this.himmel, snow.uniforms.uSnow.value, skygge < 4096);
+    this.skov = new Skov(renderer, this.fjeld, skygge < 4096);
+    this.scene.add(this.fjeld.net, this.skov.gruppe);
     this.mRamp = snow.material({ dye: true });
     this.mRamp.side = DoubleSide;
     this.mLine = snow.material({ dye: true });
@@ -208,15 +196,15 @@ export class World {
     const a = (T.az * Math.PI) / 180,
       e = (T.el * Math.PI) / 180;
     this.dir = V(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e)).normalize();
+    this.sun.position.copy(this.dir);
+    this.skygger.sol(this.dir);
     this.sun.color.setRGB(...T.sun);
     this.sun.intensity = T.si;
     this.himmel.setTime(T, this.dir);
-    this.scene.fog.color.setRGB(...T.fog);
-    this.scene.fog.density = T.luftD;
+    if (this.farY) this.fjeld.sol();
+    LUFT.uLBeta.value.set(0.43, 1, 2.44).multiplyScalar(T.luftD[0]).addScalar(T.luftD[1]);
     LUFT.uLSol.value.copy(this.dir);
-    LUFT.uLSolC.value.set(...T.sun);
-    LUFT.uLTop.value.set(...T.top);
-    LUFT.uLG.value = T.luftG;
+    LUFT.uLSolC.value.set(...T.sun).multiplyScalar(T.si);
     LUFT.uLH.value = this.terrain.base(0, 300);
     this.snow.uniforms.uSun.value.copy(this.dir);
     this.snow.uniforms.uGlint.value = T.glint;
@@ -234,8 +222,8 @@ export class World {
             c: {
               value: new Color()
                 .setRGB(...T.sun)
-                .multiplyScalar(T.si * 0.16 * Math.max(0.3, Math.sin(e)))
-                .add(new Color().setRGB(...T.hor).multiplyScalar(0.34)),
+                .multiplyScalar(T.si * (T.E ? 0.2 : 0.16) * Math.max(T.E ? 0.02 : 0.3, Math.sin(e)))
+                .add(new Color().setRGB(...(T.hor ?? [0.12, 0.2, 0.36])).multiplyScalar(0.34)),
             },
           },
           vertexShader:
@@ -293,11 +281,20 @@ export class World {
     for (const o of T.map.objects) if (o.type === 'tryk') this.#sneTryk(o);
     for (const k of T.knaek) if (k.o?.type === 'knaek') this.#bakkeknaek(k);
     for (const r of T.rails) this.#rail(r);
-    this.#trees();
-    this.#forest();
+    this.skov.plant(T, this.noise);
     this.#props();
     this.#gridAll();
-    this.scene.traverse((o) => [].concat(o.material ?? []).forEach(luft));
+    this.scene.traverse((o) => [].concat(o.material ?? []).forEach((m) => luft(m)));
+    // skyggekortet over hele banen: pisten, skoven langs den og liften
+    const P = [];
+    for (let s = -20; s <= T.len + 30; s += 10)
+      for (const x of [-1, -0.5, 0, 0.5, 1]) {
+        const X = x * Math.max(T.half + 58, 128),
+          y = T.base(X, s);
+        P.push(V(X, y - 2, -s), V(X, y + 15, -s));
+      }
+    this.skygger.bane(this.course, P, [this.mSnow, this.mRamp], [-T.half - 22, T.half + 22, -(T.len + 70), 30]);
+    for (const m of this.skov.skygger) this.skygger.med(m);
   }
 
   /** Synlig sne, inkl. pudder. Hoppenes ramper og de skulpterede former er egne mesh. */
@@ -387,6 +384,10 @@ export class World {
     old.j = j;
     old.used = 0;
     this.chunks.set(key, old);
+    if (lod === 0) {
+      this.skygger.med(m);
+      this.skygger.naerGammel = true;
+    }
     return m;
   }
 
@@ -433,20 +434,7 @@ export class World {
         q.target.updateMatrixWorld();
       });
     }
-    // solen følger med, i hele skyggepunkter så skyggen ikke flimrer
-    const s = this.sun,
-      t = _t.copy(p);
-    t.z -= 5;
-    const tex = 52 / 4096,
-      r = _r.set(0, 1, 0).cross(this.dir).normalize(),
-      u = _u.copy(this.dir).cross(r).normalize();
-    const a = Math.round(t.dot(r) / tex) * tex,
-      b = Math.round(t.dot(u) / tex) * tex,
-      c = t.dot(this.dir);
-    t.copy(r).multiplyScalar(a).addScaledVector(u, b).addScaledVector(this.dir, c);
-    s.target.position.copy(t);
-    s.position.copy(t).addScaledVector(this.dir, 90);
-    s.target.updateMatrixWorld();
+    this.skygger.foelg(p);
   }
 
   #ramp(k, dye) {
@@ -1036,9 +1024,14 @@ export class World {
 
   #rail(r) {
     if (r.rampK) this.#ramp(r.rampK, true);
-    const steel = (this.mSteel ??= new MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.95, roughness: 0.26 })),
-      paint = (this.mPaint ??= [0x111418, 0xd7263d, 0xf4a300, 0x1f6feb, 0x18a558].map(
-        (c) => new MeshStandardMaterial({ color: c, metalness: 0.25, roughness: 0.42 }),
+    const st = this.snow.uniforms.uSnow.value,
+      steel = (this.mSteel ??= slidt(
+        new MeshStandardMaterial({ color: 0xa9b1ba, metalness: 0.95, roughness: 0.34 }),
+        st,
+        { slid: 0.7, rim: 0.25 },
+      )),
+      paint = (this.mPaint ??= [0x111418, 0xd7263d, 0xf4a300, 0x1f6feb, 0x18a558].map((c) =>
+        slidt(new MeshStandardMaterial({ color: c, metalness: 0.15, roughness: 0.46 }), st, { slid: 0.55 }),
       )),
       col = paint[this.terrain.rails.indexOf(r) % paint.length],
       up = V(0, 1, 0),
@@ -1202,8 +1195,16 @@ export class World {
     }
     const bue = r.o.shape === 'rainbow' && r.o.v; // parkens store regnbue er helt sort
     const lang = r.o.shape === 'long';
-    if (bue || lang) this.mSort ??= new MeshStandardMaterial({ color: 0x090a0c, metalness: 0.35, roughness: 0.34 });
-    if (lang) this.mOrange ??= new MeshStandardMaterial({ color: 0xff4412, metalness: 0.2, roughness: 0.36 });
+    if (bue || lang)
+      this.mSort ??= slidt(new MeshStandardMaterial({ color: 0x0c0d10, metalness: 0.2, roughness: 0.42 }), st, {
+        slid: 0.8,
+        rim: 0.35,
+      });
+    if (lang)
+      this.mOrange ??= slidt(new MeshStandardMaterial({ color: 0xf03c0c, metalness: 0.1, roughness: 0.4 }), st, {
+        slid: 1,
+        rim: 0.3,
+      });
     for (const [l, m] of [
       [geoS, bue ? this.mSort : lang ? this.mOrange : steel],
       [geoP, bue || lang ? this.mSort : col],
@@ -1213,68 +1214,6 @@ export class World {
       o.castShadow = o.receiveShadow = true;
       this.course.add(o);
     }
-  }
-
-  // ------------------------------------------------------------------ skov
-  #trees() {
-    const T = this.terrain,
-      kinds = [0, 1, 2].map((i) => treeGeometry(i, 9, 9)),
-      far = [0, 1, 2].map((i) => treeGeometry(i, 6, 5)),
-      mat = (this.mTree ??= treeMaterial()),
-      B = new Map();
-    for (const t of T.trees) {
-      const key = `${t.near ? 'n' : 'f'}${t.kind}|${Math.floor(t.s / 130)}|${t.x < 0 ? 0 : 1}`;
-      if (!B.has(key)) B.set(key, []);
-      B.get(key).push([t.x, t.s, t.h, t.rot]);
-    }
-    const M = new Matrix4(),
-      q = new Quaternion(),
-      e = V(0, 0, 0),
-      sc = V(1, 1, 1);
-    for (const [key, L] of B) {
-      const near = key[0] === 'n',
-        k = +key[1],
-        im = new InstancedMesh((near ? kinds : far)[k], mat, L.length);
-      L.forEach(([x, s, h, a], i) => {
-        e.set(x, T.base(x, s) + T.powder(x, -s) * 0.5 - 0.15, -s);
-        q.setFromAxisAngle(_u.set(0, 1, 0), a);
-        sc.set(h * 0.95, h, h * 0.95);
-        im.setMatrixAt(i, M.compose(e, q, sc));
-      });
-      im.castShadow = near;
-      im.receiveShadow = false;
-      im.computeBoundingSphere();
-      this.course.add(im);
-    }
-  }
-
-  /** Skoven fortsætter op ad fjeldsiderne: 3.500 enkle graner. */
-  #forest() {
-    const T = this.terrain,
-      rng = mulberry(4242),
-      g = treeGeometry(1, 3, 3),
-      n = this.noise,
-      L = [];
-    for (let i = 0; i < 26000 && L.length < 3500; i++) {
-      const a = rng() * 6.283,
-        R = 175 + rng() ** 1.4 * 760,
-        x = Math.sin(a) * R,
-        z = -(T.len - 20) / 2 + (Math.cos(a) * R * 1.45 * T.len) / 540;
-      if (Math.abs(x) < 172 && z > -(T.len + 75) && z < 45) continue;
-      const y = this.farY(x, z),
-        sl = Math.abs(this.farY(x + 6, z) - y) + Math.abs(this.farY(x, z + 6) - y);
-      if (sl > 6.5 || y > 175) continue;
-      if (n(x * 0.008, z * 0.008) * 0.7 + n(x * 0.03, z * 0.03) * 0.4 + 0.42 < rng() * 0.8) continue;
-      L.push([x, y - 0.8, z, 8 + rng() * 8, rng() * 6]);
-    }
-    const im = new InstancedMesh(g, this.mTree, L.length),
-      M = new Matrix4(),
-      q = new Quaternion();
-    L.forEach(([x, y, z, h, a], i) =>
-      im.setMatrixAt(i, M.compose(V(x, y, z), q.setFromAxisAngle(_u.set(0, 1, 0), a), V(h * 1.05, h, h * 1.05))),
-    );
-    im.frustumCulled = false;
-    this.course.add(im);
   }
 
   // ------------------------------------------------------------------ hegn, flag, skilte, lamper
@@ -1357,12 +1296,19 @@ export class World {
     const lx = T.half + 21,
       tw = [];
     for (let s = -20; s < T.len; s += 62) tw.push([lx, T.base(lx, s) + 0.4, -s]);
-    const lift = [];
-    for (const [x, y2, z] of tw) {
-      const c = new CylinderGeometry(0.17, 0.26, 10.5, 10).translate(x, y2 + 5, z),
-        t = new BoxGeometry(5.2, 0.26, 0.3).translate(x, y2 + 10.2, z);
-      lift.push(c, t);
-    }
+    const st = this.snow.uniforms.uSnow.value,
+      metal = (this.mGalv ??= slidt(
+        new MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.55 }),
+        st,
+        { slid: 0.12, rim: 0.7 },
+      )),
+      lift = [],
+      M2 = new Matrix4(),
+      ma = new InstancedMesh(liftmast(), metal, tw.length);
+    tw.forEach(([x, y2, z], i) => ma.setMatrixAt(i, M2.makeTranslation(x, y2, z)));
+    ma.castShadow = ma.receiveShadow = true;
+    ma.computeBoundingSphere();
+    G.add(ma);
     for (let i = 0; i < tw.length - 1; i++)
       for (const o of [-2.4, 2.4]) {
         const A = V(tw[i][0] + o, tw[i][1] + 10.4, tw[i][2]),
@@ -1377,13 +1323,15 @@ export class World {
     lm.castShadow = true;
     G.add(lm);
     // stole
-    const seat = mergeGeometries([
-      new BoxGeometry(1.9, 0.09, 0.5).translate(0, -2.5, 0),
-      new BoxGeometry(1.9, 0.55, 0.07).translate(0, -2.2, 0.26),
-      new BoxGeometry(0.06, 2.3, 0.06).translate(0, -1.15, 0.3),
-      new BoxGeometry(1.9, 0.05, 0.05).translate(0, -2.05, -0.3),
-    ]);
-    this.chairs = new InstancedMesh(seat, or, 60);
+    this.chairs = new InstancedMesh(
+      liftstol(),
+      (this.mStol ??= slidt(new MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.55 }), st, {
+        slid: 0.06,
+        rim: 0.9,
+        farver: true,
+      })),
+      60,
+    );
     this.chairs.frustumCulled = false;
     this.liftLine = tw;
     G.add(this.chairs);
@@ -1394,17 +1342,21 @@ export class World {
       emissive: 0xfff1d8,
       emissiveIntensity: this.T?.night ? 7 : 0,
     }));
-    for (const { x, s, d } of T.masts) {
-      const y3 = T.base(x, s),
-        m1 = new Mesh(new CylinderGeometry(0.07, 0.11, 9, 8), dark);
-      m1.position.set(x, y3 + 4.5, -s);
-      m1.castShadow = true;
-      const m2 = new Mesh(new BoxGeometry(1.2, 0.4, 0.2), lampM);
-      m2.position.set(x, y3 + 9, -s);
-      m2.rotation.y = d * 0.7;
-      this.lamps.add(m1, m2);
-    }
-
+    const [stang, glas] = lysmast(),
+      m1 = new InstancedMesh(stang, metal, T.masts.length),
+      m2 = new InstancedMesh(glas, lampM, T.masts.length),
+      Q2 = new Quaternion(),
+      en = V(1, 1, 1);
+    T.masts.forEach(({ x, s, d }, i) => {
+      // projektørerne peger ind på pisten og lidt ned ad bakken
+      M2.compose(V(x, T.base(x, s), -s), Q2.setFromAxisAngle(V(0, 1, 0), -d * 1.95), en);
+      m1.setMatrixAt(i, M2);
+      m2.setMatrixAt(i, M2);
+    });
+    m1.castShadow = m1.receiveShadow = true;
+    m1.computeBoundingSphere();
+    m2.computeBoundingSphere();
+    this.lamps.add(m1, m2);
     G.add(this.lamps);
     this.course.add(G);
     this.props = G;
@@ -1520,52 +1472,12 @@ export class World {
   }
 
   // ------------------------------------------------------------------ bjerge
-  #farMaterial() {
-    const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
-    m.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vNW;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = transformed; vNW = normal;');
-      s.fragmentShader = s.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-          varying vec3 vW; varying vec3 vNW;
-          float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-          float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
-          float fb(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = mat2(1.62, 1.18, -1.18, 1.62) * p + 11.3; a *= .5; } return s / 0.9375; }`,
-        )
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-          float far = length(cameraPosition - vW);
-          float a = fb(vW.xz * 0.0031), b = fb(vec2(dot(vW.xz, vec2(0.7, 0.71)) * 0.006 + a, vW.y * 0.021 + a * 2.0)), c = fb(vW.xz * 0.034 + a * 3.0);
-          float up = normalize(vNW).y;
-          float st = up + (a - 0.5) * 0.36 + (b - 0.5) * 0.34 + (c - 0.5) * 0.12;
-          float snowK = smoothstep(0.66, 0.75, st);
-          vec3 rock = mix(vec3(0.075, 0.08, 0.098), vec3(0.21, 0.20, 0.20), b);
-          diffuseColor.rgb = mix(rock, vec3(0.93, 0.945, 0.97), snowK);
-          float wood = smoothstep(140.0, 10.0, vW.y + (a - 0.5) * 260.0) * smoothstep(0.62, 0.8, up) * smoothstep(0.40, 0.56, a + (c - 0.5) * 0.55);
-          float tr = far < 1500.0 ? smoothstep(0.35, 0.65, vn(vW.xz * 0.24)) : 0.5;
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.045, 0.08, 0.085), vec3(0.42, 0.48, 0.54), tr * 0.55), wood * 0.86);`,
-        )
-        .replace(
-          '#include <normal_fragment_maps>',
-          `#include <normal_fragment_maps>
-          { float e = 9.0, q = fb(vW.xz * 0.011); vec2 gg = vec2(fb((vW.xz + vec2(e, 0.)) * 0.011) - q, fb((vW.xz + vec2(0., e)) * 0.011) - q); normal = normalize(normal - (viewMatrix * vec4(gg.x, 0., gg.y, 0.)).xyz * (4.5 - 2.5 * snowK)); }`,
-        );
-    };
-    return m;
-  }
   #far() {
     const T = this.terrain,
       n = makeNoise(77),
-      rings = 120,
-      sec = 300,
       len = T.len, // landskabet følger banens længde. Tallene herunder er fundet til 540 m
       cz = -(len - 20) / 2,
       ned = T.spande ? 16 : 0, // en park med terrasser svinger mere omkring bakken, så dér ligger det grove net længere nede
-      p = new Float32Array(rings * sec * 3),
       ridged = (x, z) => {
         let a = 1,
           s = 0,
@@ -1608,29 +1520,7 @@ export class World {
         ned * (1 - smooth(0, 90, d))
       );
     });
-    for (let r = 0; r < rings; r++)
-      for (let a = 0; a < sec; a++) {
-        const R = 90 * (9000 / 90) ** (r / (rings - 1)),
-          an = (a / sec) * Math.PI * 2,
-          i = (r * sec + a) * 3;
-        p[i] = Math.sin(an) * R;
-        p[i + 2] = cz + Math.cos(an) * R;
-        p[i + 1] = farY(p[i], p[i + 2]);
-      }
-    const idx = [];
-    for (let r = 0; r < rings - 1; r++)
-      for (let a = 0; a < sec; a++) {
-        const b = (a + 1) % sec,
-          q = r * sec;
-        idx.push(q + a, q + sec + a, q + b, q + b, q + sec + a, q + sec + b);
-      }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(p, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    const m = new Mesh(g, this.mFar);
-    m.frustumCulled = false;
-    this.course.add(m);
+    this.fjeld.byg(farY, cz, len);
   }
 
   /** De otte projektører nærmest kameraet, til lyskeglerne i den kolde luft: [x, y, z, styrke]. */
@@ -1671,7 +1561,10 @@ export class World {
         k = q - j,
         A = L[j],
         B = L[j + 1];
-      M.makeTranslation(lerp(A[0], B[0], k) + (up ? 2.4 : -2.4), lerp(A[1], B[1], k) + 10.35, lerp(A[2], B[2], k));
+      const sv = Math.sin(t * 1.1 + i * 2.4) * 0.025; // de svinger lidt
+      M.makeRotationY(up ? Math.PI : 0)
+        .multiply(_m2.makeRotationZ(sv))
+        .setPosition(lerp(A[0], B[0], k) + (up ? 2.4 : -2.4), lerp(A[1], B[1], k) + 10.35, lerp(A[2], B[2], k));
       this.chairs.setMatrixAt(i, M);
     }
     this.chairs.instanceMatrix.needsUpdate = true;
@@ -1692,77 +1585,5 @@ function vinkler(g, w, y, farve) {
     g.fill();
   }
 }
-const _t = V(0, 0, 0),
-  _r = V(0, 0, 0),
-  _u = V(0, 0, 0),
-  _m = new Matrix4();
-
-function mulberry(a) {
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Gran: lag af skærme med ujævn kant. Højde 1. */
-function treeGeometry(kind, layers, seg) {
-  const rng = mulberry(kind * 97 + layers),
-    parts = [new CylinderGeometry(0.008, 0.022, 0.3, 5).translate(0, 0.12, 0)];
-  const trunk = parts[0];
-  trunk.setAttribute('snow', new BufferAttribute(new Float32Array(trunk.attributes.position.count).fill(-1), 1));
-  for (let i = 0; i < layers; i++) {
-    const t = i / (layers - 1),
-      r = lerp(0.2, 0.028, t ** 0.85) * (0.9 + rng() * 0.2),
-      h = lerp(0.2, 0.13, t),
-      y = lerp(0.14, 0.93, t),
-      c = new ConeGeometry(r, h, seg * 2, 2, true),
-      p = c.attributes.position,
-      sn = new Float32Array(p.count),
-      a0 = rng() * 6;
-    for (let j = 0; j < p.count; j++) {
-      const x = p.getX(j),
-        z = p.getZ(j),
-        yy = p.getY(j),
-        a = Math.atan2(z, x),
-        q = (h / 2 - yy) / h, // 0 top, 1 kant
-        spike = Math.round((a / 6.2832) * seg * 2) % 2 ? 1 : 0.66,
-        k = 1 + (spike * (0.92 + 0.16 * Math.sin(a * 3 + a0)) - 1) * q;
-      p.setXYZ(j, x * k, yy + y - q * q * 0.045 * (spike > 0.8 ? 1.4 : 0.2), z * k);
-      sn[j] = q < 0.1 ? 0.25 : q < 0.7 ? 0.8 : spike > 0.8 ? 1 : 0.35;
-    }
-    c.setAttribute('snow', new BufferAttribute(sn, 1));
-    parts.push(c);
-  }
-  const g = mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q)));
-  g.deleteAttribute('uv');
-  g.computeVertexNormals();
-  return g;
-}
-function treeMaterial() {
-  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, side: DoubleSide });
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nattribute float snow; varying float vS; varying vec3 vL; varying float vN;',
-      )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = snow; vL = position; vN = normal.y;');
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying float vS; varying vec3 vL; varying float vN;\nfloat hh(vec3 p){ return fract(sin(dot(floor(p), vec3(12.9898,78.233,37.719))) * 43758.5453); }',
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        float r = hh(vL * vec3(46.0, 60.0, 46.0));
-        vec3 gr = mix(vec3(0.020, 0.052, 0.038), vec3(0.055, 0.105, 0.070), r);
-        float sk = smoothstep(0.42, 0.72, vS * 0.85 + (r - 0.5) * 0.5) * (gl_FrontFacing ? 1.0 : 0.0);
-        diffuseColor.rgb = vS < -0.5 ? vec3(0.09, 0.06, 0.045) : mix(gr, vec3(0.86, 0.90, 0.95), sk * 0.92);`,
-      );
-  };
-  return m;
-}
+const _m = new Matrix4(),
+  _m2 = new Matrix4();
