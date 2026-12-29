@@ -1,0 +1,27 @@
+name: CrabProeve
+options:
+  bundleIdPrefix: dk.crabproeve
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  GENERATE_INFOPLIST_FILE: "YES"
+  CLANG_ENABLE_MODULES: "YES"
+targets:
+  Vaert:
+    type: application
+    platform: iOS
+    sources: [Vaert]
+  Proeve:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Proeve]
+    dependencies:
+      - target: Vaert
+schemes:
+  Proeve:
+    build:
+      targets:
+        Vaert: all
+        Proeve: all
+    test:
+      targets: [Proeve]

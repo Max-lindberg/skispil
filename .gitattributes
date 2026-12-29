@@ -1,0 +1,5 @@
+* text=auto eol=lf
+
+# skrevet af værktøjer: ret i tools/logo/ og src/render/cloth.c i stedet
+src/render/logo.js linguist-generated
+src/render/cloth-kernel.js linguist-generated

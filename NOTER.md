@@ -1,0 +1,189 @@
+# Crab Park: noter
+
+Ski- og snowboardspil i Three.js og Jolt, inspireret af Jibbers. Ingen animationsklip, ingen trick-knapper, ingen nøgler eller betalte tjenester.
+
+## Spil
+
+Åbn `dist/index.html` i Chrome. Det er hele spillet i én fil på ca. 5 MB, og den kan sendes til andre.
+
+| | PS4-controller | Tastatur |
+|---|---|---|
+| Læn og sving. I luften: vælg og tweak dit grab | Venstre pind | A D W S |
+| Butter og press: vægten frem på snuderne eller tilbage på halerne | Venstre pind frem / tilbage | W / S |
+| Drej rundt på enden i en butter | Højre pind: vrid og kast, eller venstre pind til siden | Piletaster, A D |
+| Overkroppen: vrid op og kast | Højre pind | Piletaster |
+| I luften: tuck (flips hurtigere) / stræk dig ud (spins hurtigere) | Venstre pind ned + højre pind op / venstre pind op + højre pind ned | S + pil op / W + pil ned |
+| Venstre / højre hånd | L2 / R2 | Q / E |
+| Saml benene, slip for at poppe | L1 eller ✕ | Mellemrum |
+| Brems | ○ eller R1 | Shift |
+| Prøv igen | △ | R |
+| Sæt mærke / hop til mærke | ↓ / ↑ | M / B |
+| Skru på farten fra mærket | Hold ↓, tryk ← → | Hold M, tryk ← → |
+| Startsted | ← → | 1-7 |
+| Kamera / ski og bræt | R3 / L3 | C / G |
+| Skift look | Touchpad | F |
+| Replay / menu | Share / Options | T / Esc |
+
+Musen bruges kun i menuerne. PS5- og Xbox-controllere virker også, og menuen viser navnene på den, man har i hånden.
+
+### På telefonen
+
+Hold den på tværs. Alt på skærmen er tommelfingre:
+
+| | Finger |
+|---|---|
+| Læn og sving, vælg og tweak dit grab | Venstre tommel, hvor som helst på venstre halvdel |
+| Overkroppen: vrid op og kast | Højre tommel: træk til siden før kanten, og svirp til den modsatte side |
+| Venstre / højre hånd | Hold en luffe i luften |
+| Saml benene, slip for at poppe / brems | POP / BRAKE |
+| Prøv igen | Tryk på skærmen efter et styrt, eller pilen øverst |
+
+På Android går spillet selv i fuld skærm. En iPhone giver ikke sider lov til det, så dér lægges spillet på hjemmeskærmen (Del, Føj til hjemmeskærm) og åbnes derfra. En controller virker også på telefonen, og så forsvinder knapperne fra skærmen.
+
+Et trick: hold højre pind til siden på vej mod hoppet, og før den over til den modsatte side lige før kanten. Til siden giver spin. Tilbage og så frem giver backflip, og frem og så tilbage giver frontflip. Skråt giver cork. Et lille kast giver et lille trick.
+
+En butter: hold venstre pind frem på flad sne. Kroppen læner sig ud over snuderne, skiene bøjer, og halerne slipper sneen (nose butter). Tilbage giver tail butter. Trykket følger pinden, så en halv pind løfter omkring halvt så meget. Vrid op med højre pind imens, og kast: et lille kast drejer 180 på enden, og et stort drejer 360. Holdes venstre pind skråt, omkring halvt til siden, drejer han roligt rundt, så længe den holdes. Holdes trykket ud over kanten på et hop, sendes tricket fra snuden eller halen. Slippes det på vej op ad hoppet, holder skien spændingen til kanten og popper dér. På et rail giver det samme nose press og tail press. Baglæns trykker pind frem på den ende, der peger i fartretningen, og navnet følger skien.
+
+Tuck og strakt: før pindene lodret hver sin vej i luften. Venstre ned og højre op er en tuck: knæene kommer op til brystet, og et flip går hurtigere. Venstre op og højre ned strækker ham ud med armene ind til kroppen, og et spin går hurtigere. Det følger pindene, så halvt udslag folder halvt. Slip igen, når resten passer. Han strækker selv benene ned lige før sneen, men holder man en tuck for længe, ruller han over.
+
+Et grab: hold L2 eller R2 i luften. Venstre pind vælger grebet i det øjeblik, man trykker, og trækker det ud (tweaker), når hånden sidder. Hånden slipper selv i tide til landingen.
+
+Al tekst til spilleren er på engelsk. Kommentarer og noter er på dansk. Startstederne hedder derfor `Top`, `Rails`, `Knuckle`, `Wall`, `Medium tube`, `Large tube` og `Big Air` i den nye park, og `Top`, `Medium`, `Large`, `XXL`, `Rails`, `Carving` og `Powder` i den gamle. Mærket hedder `Marker`. Det, man har gemt fra den danske udgave, får de nye navne i `main.js`, når spillet åbnes. Styrtkoder som `krop` og `numse` er interne, og `ui.js` viser dem på engelsk. I egne shadere virker både de engelske navne (`image`, `depth`, `rider`) og de gamle danske.
+
+## Udvikling
+
+- `npm start`: kør fra kildekoden på http://127.0.0.1:3400
+- `npm run build`: lav `dist/index.html` igen
+- Spillet kommer på nettet af sig selv: GitHub bygger `main` og lægger hele `dist` op (`.github/workflows/spil.yml`). Den byggede fil skal derfor aldrig med i git. `ikon.png` og `manifest.webmanifest` er til telefonens hjemmeskærm, og `LICENSES.txt` er licenserne for de pakker, der ligger inde i filen
+- `npm test`: alle prøver, først fysikken i Node, så den færdige fil i Chrome (ca. 20 minutter)
+- `npm run smoke`: den korte prøve i Chrome, som også kører, før noget lægges på nettet: starter den byggede fil, og kan man køre fra hvert startsted?
+- `npm run format`: sætter koden pænt op med Prettier
+
+## Sådan virker fysikken
+
+- Akser: Y op, ned ad bakke er -Z (`s = -z`), højre er +X. I neutral stilling har alle kropsdele samme retning med front mod -Z.
+- Fast skridt på 1/480 s. Styringen regner nye stillinger 120 gange i sekundet.
+- Rytteren er 14 kropsdele i Jolt med muskelkraft i leddene: stivhed, dæmpning og et loft over kraften.
+- Hver ski er 5 stykker med fjedrende led, så den bøjer. Støvlen er sin egen krop, så bindingen kan udløse.
+- Sneen er en kraft pr. punkt langs kanterne: tryk, kantgreb, skrid, glid og pudder. Resten af kroppen rammer sneen gennem Jolt.
+- Balancehjælpen er et ydre moment, som kun virker med belastet sne eller rail under skiene. I luften er alt indre kræfter, så rotationen er den, man tog med fra kanten.
+- I luften bestemmer rytteren farten på rotationen med kroppen: samler sig for at dreje hurtigere, strækker sig for at bremse. Svinger armene, vipper resten af kroppen modsat. Sådan holdes et flip lige.
+- Tuck og strakt (`src/core/fold.js`) bestemmer kun, hvor kroppen vil hen. Musklerne flytter den, impulsmomentet er det samme, og farten følger inertien. Prøven er `tests/sim/fold.mjs`. Var kroppen strakt i mindst halvdelen af luften, hedder et flip «Layout backflip». Det måles på afstanden fra fødder til bryst. Hjælpen, der ellers får omgangene til at gå op, viger, mens spilleren folder, og tager over igen fra der, hvor han er, når pindene slippes.
+- Flip og spin har hver sin tuck og hver sin strakte krop. I et flip er han en kugle (inerti 5,4) eller lang med et let svaj (17,8). I et spin ville kuglen vælte ud af sin egen akse, for så er længdeaksen den midterste af de tre. Dér sidder han med knæ og albuer ude, så det bremser (5,0), og strakt er han helt rank med hænderne samlet foran maven (1,9).
+- Mens han folder, er luftens hjælp til at rette aksen op slået fra, for den ændrer impulsmomentet. Derfor skal man slippe lidt før landingen, især i et skævt spin.
+- Folden må ikke komme af de pinde, der stod sådan på sneen: nose butter og et backflip-kast er samme stilling som strakt. Derfor skal mindst én pind være ført derhen på ny i luften, eller stillingen skal være holdt 0,4 s efter kanten.
+- Et greb er et rigtigt led mellem hånd og kant. Hånden skal nå skien, og den slipper, hvis der bliver trukket for hårdt.
+- Hver grebsstilling findes ved beregning (`reach.js`): hånden når skien, kroppen er i balance om den akse, den roterer om, og den kan gøres mere samlet eller strakt. Sådan styrer han farten på rotationen uden at slippe. Alle ca. 1.000 stillinger findes i en baggrundstråd (`greb-traad.js`), så spillet ikke hakker, når hånden rækker ud (23 → 4 ms).
+- Afsættet sigter efter hele halve omgange, som passer til tiden i luften. Kastets størrelse vælger, om det bliver 180, 360, 540 og så videre. Armene åbner for at bremse spinnet og trækkes ind for at nå rundt. Med hånden på skien drejer kroppen langsommere, og så kan armene ikke rette farten. Derfor tager han altid nok med fra kanten til et greb, og uden greb bremser de åbne arme (`tests/sim/lige.mjs`).
+- I et spin er kroppen en snurretop. Han regner ud, hvor skævt han vil stå i landingen, og læner sig i vinden med mindst mulig kraft. Loftet er luftens tryk på kroppen, så det kan aldrig skabe rotation.
+- Rank og løs, når han bare kører. I hårde sving, på rails og i landinger går han ned i knæene. Efter en klaret landing rejser han sig og står bare et øjeblik.
+- Den løse stance (`LOES` i `controller.js`) er målt op efter et foto af en freestyle-skiløber: rund ryg, blikket nede, den ene fod foran og skuldrene en anden vej end hofterne. Han falder langsomt ind i den og slipper den, så snart der skal arbejdes. Hvert 8. sekund, og efter hvert sving, skifter han ben. `tests/sim/stance.mjs` måler den.
+- Armene (`src/core/arme.js`) er lange og hænger fra skuldrene. De er beskrevet som en retning og en længde, aldrig som et punkt foran kroppen, for så bukker albuen, og det ligner en T-rex. Højre pind svinger dem begge rundt gennem en fjeder, den forreste først, og albuerne er løsere end skuldrene, så underarmen pisker med. De er kun spændte, når de arbejder. `tests/sim/arme.mjs` måler dem på de rigtige kroppe.
+- I et sving lægger benene sig ned, mens overkroppen bliver hængende. Det kommer først, når han har ligget i svinget et halvt sekund. I hurtige skift følges kroppen ad.
+- I den løse stance må balancehjælpen kun dreje og aldrig skubbe (`field(..., ren)`). Fødderne drejes ikke med, så før gav hjælpen kroppen et skub bagud på ca. 45 N, og han mistede 1,7 m/s på 6 sekunder. `tests/sim/glid.mjs` holder øje med det.
+- Skiene er blødere end rigtige parkski (`bloed` i `rider.js`), så en fuld butter bøjer dem mindst 25 grader, og det kan ses fra spillets kamera. Udligningen for svingkraften i et butter-spin skal være en andel af lænet og aldrig et fast antal centimeter (`sving` i `butter.js`). Ellers rettes han helt op midt i en nose butter 360, skien slipper sin spænding, og han kastes bagover.
+- På kant skal skien være så stiv som en almindelig ski (`kant` i `rider.js`). Sporet i sneen støtter den i hele længden, og det mangler modellen. Blød hele tiden bøjede den dobbelt så meget i et hårdt sving, drejede skarpere, end han læner sig, og han væltede i 9 af 32 sving. Stivheden vokser langsomt, mens svinget holdes (2 pr. sekund), og slipper med det samme. Vokser den hurtigt, skifter skien mellem hård og blød i takt med hurtige kantskift og pumper ham op, til han vælter. `haardesving.mjs` og `vrik.mjs` holder øje med hver sin side af det.
+- Lysmasterne står 3 m uden for pistens kant (`#plant` i `terrain.js`). Kommer man ind fra puddersneen uden at styre, følger man kanten 1-2 m inde på pisten, og dér stod masterne før.
+- Om natten tegnes scenen i 88 % af den normale størrelse (`NAT` i `game.js`). Lamper og nordlys er dyre, og ellers falder de tungeste billeder under 60 i sekundet i 2560x1440. Forskellen kan ikke ses på skærmbilleder i fuld størrelse.
+- I et kast til backflip må tyngdepunktet højst sendes 19 cm bag støvlerne (`kickT` i `controller.js`). Længere tilbage vipper skiene op på halerne, trykket ligger bag tyngdepunktet, og så bremser skubbet flippet. Fuld pind gav derfor mindre rotation end et mellemkast: 23 mod 36 på XXL, og nu 37. En prøvespiller, der kun kaster med 0,45-0,65, ser det ikke, for mennesker kaster med pinden i bund.
+- Skiens fjeder må ikke udløses for tidligt på en rampe. Den kaster ham væk fra sneen på et tiendedel sekund, og så svæver han hen over det sidste stykke og mister mere fart opad, end poppet gav. Derfor holdes et slip i det sidste halve sekund ud over kanten, så skien popper dér. Slipper han før, lægges skien roligt ned, og benene sætter af lige før kanten. Prøven `pop` i `butter.mjs` sammenligner med det samme hop uden butter, lige meget hvornår han slipper.
+- Lige efter en butter må balancehjælpen heller ikke skubbe ham bagud. Det kostede 0,4 m/s på vej op ad hoppet og 0,15 s i luften. Derfor er den et rent moment helt til kanten (`ren` i `butter.js`). Alt, der tones ud efter en butter, skal følge trykket ned: et fast restpres i anklerne slap med et ryk 0,2 s før kanten.
+- `src/core/tricks.js` måler og navngiver trick bagefter. Den styrer intet. En butter måles på højden af skiens to ender over sneen, og en kort eller svag en tæller ikke.
+- En butter (`src/core/butter.js`) bestemmer kun, hvor kroppen vil hen, og hvor hårdt anklerne presser. Bøjningen og løftet kommer af vægten på skiens ende og af leddene i skien, så bløde ski bøjer mere, og `Skistivhed` virker. Under dobbelt tryk i overgangen på et hop læner han sig mindre, for så er vægten nok.
+- På den bøjede ende har kanterne næsten intet greb. Ellers drejer skiene ind mod hinanden, og han vælter til siden. En butter begynder derfor først, når han er i lod, og aldrig før en landing er på plads.
+- På snuden sidder støtten foran, og så er skien som et indkøbsvogns-hjul, der skubbes baglæns: den vil dreje skævt, og gnidningen trækker fødderne væk fra under kroppen. Derfor styrer han hele tiden ind under sig selv, som på en cykel (`yaw` i `butter.js`). Uden det vælter han langsomt til siden, så snart noget ikke er helt symmetrisk. Prøven `skub` i `butter.mjs` holder øje med det.
+- I en butter er balancehjælpen et rent moment om kroppens eget tyngdepunkt. Ellers skubber den ham også fremad eller tilbage, og det gav op til 1 m/s gratis på snuden og kostede det samme på halen.
+- På tværs af et rail flyttes skiene, så railet ligger under den ende, der presses, og kroppen bliver over railet.
+- Skien tegnes som en glat kurve gennem de fem stykker (`src/render/bue.js`). Kurven er kun til øjet og føjer ingen bøjning til.
+- Landingen bremses med jævn kraft hele vejen ned: `m·v²/2d` plus vægten. Benene strækkes ud mod sneen, også når spilleren holder knappen til samlede ben.
+- En opbremsning er et skrid på tværs med blødt dæmpede ben. Er de stive, hopper skiene hen over sneen. Bremsen holder helt til stilstand, og når den slippes, drejer rytteren ned ad bakke og kører igen.
+- Kroppen læner sig højst 25 grader længere ind, end sneen kan bære lige nu, og skifter kant med ca. 80 grader i sekundet. Går det hurtigere, mister skiene trykket i skiftet, og man vælter indad. Det er også hurtigt nok til tastaturet, som altid giver fuldt udslag.
+- Ved lav fart vælger pinden en skrå retning ned ad bakken, højst 35 grader. Ellers ville man snurre rundt på stedet med svingtasten holdt nede.
+- Et hop midt i et sving venter, til kroppen er rettet op. Hop på flad mark tager ingen rotation med op.
+- Slipper man pinden, holdes kursen. En flad ski søger selv mod faldlinjen, når den næsten peger den vej.
+
+## Rails
+
+Spilleren bestemmer selv, om han vil op på et rail, hvordan skiene står på det, og hvornår han går af. Al hjælp ligger i `src/core/railhjaelp.js`, og `controller.js` kalder den bare.
+
+- **Sigte.** Hjælpen gælder kun, når han er højst ca. 0,4 m fra midten og kører højst ca. 4 grader skævt. Fra rampens begyndelse holder den ham lige, og først de sidste 8 m fører den ham ind på midten ad den lige vej, med højst 0,12 g.
+- **Venstre pind vinder.** Fra 0,15 er hjælpen helt væk, og den fart til siden, den har givet ham, får han tilbage. Så virker pinden, som om der ikke var noget rail.
+- **Forbi.** Med pinden i ro holder han sin egen linje, så længe han er ud for et rail (3 m til hver side). Skubber siden af rampen ham udad, er det hans nye linje. Linjen mod næste hop (`#linje`) må føre ham væk fra et rail, men aldrig ind mod det. Uden det driver han op til en halv meter til en tilfældig side, for den løse stil slingrer lidt.
+- **Siden af snerampen** er stejl og kun ca. en meter bred. Før stillede han sig vinkelret på den og væltede, når han ramte den flade sne. Nu holder han kroppen i lod, og hvert ben finder sin egen snehøjde, så begge ski kan bære.
+- **Vinklen** er den, han lander med. Højre pind drejer skiene trinløst: halv pind er halvt på tværs, fuld pind er helt på tværs. De bliver stående, når pinden slippes. Et kast, der ikke er nået rundt, bliver et slide den vej, også på en boks. Et kort svæv over et knæk tæller ikke som en ny landing.
+- **Overkroppen** drejer modsat skiene. Kigger brystet allerede ned ad railet, som i en 270 ind, er det forlæns. Ellers vrider han sig den forkerte vej og skubber skiene med.
+- **Fødderne** samles, til skiene er næsten på tværs. Ellers får han et tyndt rør mellem benene.
+- **Af.** Venstre pind til siden: han lægger vægten over og letter så selv på skiene. Kun at glide duer ikke, for den bagerste ski bliver hængende og vælter ham. L1/X popper af når som helst, også mens han er let et øjeblik. Hoppet tager ingen rulning med op, og railet slipper en del af sit greb på tværs imens.
+- **Enden.** Holder han højre pind, sætter han af 0,3 s før enden og snurrer videre, 270 grader, hvis luften er lang nok, og ellers 90. Ellers retter han skiene ud i ét roligt træk.
+- **Låsen på midten** er 1000 N/m og højst 200 N på skiene (før 3800 og 900) og 90 N på kroppen (før 380).
+- **Ned på et rør fra et hop:** kast går op i kvarte omgange og regner med luft til rørets top, ikke til sneen. Koden spørger, hvor han lander, og afhænger ikke af rørets længde eller af afstanden fra hoppet.
+- **Lige ud i et kast** (`#ligeUd` i `controller.js`). Et kast trækker ham til siden med op til 0,24 g i det sidste øjeblik på sneen. Det gav op til 0,7 m i landingen, og røret er 0,25 m til hver side. Ligger der et rør bag hoppet, holder han skiene lige de sidste 6 m og sætter fra med fødderne mod trækket. Nu lander han i snit 0,08 m fra midten og højst 0,25. Venstre pind slår det fra. Skiene har fat i sneen, så det er deres retning, der skal styres. Et skub til kroppen alene gjorde ingen forskel.
+- **Skinnebenet går fri af railet, mens foden står på det** (`#benFri` i `rider.js`, lagene `RAIL` og `SKINNEBEN` i `jolt.js`). Railet er også en hård kasse, som kroppen kan falde på, og toppen af den ligger kun 1,2 cm under railets. I en hård landing synker skien op til 9 cm ned, og så slog skinnebenet mod kassen. Fødderne sprang 5-6 m/s opad på 2 tusindedele af et sekund, og han faldt af. Det var årsagen til næsten alle styrt på rørene. Kører han ind i siden på et rail, støder benet stadig på det: 41 styrt af 120 både før og efter (`tests/sim/siderail.mjs`).
+- **Nedslaget er dødt** (`#railForces` i `rider.js`). Stål giver ikke slaget tilbage. Det halverer, hvor meget han drejer på røret efter en hård landing (9 grader i snit mod 17).
+- **Målt:** 216 af 216 kast på 90, 180 og 270 når enden af de lange rør, også når han kommer 0,3 m skævt og med 16,4-17 m/s (`tests/sim/roerkast.mjs`). Uden `#ligeUd` er det 136 af 240, og før skinnebenet gik fri, var det 202 af 240. `tests/sim/kastroer.mjs` viser et enkelt kast billede for billede, og `tests/sim/roernedslag.mjs` viser selve nedslaget for hvert fysikskridt.
+- **Navnene:** lander han på tværs, hedder kastet «270 on», og forlader han railet på tværs, «270 off» (`tests/sim/railnavn.mjs`). Før blev 270 rundet op til 360. Dommen (Stomped, Clean, Sketchy, Saved it) regner både lige og helt på tværs som en ren landing på et rail.
+- **Navn og grader på skærmen:** navnet på forrige trick viger, når der er et nyt gradtal eller greb at vise. I den korte park kan man være i luften igen, før navnet er væk.
+- **Skyderen `Rail lock`:** 0 = ingen hjælp, 1 = den nye normale. Over 1 bliver kun låsen på midten stærkere.
+
+Prøven er `tests/sim/railfri.mjs` (alle dele, eller fx `ski forbi v`). Kravet om ikke at vælte ved siden af de første rails prøves med `tests/sim/parktur.mjs <x> '{"slut":95}'`.
+
+## Telefon
+
+- Tomlerne bliver til de samme felter som controllerens pinde (`src/tommel.js`, ren regning uden DOM), så fysikken ved ikke, hvad man sidder med. `src/ui/touch.js` har fingrene, knapperne og fuld skærm, og `src/enhed.js` afgør én gang, om det er en telefon. På en computer er alt, som det var.
+- Pindens midte er dér, hvor fingeren lander, og den følger med ud over kanten. Så virker et skift til den anden side med det samme.
+- Et svirp slutter med, at fingeren forlader glasset. Pinden bliver stående, til han er ude over kanten, ellers mister kastet det meste af sin kraft. Det tæller som et svirp, hvis fingeren har været hurtig inden for 0,2 s, for mange standser et øjeblik, før de slipper.
+- En tommelfinger kører i en bue. 17 grader skævt tæller derfor som lige (`ret`). Uden det landede prøvespilleren 126 af 150 hop, med det 138.
+- **Prøv altid i den rigtige Safari (`tests/ios/koer.sh`, i simulatoren), ikke kun i Chrome med telefonmål.** Fire fejl kunne kun ses dér: `vmin` regner med skærmen uden Safaris linjer, så knapperne lå oven i hinanden (brug `dvmin`). Tidsstemplet på fingerens hændelser kan stå stille, så farten bliver nul (`#tid`). `:hover` hænger fast på den knap, man sidst rørte. Og et svirp kan komme som én eneste flytning.
+- I Safari på tværs er der kun 292 af skærmens 402 punkter tilbage, når der er to faner. Fra hjemmeskærmen er der 402.
+- Sporene i sneen er 3840 × 11520 punkter på en computer, men mange telefoner kan højst have 8192 på en led. Derfor 2560 × 7680 (`smaaSpor`). Skyggerne er 2048 mod 4096, og der tegnes højst 1,2 mio. punkter. Er telefonen presset, tegnes scenen helt ned til 45 % af det normale.
+- `public/` har ikonet og manifestet til hjemmeskærmen. De kan ikke ligge inde i HTML-filen. Mangler de, virker spillet stadig, men ikonet bliver et bogstav.
+
+## Valg, jeg har truffet
+
+- Banen er Crab Park (`src/core/baner.js`): 452 m, 95 m ned og ca. 36 sekunder fra top til bund. Den er kort og tæt med vilje, så der er flow hele vejen: det næste kommer 2-3 sekunder efter det forrige. Først tre rails med den sorte rainbow i midten, så The Drop, muren med fem hop, tubes og Big Air.
+- Knækkene til knuckle hucks er små: 0,5-0,9 s og 8-15 m i luften uden at poppe. De første var på 2 s og 30 m, og det var alt for stort. Der er et sidespor med knæk på hver side af hoppene hele vejen ned.
+- Medium- og large-hoppet ved tubes har en rød krabbe på afsættet og lander på hver sit lange, orange rør på 51 m. Uden styring er svævet ca. 14-17 m på medium og 17-20 m på large, og bagefter glider han 2,3 s på røret. Røret begynder ved knækket, og den øverste ende kommer op af sneen, så den, der lander kort, glider op på det. Det er kun 50 cm bredt, så rører man ikke venstre pind, holder hjælpen ham midt på afsættet helt ud til kanten (`midt: true`).
+- Rørene slutter dér, hvor sneen er blevet flad (s 292). Endte de midt i bunden af bakken, svarede stødet til et fald på 1,9 m, og så væltede han efter enden, når han kom baglæns eller snurrede af. Nu er det 0,8 m. `tools/roerende.mjs` regner det ud for andre længder.
+- XXL ved Big Air er det største hop: 2,2 s i luften mod 1,8-2,1 s ved siden af. Det er afstanden fra kanten til knækket, der afgør det, ikke vinklen: jo tættere kanten er på knækket, jo længere nede på landingen kommer han ned.
+- Krabben er sprøjtet på landingerne, så man kan se dem fra luften.
+- Den første park (Small, Medium, Large, XXL, 7 rails, carving og pudder) er der stadig som Crab Park Classic under Map. De fleste ældre prøver kører på den.
+- Gemmenøglen i browseren hedder stadig `tordenparken-1`, så gamle outfits og baner følger med. En gemt standardbane med det gamle navn får det nye, og en ombygget bane beholder sit.
+- Mærket er en krabbe set forfra med paraderne oppe (`src/render/logo.js`). Otte ben holder om otte bogstaver, og ordet er knækket i samme vinkel som skjoldet. Det er rene stier i én farve i fire udgaver: krabbe, krabbe med ord, ord, og en forenklet til 16-32 punkter. Tegn det altid med `krabbe()` eller `logoSvg()`, så kanten får skarpe spidser.
+- Startbilledet (`src/ui/start.js`) og ikonet i fanen skrives ind i `index.html`, når der bygges, og koden ligger nederst i filen. Så kan startbilledet ses, før koden er læst.
+- På ski vælger mærket selv den af outfittets farver, der kan læses på bunden. Flagene lyser igennem, fordi solen næsten altid står foran rytteren.
+- Toppen ligger lige over rainbowen. En ny spiller, der intet rører, glider den, lander The Drop, muren, tubes og Big Air og ruller ud i bunden. Det gælder på hele bredden: `tests/sim/parktur.mjs` prøver 29 spor.
+- Når spilleren ikke styrer, retter han selv ind på midten af det nærmeste hop eller ud i sidesporet, så han aldrig rammer siden af en blok (`#linje` i `controller.js`). Rører man venstre pind, slipper hjælpen. I den gamle park holder han på samme måde fri af de store blokke, når han kører forbi ved siden af dem. Fra `Rails` klarede han 4 af 7 starter før og 7 af 7 nu.
+- Første gang viser en træner fem trin: vrid op, kast, grib fat, sving og rail. Den kan vises igen under Styring.
+- Hoppene passer til den fart, et helt løb giver. Startsteder ved hvert hop giver samme fart med det samme.
+- Mærket har sin egen fart fra 0 til 120 km/t, og den gælder præcis, også når tyngden er ændret (de faste startsteder følger stadig tyngden). Det kan sidde på tværs af en stejl bakke, i pudder eller lige før et hop, så starten dér kører et kvart sekunds fysik på stedet, før den vises (`src/core/rolig.js`). Mærket gemmes for hver bane sammen med sneens form omkring det. Bygges der oven på det, er det væk, til banen er som før (`src/core/maerke.js`). `tests/sim/maerke.mjs` måler begge dele.
+- Hjælpen ved rails er med vilje svag. Ellers bliver man trukket op på railet og sat i 50-50, når man ikke vil. Den står under Rails ovenfor, og styrken kan ændres i menuen.
+- `Landingsrefleks` lægger lige nok i et flip til at nå rundt og samler eller strækker kroppen i luften. Sæt den på 0 for at gøre alting selv.
+- På bræt peger venstre pind mod den kant, hånden skal gribe i: tåsiden eller hælsiden.
+- Træer og master er forhindringer. Rammer man dem, er turen slut.
+- Tøj, hjelm, luffer og støvler er beregnet ud fra tal, så alt kan ændres. Der er ingen billed- eller lydfiler.
+- Lyden laves af støj og toner, mens man spiller. Replay og video bruger samme lyd.
+- Jibbers' fælles bibliotek med baner er udeladt, fordi det kræver en server. Baner, replays og videoer er filer.
+- Kameraet følger farten, men ikke kroppens små ryk, og det læner sig med i svingene. Rykkene er faldet med ca. tre fjerdedele (`tests/kamera.mjs`). `Filmer med fiskeøje` er en ven på ski lige bagved, som bliver på sneen og filmer opad.
+- Billedet går gennem spillets egne shaders (`post.js`): scenen tegnes i HDR i 75 % størrelse og bygges op til fuld skarphed over flere billeder, og så kommer glød, solstråler, sløring ved fart, linse, farver og korn. Rytteren er altid skarp.
+- Skyerne er rumfang, som lyset følges ind igennem (`himmel.js`). De regnes én gang pr. lysstemning. Nordlyset regnes for hvert billede.
+- Seks looks, og `Egen shader` er en editor i spillet: man skriver GLSL, ser det med det samme og får fejl med linjenummer. Koden gemmes i browseren og kan gemmes som fil.
+- Har man aldrig selv ændret stillingen, får man den nye, afslappede. Egne ændringer bliver stående. `Løs stil` under Grabs og stance skruer op og ned for den: 0 % er rank og ens i begge sider.
+- Alle valg gemmes i browseren på den computer, man spiller på.
+- Under indlæsningen (ca. 3 sekunder) køres et usynligt hop, rail og styrt igennem, så browseren har oversat koden, før det gælder.
+- Tøjet regnes ca. 300 gange i sekundet: 5 trin pr. billede ved 60 Hz og 3 ved 120 Hz.
+- Tøjets regnestykke ligger i `src/render/cloth.c` og er oversat til WebAssembly. Det er fire gange hurtigere end det samme i JavaScript (5,4 → 1,3 ms pr. billede). Den færdige kerne ligger i `cloth-kernel.js`, så spillet kan bygges uden andet end Node. Retter du i `cloth.c`, så kør `npm run kerne` bagefter. Det kræver Homebrews LLVM.
+- Er grafikkortet presset, tegnes scenen lidt mindre, ned til 60 % af det normale (45 % på en telefon), så farten holder. Teksten er altid skarp. Det kan slås fra under Lyd og billede.
+
+## Filer
+
+- `src/core/`: ren simulering, kører også i Node. `config.js` har alle tal, man kan justere.
+- `src/render/`: sne, verden, rytter, tøj, stænk og kamera.
+- `src/ui/`: startbillede, HUD, menuer, baneværksted og replaylinje.
+- `src/audio.js`, `src/replay.js`, `src/input.js`, `src/game.js`, `src/main.js`.
+- `src/core/baner.js`: banerne. `src/core/former.js`: den skulpterede sne (borde, afsæt, kupler). `tools/linje.mjs` regner farten igennem en bane på et sekund, `tools/hoejde.mjs` finder højden på et bord, `tools/roerende.mjs` viser stødet efter enden af et langt rør, og `tools/snit.mjs` viser højde og hældning på tværs.
+- `tests/park.mjs`: den nye park i Chrome: linjen uden styring, knuckle hucks, muren, rørene, Big Air og farten i alle fire slags lys. I `tests/sim/` prøver `parktur.mjs` (uden styring), `parkhop.mjs` (tricks på hvert hop), `huck.mjs` (knuckle hucks), `haeld.mjs` (passer hældningen til sneen?) og `ens.mjs` (er den gamle bane uændret?).
+- `src/tommel.js`, `src/ui/touch.js`, `src/ui/touch.css`, `src/enhed.js`: styringen på telefon. `tests/sim/tommel.mjs`: skæve, urolige tommelfingre mod controlleren på de samme kast. `tests/mobil.mjs`: plads på 11 skærme, to fingre på én gang, fuld skærm, vending og controller i Chrome. `tools/ikon.mjs` tegner `public/ikon.png` igen, når mærket ændres.
+- `tests/crabpark.mjs`: navn, mærke, gamle baner og gemte valg i den byggede fil, med billeder af det hele.
+- `tests/sim/run.mjs`: fysikprøverne samlet (`--gear=ski`, og `--kun=` med begyndelsen af prøvens navn). `tests/sim/arme.mjs`: lange arme, der svinger med højre pind. `tests/sim/butter.mjs`: butters, sidestabilitet, spin på enden, ud over kanten og press på rails. `tests/sim/butterspor.mjs`: én butter skridt for skridt. `tests/sim/bue.mjs`: buer den tegnede ski jævnt? `tests/sim/haardesving.mjs`: holder skiene sporet i hårde sving? `tests/sim/fold.mjs`: tuck og strakt i luften. `tests/sim/maerke.mjs`: farten fra mærket. `tests/spil.mjs`: hovedprøven i Chrome. `tests/ny.mjs`: en ny spillers første minut. `tests/ps4.mjs`: PS4-controlleren, også når browseren kun giver rå knapper. `tests/film.mjs`: looks og egne shaders. `tests/klip.mjs`: laver en video af en tur med fast styring. `tests/grebtid.mjs`: hakker det, når hånden rækker ud? `tests/kamera.mjs`: hvor roligt er billedet? `tests/gpubrug.mjs`: hvem bruger grafikkortet? `tests/presset.mjs`: to spil på én gang, så de slås om grafikkortet. `tests/laek.mjs`: efterlader skift af tøj, udstyr og lys noget i hukommelsen? `tests/shot.mjs`: skærmbilleder af en bestemt situation. Resten i `tests/sim/` er måleværktøjer til én ting ad gangen, og hver fil begynder med, hvordan den bruges.
+- `tools/logo/`: tegningen bag krabben og ordet. `npm install --no-save paper && node tools/logo/byg.mjs` skriver `src/render/logo.js` igen.
+- `tests/migrering.mjs`: gamle gemte valg i nyeste udgave. `npm test` kører kun ski, og `npm test -- --board` tager snowboardet med.

@@ -1,0 +1,380 @@
+import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { PARK } from './core/baner.js';
+import { Sim, defaultRider } from './core/sim.js';
+import { GRABS, defaults } from './core/config.js';
+import { emptyInput } from './core/controller.js';
+import { Input } from './input.js';
+import { FollowCam, OrbitCam } from './render/camera.js';
+import { defaultLook } from './render/looks.js';
+import GrebTraad from './core/greb-traad.js?worker&inline';
+import { pakUd } from './core/reach.js';
+import { Post } from './render/post.js';
+import { RiderView } from './render/riderview.js';
+import { SnowLook, TRACK, Tracks, smaaSpor } from './render/snow.js';
+import { FX, Snowfall, Spray, readFx } from './render/spray.js';
+import { World } from './render/world.js';
+
+/** Hele spillet: simulering, billede, styring. Menuer, lyd og replay hægtes på udefra (se main.js). */
+const SKALA = 0.75; // scenens størrelse i forhold til skærmen. Udjævningen over tid (post.js) bygger den fulde skarphed op igen
+const NAT = 0.88; // om natten er lamper og nordlys dyrere, så scenen tegnes lidt mindre. Ellers falder de tungeste billeder under 60 i sekundet i 2560x1440
+export class Game {
+  /** mobil: et mindre grafikkort og en lille skærm (telefon eller tablet). */
+  constructor(J, canvas, save = {}, { mobil = false } = {}) {
+    this.canvas = canvas;
+    this.save = save;
+    const r = (this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
+    r.outputColorSpace = SRGBColorSpace;
+    r.toneMapping = NeutralToneMapping;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = PCFShadowMap;
+    r.info.autoReset = false;
+    this.maxPixels = save.pixels ?? (mobil ? 1.2e6 : 2560 * 1440);
+    this.autoSkarp = save.autoSkarp ?? true;
+    this.skarp = { k: 1, L: [], t: 0, siden: 0, vent: 4, trin: 0, foer: 0, op: false, pause: 0, laenge: 15 };
+    // På en computer er målet 80 billeder i sekundet. En telefon viser 60, og flere gør den kun varm. Til gengæld må scenen blive mindre dér.
+    Object.assign(this.skarp, mobil ? { fart: 58, bund: 0.45 } : { fart: 80, bund: 0.6 });
+    this.camera = new PerspectiveCamera(60, 1, 0.08, 14000);
+    this.post = new Post(r);
+    Object.assign(this.post, save.film ?? {});
+    this.egen = save.egen ?? '';
+    if (this.egen) this.post.setEgen(this.egen);
+    this.cfg = save.rider ?? { ski: defaultRider('ski'), board: defaultRider('board') };
+    this.gear = save.gear ?? 'ski';
+    this.look = save.look ?? defaultLook();
+    this.tw = { ...defaults(), ...(save.tw ?? {}) };
+    this.map = save.map ?? PARK;
+    this.sim = new Sim(J, { map: this.map, rider: this.cfg[this.gear], tweaks: this.tw });
+    if (mobil || r.capabilities.maxTextureSize < TRACK.H) smaaSpor();
+    this.tracks = new Tracks();
+    this.snow = new SnowLook(this.tracks);
+    this.world = new World(r, this.sim.terrain, this.snow, mobil ? 2048 : 4096);
+    this.view = new RiderView(this.world.scene, this.cfg[this.gear], this.look);
+    this.spray = new Spray(this.world.scene);
+    this.flakes = new Snowfall(this.world.scene);
+    this.cam = new FollowCam(this.camera);
+    this.cam.view = save.view ?? 'follow';
+    this.orbit = new OrbitCam(this.camera);
+    this.input = new Input();
+    this.S = this.sim.snapshot();
+    this.fx = readFx(this.sim);
+    this.com = new Vector3();
+    this.mode = 'play'; // play | pause | wardrobe | replay
+    this.frameN = 0;
+    this.time = 0;
+    this.hooks = [];
+    this.listeners = {};
+    this.setTime(save.time ?? 'formiddag');
+    this.resize();
+    addEventListener('resize', () => this.resize());
+    this.forberedGreb();
+    this.respawn(this.map.spawns[0]);
+  }
+  on(n, f) {
+    (this.listeners[n] ??= []).push(f);
+  }
+  tell(n, d) {
+    for (const f of this.listeners[n] ?? []) f(d);
+  }
+
+  resize(w = innerWidth, h = innerHeight, dpr = devicePixelRatio) {
+    // skærpen begrænses til et fast antal billedpunkter, så store skærme også holder 60
+    this.ratio = Math.min(dpr, Math.sqrt(this.maxPixels / (w * h)));
+    this.renderer.setPixelRatio(this.ratio);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+  /**
+   * Holder farten, når grafikkortet er presset (et svagere kort, eller andre programmer, der også bruger det): scenen tegnes lidt mindre.
+   * Målet er 80 billeder i sekundet (58 på en telefon), eller det skærmen kan vise. Går det let igen, skrues der langsomt op.
+   */
+  tilpas(dt) {
+    const q = this.skarp;
+    if (!this.autoSkarp) {
+      q.L.length = 0;
+      if (q.k < 1) this.#skaler(1);
+      return;
+    }
+    q.L.push(dt);
+    q.t += dt;
+    if (q.t < 0.5) return;
+    // de to langsomste billeder tæller ikke med: et enkelt hak er ikke et presset grafikkort
+    const L = q.L.sort((a, b) => a - b).slice(0, -2),
+      snit = L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0.1,
+      skaerm = Math.min(L[0] ?? 1, 1 / 60), // det korteste mellemrum viser, hvor hurtig skærmen er
+      maal = Math.max(skaerm * 1.08, 1 / q.fart);
+    q.siden += q.t;
+    q.pause -= q.t;
+    q.t = 0;
+    q.L = [];
+    if (snit > maal) {
+      if (q.pause > 0) return;
+      if (q.op) q.vent = Math.min(60, q.vent * 2); // sidste skridt op var for meget
+      q.op = false;
+      if (!q.trin) q.foer = snit;
+      if (q.trin >= 3 && snit > q.foer * 0.95) {
+        // Det hjælper ikke, så det er ikke billedpunkterne, der bremser. Tilbage til fuld skarphed.
+        q.pause = q.laenge = Math.min(240, q.laenge * 2);
+        q.trin = 0;
+        this.#skaler(1);
+      } else if (q.k > q.bund) {
+        q.trin++;
+        this.#skaler(Math.max(q.bund, q.k * Math.max(0.85, Math.min(0.96, Math.sqrt(maal / snit) * 0.98))));
+      }
+    } else {
+      q.trin = 0;
+      if (q.op && q.siden > 3) {
+        q.op = false;
+        q.vent = 4;
+      }
+      if (q.k < 1 && q.siden > q.vent && snit < Math.max(skaerm * 1.03, maal * 0.8)) {
+        this.#skaler(Math.min(1, q.k * 1.08));
+        q.op = true;
+      }
+    }
+  }
+  #skaler(k) {
+    this.skarp.k = k;
+    this.skarp.siden = 0;
+    this.post.skala = SKALA * k * (this.world.T?.night ? NAT : 1);
+  }
+  setTime(id) {
+    this.time0 = id;
+    this.world.setTime(id);
+    this.#skaler(this.skarp.k);
+    const T = this.world.T;
+    this.spray.u.uSun.value.copy(this.world.dir);
+    this.spray.u.uS.value.set(...T.sun).multiplyScalar(T.night ? 0.25 : T.snow ? 0.1 : Math.min(2.4, T.si * 0.42));
+    this.spray.u.uC.value.set(...T.sun).lerp(new Vector3(0.87, 0.95, 1.1), 0.9).multiplyScalar(T.night ? 0.42 : 1.0);
+    this.spray.u.uA.value.set(...T.hor).lerp(new Vector3(0.78, 0.87, 1), 0.75).multiplyScalar(T.night ? 0.3 : 0.95);
+    this.tell('time', id);
+    this.flakes.u.uC.value.set(1, 1, 1).multiplyScalar(T.night ? 0.5 : 1);
+  }
+
+  /** Skift mellem ski og bræt eller nye mål. */
+  /** Alle grebsstillinger findes i en baggrundstråd, så spillet aldrig står stille, når hånden rækker ud. */
+  forberedGreb() {
+    const r = this.sim.rider,
+      nr = (this.grebNr = (this.grebNr ?? 0) + 1),
+      L = r.shape.length;
+    r.grabCache = {};
+    try {
+      this.traad ??= new GrebTraad();
+    } catch {
+      return; // uden baggrundstråd findes stillingerne, når de skal bruges
+    }
+    r.paaVej = true;
+    this.traad.onmessage = ({ data }) => {
+      if (data.nr !== this.grebNr) return;
+      for (const [k, P] of data.ud) r.grabCache[k] ??= pakUd(r, P);
+      if (data.slut) r.paaVej = false;
+    };
+    this.traad.onerror = () => (r.paaVej = false);
+    this.traad.postMessage({ nr, gear: r.gear, body: r.cfg.body, shape: r.shape, grabs: r.cfg.grabs ?? GRABS, goofy: !!r.stance.goofy, footLocal: r.footLocal.map((f) => ({ ...f })), boardYaw: r.boardYaw, inertiK: r.inertiK, W: Array.from({ length: 161 }, (_, i) => r.halfWidth((i / 160 - 0.5) * L)) });
+  }
+  applyRider(gear = this.gear, keep = true) {
+    const sp = this.sim.spawn;
+    this.gear = gear;
+    this.sim.setRider(this.cfg[gear], false);
+    this.view.set(this.cfg[gear], this.look);
+    this.forberedGreb();
+    this.respawn(keep ? sp : this.map.spawns[0]);
+    this.tell('gear', gear);
+  }
+  setMap(map) {
+    this.map = map;
+    this.sim.setMap(map);
+    this.tracks.clear();
+    this.world.terrain = this.sim.terrain;
+    this.world.build();
+    this.respawn(map.spawns[0]);
+    this.tell('map', map);
+  }
+  respawn(sp = this.sim.spawn) {
+    this.sim.respawn(sp);
+    this.sim.snapshot(this.S);
+    readFx(this.sim, this.fx);
+    this.view.last = null;
+    this.cam.reset();
+    this.spray.clear();
+    this.tell('spawn', sp);
+  }
+
+  /**
+   * Opvarmning under indlæsningen: hop, kast, grab, landing, sving, opbremsning, rail, pudder og styrt køres igennem én gang uden at blive vist.
+   * Så har browseren oversat koden, før det gælder, og det første hop hakker ikke.
+   */
+  async warmup() {
+    const { sim } = this,
+      T = sim.terrain,
+      k = T.kickers.find((q) => q.P.navn === 'Medium') ?? T.kickers[0],
+      rl = T.rails[0],
+      tur = [];
+    // et skulpteret afsæt er langt: begynd oppe på det med den fart, der bringer ham ud over kanten med 14 m/s
+    const op = k?.type ? k.L - 20 : -7,
+      fart = k?.type ? Math.sqrt(196 + 21 * (k.lipY - k.Y[Math.floor(op / 0.05)])) : k && 3.5 * Math.sqrt(k.P.gap);
+    if (k)
+      tur.push([{ x: k.x0 + k.n * op, s: k.s0 + k.c * op, v: fart, yaw: k.o.yaw }, 2.6, (t, c, i) => {
+        const op = c.grounded && c.lip?.k.kind === 'kicker' && c.lip.t > 0.3 ? -1 : t < 1.3 ? 1 : 0;
+        i.tx = -0.7 * op;
+        i.ty = -0.6 * op;
+        i.crouch = op < 0 ? 1 : 0;
+        if (!c.grounded) i[c.airT < 0.65 ? 'handR' : 'handL'] = c.airT > 0.12 ? 1 : 0;
+      }]);
+    if (rl) tur.push([{ x: rl.seg[0].ax, s: -rl.seg[0].az - 6, v: 7, yaw: rl.o?.yaw }, 1.3, (t, c, i) => (i.tx = c.onRail ? 0.8 : 0)]);
+    tur.push([{ x: 0, s: 80, v: 9 }, 1, (t, c, i) => ((i.lean = t < 0.6 ? Math.sin(t * 6) : 0), (i.brake = t > 0.6 ? 1 : 0))]);
+    tur.push([{ x: -T.half - 14, s: 80, v: 9, vælt: true }, 1, (t, c, i) => (i.lean = Math.sin(t * 6))]);
+    let n = 0;
+    for (const [sp, sek, styr] of tur) {
+      sim.respawn({ navn: '', ...sp });
+      for (let t = 0; t < sek; t += 1 / 60) {
+        const i = emptyInput();
+        styr(t, sim.ctrl, i);
+        sim.advance(1 / 60, i);
+        if (sp.vælt && t > 0.5 && !sim.ctrl.crashed) sim.ctrl.crash('opvarmning');
+        sim.snapshot(this.S);
+        readFx(sim, this.fx);
+        this.stamp();
+        this.spray.emit(this.S, this.fx, 1 / 60, 1.7, this.gear === 'board', 0.1);
+        this.spray.step(1 / 60, (x, z) => T.visible(x, z), 0, 0);
+        if (n++ % 8 === 0) this.view.update(this.S, 1 / 60, { wind: [0, 0, 0], g: this.tw.gravity, t: t, grab: [this.fx[FX.grabL], this.fx[FX.grabR]], sub: 5 });
+      }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    sim.drain();
+    this.tracks.clear();
+    this.respawn(this.map.spawns[0]);
+  }
+
+  /** Aftryk i sneen, regnet ud fra skienes sted. Virker derfor også i replay. */
+  stamp(S = this.S) {
+    const T = this.sim.terrain,
+      cfg = this.cfg[this.gear],
+      sh = cfg.shape,
+      n = this.gear === 'board' ? 1 : 2;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < 5; j++) {
+        const e = (14 + i * 5 + j) * 7,
+          x = S[e],
+          y = S[e + 1],
+          z = S[e + 2],
+          qx = S[e + 3],
+          qy = S[e + 4],
+          qz = S[e + 5],
+          qw = S[e + 6],
+          ux = 2 * (qx * qy - qz * qw),
+          uy = 1 - 2 * (qx * qx + qz * qz),
+          uz = 2 * (qy * qz + qx * qw);
+        if (uy < 0.25) continue;
+        const sg = this.view.segs[j],
+          w = (sh.waist + ((sg.zc < 0 ? sh.tip : sh.tail) - sh.waist) * Math.min(1, Math.abs(sg.zc) / (0.42 * sh.length)) ** 2) / 2,
+          bx = x - ux * 0.012,
+          by = y - uy * 0.012,
+          bz = z - uz * 0.012,
+          rx = 1 - 2 * (qy * qy + qz * qz),
+          ry = 2 * (qx * qy + qz * qw),
+          rz = 2 * (qx * qz - qy * qw);
+        const L = T.visible(bx - rx * w, bz - rz * w) - (by - ry * w),
+          R = T.visible(bx + rx * w, bz + rz * w) - (by + ry * w);
+        if (Math.max(L, R) < 0.0025) continue;
+        let fx = -(2 * (qx * qz + qy * qw)),
+          fz = -(1 - 2 * (qx * qx + qy * qy));
+        const l = Math.hypot(fx, fz) || 1;
+        fx /= l;
+        fz /= l;
+        // vinkelret i kortet: højre = (-fz, fx)
+        const m = (L + R) / 2,
+          roll = (R - L) / (2 * w) * Math.sign(rx * -fz + rz * fx || 1),
+          pw = T.powder(bx, bz);
+        this.tracks.stamp(bx, bz, fx, fz, sg.len / 2 + 0.05, w * Math.max(0.35, Math.hypot(rx, rz)), Math.min(0.4, Math.max(0.004, m) + 0.004), clampA(roll, 3), Math.abs(roll) > 0.12 && pw < 0.05 ? -Math.sign(roll) : 0, Math.min(0.022, Math.abs(roll) * 0.05));
+      }
+  }
+
+  wind(t) {
+    const w = this.tw.wind,
+      g = 0.6 + 0.4 * Math.sin(t * 0.31) + 0.35 * Math.sin(t * 0.83 + 2) * Math.sin(t * 0.21);
+    return [w * 0.82 * g, 0, w * 0.35 * Math.sin(t * 0.13 + 1)];
+  }
+
+  /** Ét billede. dt = virkelig tid. */
+  frame(dt) {
+    this.frameN++;
+    this.time += dt;
+    for (const h of this.hooks) h(dt);
+    let sdt = 0;
+    if (this.mode === 'play') {
+      const inp = this.input.read(dt);
+      const n = this.sim.advance(dt, inp);
+      sdt = n / 480;
+      if (n) {
+        this.sim.snapshot(this.S);
+        if (!this.S.every(Number.isFinite)) {
+          // Sikkerhedsnet: går fysikken i stykker, bygges rytteren op på ny, og man starter forfra.
+          console.error('The physics broke and was restarted', JSON.stringify(inp));
+          this.applyRider(this.gear, false);
+          this.respawn();
+          this.sim.snapshot(this.S);
+        }
+        readFx(this.sim, this.fx);
+        this.stamp();
+      }
+      const ev = this.sim.drain();
+      if (ev.length) this.tell('events', ev);
+      this.tell('tick', { dt: sdt, S: this.S, fx: this.fx, ev });
+    }
+    this.clothDt = this.mode === 'wardrobe' ? dt : null; // tøjet lever videre i garderoben
+    this.draw(this.S, this.fx, sdt, dt);
+    this.clothDt = null;
+  }
+
+  /** Tøjet regnes ca. 300 gange i sekundet: 5 trin pr. billede ved 60 Hz og 3 ved 120 Hz. Et enkelt langt billede ændrer ikke antallet. */
+  #subs(dt) {
+    this.dtAvg = (this.dtAvg ?? 1 / 60) + (Math.min(dt, 0.04) - (this.dtAvg ?? 1 / 60)) * 0.06;
+    return this.quality === 'lav' ? 3 : Math.max(3, Math.min(5, Math.round(this.dtAvg * 300)));
+  }
+
+  /** Tegner en tilstand. Bruges af både spil, replay og videoeksport. */
+  /** Rytterens midte, sneen under ham og dens hældning: så filmen ved, hvad der er rytter, og hvad der er bakke. */
+  #hvor(vis) {
+    const { x, z } = this.com,
+      y = vis(x, z);
+    _s.set(x, y, z);
+    _n.set(y - vis(x + 0.6, z), 0.6, y - vis(x, z + 0.6)).normalize();
+    return [this.com, _s, _n];
+  }
+  draw(S, F, sdt, dt, camera = null) {
+    const T = this.sim.terrain,
+      w = this.wind(F[0]),
+      vis = (x, z) => T.visible(x, z);
+    vis.base = (x, z) => T.base(x, -z);
+    this.com.set((S[0] + S[14]) / 2, (S[1] + S[15]) / 2, (S[2] + S[16]) / 2);
+    this.view.update(S, this.clothDt ?? sdt, { wind: w, g: this.tw.gravity, t: this.clothDt ? this.time : F[0], grab: [F[FX.grabL], F[FX.grabR]], sub: this.#subs(dt) });
+    if (sdt > 0) {
+      this.spray.emit(S, F, sdt, 1.7, this.gear === 'board', this.gear === 'board' ? 0.13 : 0.05);
+      this.spray.step(sdt, vis, w[0], w[2]);
+    }
+    if (camera) camera(this.camera);
+    else if (this.mode === 'wardrobe') this.orbit.update(this.focusPoint ?? this.com, vis, this.orbitBase ?? 0);
+    else this.cam.update(Math.max(dt, 1e-4) * (this.mode === 'play' ? 1 : 0.0001), this.com, _v.set(F[22], F[23], F[24]), S, vis, F[3] ? 0 : F[7], 1, F[FX.grabL] || F[FX.grabR]);
+    // med menuen åben flyttes billedet til siden, så rytteren ikke gemmer sig bag den
+    const sh = this.mode === 'pause' && !camera ? (this.menuShift ?? 0) : 0;
+    if (sh) this.camera.setViewOffset(this.canvas.width, this.canvas.height, -sh * this.canvas.width, 0, this.canvas.width, this.canvas.height);
+    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
+    this.view.head.visible = !(this.cam.view === 'head' && !camera && this.mode !== 'wardrobe');
+    this.world.focus(this.com, this.frameN);
+    this.world.update(F[0] + this.time * 0, this.tw.wind);
+    this.flakes.update(this.time, this.camera.position, w, this.world.T.snow ? 1 : 0.05);
+    this.tracks.flush(this.renderer);
+    this.renderer.info.reset();
+    const P = this.post,
+      still = this.mode === 'wardrobe' || !(sdt > 0);
+    P.info.fart = Math.hypot(F[FX.vx], F[FX.vy], F[FX.vz]) * 3.6;
+    P.info.luft = F[FX.ground] ? 0 : F[FX.airT];
+    P.fish = !camera && this.mode !== 'wardrobe' && this.cam.view === 'film' ? 1 : 0;
+    P.render(this.world.scene, this.camera, { T: this.world.T, sol: this.world.dir, dt: still ? 0 : dt, t: this.time, lamper: this.world.T.night ? this.world.lamper(this.camera.position) : null, rytter: this.#hvor(vis) });
+  }
+}
+const _s = new Vector3(),
+  _n = new Vector3(),
+  _v = new Vector3(),
+  clampA = (x, m) => Math.max(-m, Math.min(m, x));

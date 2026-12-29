@@ -1,0 +1,7 @@
+dist/
+node_modules/
+.arbejde/
+
+# skrevet af værktøjer
+src/render/logo.js
+src/render/cloth-kernel.js

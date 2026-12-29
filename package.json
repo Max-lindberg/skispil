@@ -1,0 +1,40 @@
+{
+  "name": "crab-park",
+  "version": "1.0.0",
+  "description": "Freestyle skiing in the browser with real physics, no trick buttons and no animation clips",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://max-lindberg.github.io/skispil/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Max-lindberg/skispil.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "vite --port 3400 --open",
+    "dev": "vite --port 3400",
+    "build": "vite build",
+    "kerne": "node tools/kerne.mjs",
+    "sim": "node tests/sim/run.mjs",
+    "smoke": "node tests/smoke.mjs",
+    "test": "node tests/run-all.mjs",
+    "format": "prettier --write \"{src,tests,tools}/**/*.{js,mjs,css}\" vite.config.js",
+    "format:check": "prettier --check \"{src,tests,tools}/**/*.{js,mjs,css}\" vite.config.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource/archivo-black": "^6.0.0",
+    "jolt-physics": "^1.1.2",
+    "mediabunny": "^1.66.8",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

@@ -1,0 +1,51 @@
+// Den korte prøve, før noget lægges på nettet: starter den byggede fil i Chrome, og kan man køre fra hvert startsted uden fejl?
+// npm run build && npm run smoke [-- billede.png]
+// Virker også uden grafikkort (på GitHub), så den måler ikke billeder i sekundet. Det gør park.mjs og spil.mjs.
+import { open } from './web.mjs';
+
+const t0 = Date.now(),
+  tid = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`,
+  // ?kold springer det usynlige løb under indlæsningen over. Det gør kun de første billeder hurtigere, og uden grafikkort tager det flere minutter
+  { page, log, close } = await open({ w: 960, h: 540, url: new URL('../dist/index.html?kold', import.meta.url).href, bane: 'egen' });
+page.setDefaultTimeout(240000);
+let fejl = 0;
+const say = (ok, navn, txt = '') => {
+  if (!ok) fejl++;
+  console.log(`${ok ? 'OK  ' : 'FEJL'} ${navn.padEnd(24)} ${txt}`);
+};
+
+const klar = await page.evaluate(() => !!window.ready);
+say(klar, 'spillet starter', `efter ${tid()}`);
+if (klar) {
+  const steder = await page.evaluate(() => {
+    window.testing = window.manual = true;
+    window.store.data.coach = 9; // uden træneren
+    if (window.ui.menu) window.ui.close();
+    return window.game.map.spawns.map((s) => s.navn);
+  });
+  for (const navn of steder) {
+    const r = await page.evaluate((navn) => {
+      const g = window.game,
+        post = g.post,
+        tegn = post.render;
+      g.respawn(g.map.spawns.find((s) => s.navn === navn));
+      const fra = -g.sim.rider.com.z;
+      post.render = () => {}; // fysikken regnes hele vejen, men kun det sidste billede tegnes
+      try {
+        for (let i = 0; i < 360 && !g.sim.ctrl.crashed; i++) window.step(1 / 60);
+      } finally {
+        post.render = tegn;
+      }
+      window.step(1 / 60);
+      return { m: -g.sim.rider.com.z - fra, styrt: g.sim.ctrl.crashed };
+    }, navn);
+    say(!r.styrt && r.m > 15, `kør fra ${navn}`, r.styrt ? `styrt efter ${r.m.toFixed(0)} m` : `${r.m.toFixed(0)} m på 6 sekunder`);
+  }
+  if (process.argv[2]) await page.screenshot({ path: process.argv[2] });
+}
+// uden grafikkort advarer Chrome om, at det går langsomt. Kun rigtige fejl tæller
+const slemt = [...new Set(log.filter((l) => !l.startsWith('warning')))];
+say(!slemt.length, 'ingen fejl i konsollen', slemt.slice(0, 5).join('\n     '));
+await close();
+console.log(fejl ? `${fejl} fejlede på ${tid()}` : `alt i orden på ${tid()}`);
+process.exitCode = fejl ? 1 : 0;
