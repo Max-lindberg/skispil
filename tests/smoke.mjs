@@ -34,20 +34,23 @@ if (klar) {
         post = g.post,
         tegn = post.render;
       g.respawn(g.map.spawns.find((s) => s.navn === navn));
-      const fra = -g.sim.rider.com.z;
+      const fra = -g.sim.rider.com.z,
+        m = () => -g.sim.rider.com.z - fra;
+      let n = 0;
       post.render = () => {}; // fysikken regnes hele vejen, men kun det sidste billede tegnes
       try {
-        for (let i = 0; i < 360 && !g.sim.ctrl.crashed; i++) window.step(1 / 60);
+        // fra Top begynder han i stilstand, så dér tager de første 40 meter længere tid
+        while (n < 900 && m() < 40 && !g.sim.ctrl.crashed) (window.step(1 / 60), n++);
       } finally {
         post.render = tegn;
       }
       window.step(1 / 60);
-      return { m: -g.sim.rider.com.z - fra, styrt: g.sim.ctrl.crashed };
+      return { m: m(), sek: n / 60, styrt: g.sim.ctrl.crashed };
     }, navn);
     say(
-      !r.styrt && r.m > 15,
+      !r.styrt && r.m >= 40,
       `kør fra ${navn}`,
-      r.styrt ? `styrt efter ${r.m.toFixed(0)} m` : `${r.m.toFixed(0)} m på 6 sekunder`,
+      `${r.styrt ? 'styrt efter ' : ''}${r.m.toFixed(0)} m på ${r.sek.toFixed(1)} s`,
     );
   }
   if (process.argv[2]) await page.screenshot({ path: process.argv[2] });

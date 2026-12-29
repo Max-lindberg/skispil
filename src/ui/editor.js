@@ -53,15 +53,13 @@ export function checkMap(o) {
       ];
     return [];
   });
-  const spawns = (Array.isArray(o.spawns) ? o.spawns : [])
-    .slice(0, 20)
-    .map((s, i) => ({
-      navn: txt(s.navn, `Start ${i + 1}`),
-      x: num(s.x, -150, 150, 0),
-      s: num(s.s, 0, 900, 5),
-      ...(s.v ? { v: num(s.v, 0, 30, 0) } : {}),
-      ...(s.yaw ? { yaw: num(s.yaw, -180, 180, 0) } : {}),
-    }));
+  const spawns = (Array.isArray(o.spawns) ? o.spawns : []).slice(0, 20).map((s, i) => ({
+    navn: txt(s.navn, `Start ${i + 1}`),
+    x: num(s.x, -150, 150, 0),
+    s: num(s.s, 0, 900, 5),
+    ...(s.v ? { v: num(s.v, 0, 30, 0) } : {}),
+    ...(s.yaw ? { yaw: num(s.yaw, -180, 180, 0) } : {}),
+  }));
   const mere = {};
   for (const [k, a, c] of [
     ['len', 100, 960],

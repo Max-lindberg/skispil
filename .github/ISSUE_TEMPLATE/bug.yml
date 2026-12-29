@@ -1,0 +1,37 @@
+name: Something is wrong
+description: A crash, a glitch, or something that feels off
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A clip or a screenshot helps a lot. You can drag it in here.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you make it happen?
+      placeholder: Start from Big Air, throw a backflip with full stick, hold R2 ...
+    validations:
+      required: true
+  - type: dropdown
+    id: controls
+    attributes:
+      label: What do you play with?
+      options:
+        - PS4 or PS5 controller
+        - Xbox controller
+        - Another controller
+        - Keyboard
+        - Phone or tablet
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Device and browser
+      placeholder: MacBook Air M2, Chrome 159
+    validations:
+      required: true
