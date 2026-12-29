@@ -22,6 +22,12 @@ const say = (ok, navn, txt = '') => {
 const klar = await page.evaluate(() => !!window.ready);
 say(klar, 'spillet starter', `efter ${tid()}`);
 if (klar) {
+  // Ingen har rørt noget, så intet må være trykket ned. Tager indlæsningen lang tid, kunne tastaturet før starte med et kæmpe udslag
+  const ud = await page.evaluate(() => {
+    const i = window.game.input.read(0);
+    return Math.max(...Object.values(i).map(Math.abs));
+  });
+  say(ud === 0, 'styringen er i ro', ud ? `udslag ${ud.toFixed(1)}, og fuld pind er 1` : '');
   const steder = await page.evaluate(() => {
     window.testing = window.manual = true;
     window.store.data.coach = 9; // uden træneren

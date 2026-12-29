@@ -379,7 +379,8 @@ async function start() {
   window.step = step;
   const loop = (t) => {
     requestAnimationFrame(loop);
-    const dt = Math.min(0.1, (t - last) / 1000);
+    // Det første billede kan være bestilt, før `last` blev sat. Baglæns tid ville få tastaturets bløde start til at løbe løbsk (input.js)
+    const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
     last = t;
     if (window.manual) return;
     if (!rp.busy) game.tilpas(dt); // ikke under videoeksport
