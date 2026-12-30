@@ -1,10 +1,10 @@
 // Regner farten igennem fra top til bund på en bane og tegner den fra siden. Et hurtigt overslag, før den rigtige fysik køres.
 // node tools/linje.mjs [ud.svg] [x=0,-24] [v0=3] [pop=1] [s0=3]
 import { writeFileSync } from 'node:fs';
-import { PARK } from '../src/core/baner.js';
+import { LILLE } from '../src/core/baner.js';
 import { Terrain, ballistic, DEFAULT_MAP } from '../src/core/terrain.js';
 const A = Object.fromEntries(process.argv.slice(3).map((q) => q.split('='))),
-  t = new Terrain(A.bane === 'gammel' ? DEFAULT_MAP : PARK),
+  t = new Terrain(A.bane === 'gammel' ? DEFAULT_MAP : LILLE),
   G = 9.81,
   GLID = 0.065,
   DRAG = 0.0045,

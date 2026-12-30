@@ -1,8 +1,8 @@
 // Knuckle huck: tricks sat af på hvert knæk uden et hop, med den fart han har på linjen. node tests/sim/huck.mjs [v = vis alle] [nummer]
 import { f, newSim, run, thrower } from './lib.mjs';
-import { PARK } from '../../src/core/baner.js';
+import { LILLE } from '../../src/core/baner.js';
 const [, , vis = '', kun = ''] = process.argv,
-  sim = newSim({ map: PARK }),
+  sim = newSim({ map: LILLE }),
   K = sim.terrain.knaek.filter((k) => k.lip.x >= 0),
   FART = {};
 const maal = (x) =>
@@ -13,7 +13,7 @@ const maal = (x) =>
       each: (s) => {
         L[Math.round(-s.rider.com.z)] = s.ctrl.speed;
       },
-      stop: (s, t, e) => -s.rider.com.z > PARK.len - 60 || e.some((q) => q.type === 'crash'),
+      stop: (s, t, e) => -s.rider.com.z > LILLE.len - 60 || e.some((q) => q.type === 'crash'),
     });
     return L;
   })());

@@ -211,6 +211,7 @@ export class Game {
     this.tracks.clear();
     this.world.terrain = this.sim.terrain;
     this.world.build();
+    this.post.klar(this.world.scene, this.camera);
     this.respawn(map.spawns[0]);
     this.tell('map', map);
   }
@@ -381,7 +382,7 @@ export class Game {
       this.tell('tick', { dt: sdt, S: this.S, fx: this.fx, ev });
     }
     this.clothDt = this.mode === 'wardrobe' ? dt : null; // tøjet lever videre i garderoben
-    this.draw(this.S, this.fx, sdt, dt);
+    this.draw(this.S, this.fx, sdt, dt, this.mode === 'kort' ? this.kortKam : null); // kortet ses fra luften (ui/kort.js)
     this.clothDt = null;
   }
 
@@ -425,7 +426,8 @@ export class Game {
         F[FX.grabL] || F[FX.grabR],
       );
     // med menuen åben flyttes billedet til siden, så rytteren ikke gemmer sig bag den
-    const sh = this.mode === 'pause' && !camera ? (this.menuShift ?? 0) : 0;
+    const kort = this.mode === 'kort',
+      sh = kort ? (this.kortSkub ?? 0) : this.mode === 'pause' && !camera ? (this.menuShift ?? 0) : 0;
     if (sh)
       this.camera.setViewOffset(
         this.canvas.width,
@@ -437,10 +439,11 @@ export class Game {
       );
     else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.view.head.visible = !(this.cam.view === 'head' && !camera && this.mode !== 'wardrobe');
-    this.world.focus(this.com, this.frameN);
+    this.world.focus(kort ? this.kortFokus : this.com, this.frameN);
     this.world.update(F[0] + this.time * 0, this.tw.wind);
     this.world.skov.naer(this.camera.position);
     this.flakes.update(this.time, this.camera.position, w, this.world.T.snow ? 1 : 0.05);
+    this.tracks.foelg(this.com.x, this.com.z);
     this.tracks.flush(this.renderer);
     this.renderer.info.reset();
     const P = this.post,
@@ -455,7 +458,7 @@ export class Game {
       dt: still ? 0 : dt,
       t: this.time,
       lamper: this.world.T.night ? this.world.lamper(this.camera.position) : null,
-      rytter: this.com,
+      rytter: kort ? this.kortFokus : this.com,
       krop: S,
       stave: this.view.stave?.led,
       former: this.view.former,

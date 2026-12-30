@@ -65,6 +65,13 @@ jobs.push(['park railnavne ski', 'railnavn.mjs'], ['park ind i siden af rail ski
 // hele turen med to tommelfingre på glasset, der styrer skævt og kaster: har han fart nok til at komme over bordet? Og bremser det ikke at holde højre pind nede?
 for (const fro of ['1', '2', '3', '4', '5']) jobs.push(['park med tomlerne ski', 'tommeltur.mjs', '6', fro]);
 jobs.push(['glider med vredet krop ski', 'vridfart.mjs']);
+// den store park: hver linje fra toppen til huset, hele bredden forbi hver ting, og hvert rail fra ende til anden
+for (const l of ['0', '1', '2', '3', '4']) jobs.push(['park bjerg ned ski', 'linjetur.mjs', l, '0', '{"kort":1}']);
+for (const l of ['0', '1', '2', '3', '4', '5'])
+  jobs.push(['park bjerg bredde ski', 'bredde.mjs', `linje=${l}`, 'dx=2.5', 'v=0']);
+for (const d of ['0/4', '1/4', '2/4', '3/4']) jobs.push(['park bjerg rails ski', 'railtur.mjs', `del=${d}`]);
+// siderne af hoppene er skåret i ét stykke, uden hak mellem afsæt og bord
+for (const b of ['bjerg', 'claw']) jobs.push(['park glatte sider ski', 'vaeg.mjs', `bane=${b}`]);
 // mærket: rolig start med præcis den valgte fart, også når tyngden er ændret, og det, der gemmes i browseren
 for (const d of ['gemt', '4', '9.81', '15'])
   jobs.push([d === 'gemt' ? 'mærket gemmes ski' : `mærket, tyngde ${d} ski`, 'maerke.mjs', 'ski', d, 'v']);
@@ -193,6 +200,10 @@ const krav = {
   'park knuckle huck ski': 0.93,
   'park rails ski': 0.95,
   'park hældning ski': 0.994,
+  'park bjerg ned ski': 1,
+  'park bjerg bredde ski': 0.97,
+  'park bjerg rails ski': 0.98,
+  'park glatte sider ski': 1,
   'park med tomlerne ski': 0.9,
   'hånden når skien ski': 0.88,
   'hånden når skien board': 0.88,

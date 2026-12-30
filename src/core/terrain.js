@@ -1,5 +1,6 @@
-import { afstand, bygBord, bygKuppel, bygLaebe, hoejest, laeg, laegLaeber, SKRAENT, sted } from './former.js';
+import { afstand, bygBord, bygKuppel, bygLaebe, hoejest, kobl, laeg, laegLaeber, SKRAENT, sted } from './former.js';
 import { DEG, clamp, fbm, lerp, makeNoise, smax, smooth } from './math.js';
+import { Linjer, S0 } from './linjer.js';
 
 /** Mål for hop. Vinkler i grader, længder i meter. gap = bordets længde fra kant til knæk. */
 export const KICKERS = {
@@ -65,6 +66,10 @@ export const RAIL_SHAPES = {
   rainbow: 'Rainbow',
   curve: 'Curve',
   long: 'Long tube',
+  zigzag: 'Up-kink',
+  hus: 'Doghouse',
+  s: 'S-rail',
+  gelaender: 'Handrail',
 };
 
 export const DEFAULT_MAP = {
@@ -185,9 +190,7 @@ export const DEFAULT_MAP = {
 
 /** Fra 0 til 1 med blød start og slutning og jævn fart imellem. Største hældning 1,25 mod 1,5 i smooth(). */
 const jaevnt = (t) => (t < 0.2 ? (t * t) / 0.32 : t > 0.8 ? 1 - ((1 - t) * (1 - t)) / 0.32 : (t - 0.1) / 0.8);
-const DU = 0.05,
-  S0 = -120,
-  S1 = 1000;
+const DU = 0.05;
 
 export class Terrain {
   constructor(map = DEFAULT_MAP) {
@@ -200,7 +203,9 @@ export class Terrain {
     this.half = map.pisteHalf ?? 30;
     this.powderMax = map.powder ?? 0.42;
     this.len = map.len ?? 540; // så lang er banen, før den flader helt ud
+    this.s1 = this.len > 860 ? Math.ceil(this.len) + 220 : 1000; // så langt ned er bakken regnet ud
     this.#buildProfile(map.profile);
+    this.linjer = map.linjer?.length ? new Linjer(map, this) : null; // flere linjer side om side, se linjer.js
     this.kickers = [];
     this.rails = [];
     this.#former(map);
@@ -209,6 +214,17 @@ export class Terrain {
       else if (o.type === 'rail') this.rails.push(this.#buildRail(o));
     }
     this.ramps = [...this.kickers.filter((k) => !k.type), ...this.rails.map((r) => r.rampK).filter(Boolean)];
+    if (this.linjer) {
+      // over hundrede rails: et opslag ser kun på de ramper, der er i nærheden
+      if (!this.spande) this.#spande([], [], true);
+      this.spande.forEach((q, i) => {
+        const a = S0 + i * 16 - 0.1,
+          b = a + 16.2;
+        q.ramper = this.ramps.filter(
+          (k) => k.s0 + Math.min(0, k.c * k.end) - k.reach < b && k.s0 + k.end + k.reach > a,
+        );
+      });
+    }
     for (const k of this.kickers) k.vKant = kantfart(this, k);
     this.#plant(map.seed ?? 11);
   }
@@ -234,13 +250,21 @@ export class Terrain {
       // afsættet hører til det bord, det står op ad, og skærer kun i det
       this.bund(k.o.x + k.n * 0.4, k.o.s + k.c * 0.4);
       k.gr = this.gr;
+    }
+    for (const k of L) {
       // det bord, der ligger bag kanten, bestemmer, hvor langt der er til knækket
       const [bx, bs] = [k.o.x + k.n * 1.5, k.o.s + k.c * 1.5],
         b = F.filter((q) => q.type === 'bord')
           .map((q) => [q, sted(q, q.kn, q.midt)])
           .filter(([q, p]) => Math.hypot(p[0] - bx, p[1] - bs) < q.top + q.halfL + 4)
           .sort((q, r) => Math.hypot(q[1][0] - bx, q[1][1] - bs) - Math.hypot(r[1][0] - bx, r[1][1] - bs))[0],
-        gap = b ? Math.max(2, (b[1][0] - k.o.x) * k.n + (b[1][1] - k.o.s) * k.c) : 12;
+        gap = b ? Math.max(2, (b[1][0] - k.o.x) * k.n + (b[1][1] - k.o.s) * k.c) : 12,
+        // er bordet en klods, er siderne skåret i ét stykke med det
+        klods = F.find((q) => q.klods && q.gr === k.gr && !q.R && Math.abs(q.yaw - k.yaw) < 1e-6);
+      if (klods) {
+        const ved = L.filter((q) => q !== k && q.gr === k.gr).map((q) => (q.x0 - k.x0) * k.c - (q.s0 - k.s0) * k.n);
+        kobl(k, klods, [!ved.some((v) => v < 0), !ved.some((v) => v > 0)], bakke);
+      }
       Object.assign(k, {
         kind: 'kicker',
         P: {
@@ -320,12 +344,12 @@ export class Terrain {
   }
 
   /** Hver form ligger i de 16 m lange felter, den når ind over, så et opslag kun ser på dem i nærheden. Borde med samme `gr` hører sammen. */
-  #spande(F, L) {
+  #spande(F, L, altid = false) {
     this.former = [...F, ...L];
     this.spande = null;
-    if (!F.length && !L.length) return;
+    if (!F.length && !L.length && !altid) return;
     const G = new Map(),
-      n = Math.ceil((S1 - S0) / 16) + 1,
+      n = Math.ceil((this.s1 - S0) / 16) + 1,
       i16 = (f, i) => f.smax >= S0 + i * 16 && f.smin <= S0 + i * 16 + 16;
     F.forEach((f, i) => {
       const k = (f.gr = f.o.gr ?? i);
@@ -359,12 +383,17 @@ export class Terrain {
   bund(x, s) {
     let h = this.base(x, s);
     this.gr = null; // det bord, man står på
+    this.kl = null; // den klods, der ligger her, og højden af jorden under den
     if (this.spande) {
       const L = this.#spand(s).borde;
       for (let i = 0; i < L.length; i++) {
         const y = hoejest(L[i], x, s, h),
           f = L[i].bedst;
         if (!f) continue;
+        if (f.klods) {
+          this.kl = f;
+          this.h0 = h;
+        }
         h = laeg(f, h, y);
         if (f._a > 0.5) this.gr = f.gr;
       }
@@ -402,14 +431,18 @@ export class Terrain {
     const L = this.#spand(s).laeber;
     if (!L.length) return h;
     _g.h = h;
-    _g.gx = _g.gs = 0;
+    _g.gx = _g.gs = _g.gx0 = _g.gs0 = 0;
     _g.gr = this.gr;
+    _g.F = this.kl;
+    _g.h0 = this.h0;
     laegLaeber(L, x, s, _g);
     return _g.h;
   }
 
   /** Skoven langs pisten og masterne. Ligger her, fordi man kan køre ind i dem. */
   #plant(seed) {
+    this.liftX = undefined; // hvor liften kører. Uden linjer står den yderst til højre
+    if (this.linjer) return this.linjer.plant(seed);
     let a = seed * 31 + 7;
     const rng = () => {
         a = (a + 0x6d2b79f5) | 0;
@@ -450,30 +483,8 @@ export class Terrain {
   }
 
   #buildProfile(pts) {
-    const n = S1 - S0 + 1,
-      jaevn = !!this.map.glat; // den nye park: jævn krumning i dalene, så trykket ikke topper på midten
-    this.ph = new Float64Array(n);
-    this.pm = new Float64Array(n);
-    const ang = (s) => {
-      if (s <= pts[0][0]) return pts[0][1];
-      for (let i = 1; i < pts.length; i++)
-        if (s <= pts[i][0])
-          return lerp(
-            pts[i - 1][1],
-            pts[i][1],
-            jaevn ? jaevnt((s - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0])) : smooth(pts[i - 1][0], pts[i][0], s),
-          );
-      return pts[pts.length - 1][1];
-    };
-    for (let i = 0; i < n; i++) this.pm[i] = -Math.tan(ang(S0 + i) * DEG);
-    const z = -S0;
-    this.ph[z] = 0;
-    const seg = (i) => {
-      const s = S0 + i;
-      return -(Math.tan(ang(s) * DEG) + 4 * Math.tan(ang(s + 0.5) * DEG) + Math.tan(ang(s + 1) * DEG)) / 6;
-    };
-    for (let i = z; i < n - 1; i++) this.ph[i + 1] = this.ph[i] + seg(i);
-    for (let i = z; i > 0; i--) this.ph[i - 1] = this.ph[i] - seg(i - 1);
+    const n = this.s1 - S0 + 1;
+    [this.ph, this.pm] = this.profil(pts);
     // Fjeldet ved siden af følger bakken i store træk, men ikke hver terrasse. Ellers ligner skovsiden et vaskebræt.
     this.pb = null;
     if (this.map.glat) {
@@ -495,15 +506,49 @@ export class Terrain {
     }
   }
 
+  /** Højde og hældning for hver meter ned ad bakken, regnet ud fra [meter, grader]. */
+  profil(pts) {
+    const n = this.s1 - S0 + 1,
+      jaevn = !!this.map.glat, // den nye park: jævn krumning i dalene, så trykket ikke topper på midten
+      ph = new Float64Array(n),
+      pm = new Float64Array(n);
+    let k = 1; // stykket, vi er nået til. Punkterne ligger i rækkefølge, og der spørges næsten altid nedad
+    const ang = (s) => {
+      if (s <= pts[0][0]) return pts[0][1];
+      while (k > 1 && s <= pts[k - 1][0]) k--;
+      while (k < pts.length && s > pts[k][0]) k++;
+      if (k >= pts.length) return ((k = pts.length - 1), pts[k][1]);
+      return lerp(
+        pts[k - 1][1],
+        pts[k][1],
+        jaevn ? jaevnt((s - pts[k - 1][0]) / (pts[k][0] - pts[k - 1][0])) : smooth(pts[k - 1][0], pts[k][0], s),
+      );
+    };
+    for (let i = 0; i < n; i++) pm[i] = -Math.tan(ang(S0 + i) * DEG);
+    const z = -S0;
+    ph[z] = 0;
+    const seg = (i) => {
+      const s = S0 + i;
+      return -(Math.tan(ang(s) * DEG) + 4 * Math.tan(ang(s + 0.5) * DEG) + Math.tan(ang(s + 1) * DEG)) / 6;
+    };
+    for (let i = z; i < n - 1; i++) ph[i + 1] = ph[i] + seg(i);
+    for (let i = z; i > 0; i--) ph[i - 1] = ph[i] - seg(i - 1);
+    return [ph, pm];
+  }
+
   /** Midterlinjens højde; `this._m` = hældning dh/ds. */
   #prof(s) {
-    let f = clamp(s, S0, S1 - 1.001) - S0;
+    return this.kurve(this.ph, this.pm, s);
+  }
+  /** Blød kurve gennem højderne `ph` med hældningerne `pm`. */
+  kurve(ph, pm, s) {
+    let f = clamp(s, S0, this.s1 - 1.001) - S0;
     const i = Math.floor(f);
     f -= i;
-    const a = this.ph[i],
-      b = this.ph[i + 1],
-      m0 = this.pm[i],
-      m1 = this.pm[i + 1],
+    const a = ph[i],
+      b = ph[i + 1],
+      m0 = pm[i],
+      m1 = pm[i + 1],
       f2 = f * f,
       f3 = f2 * f;
     this._m = (6 * f2 - 6 * f) * (a - b) + (3 * f2 - 4 * f + 1) * m0 + (3 * f2 - 2 * f) * m1;
@@ -517,7 +562,7 @@ export class Terrain {
       bank = d < 15 ? 0.012 * d * d : 2.7 + 0.36 * (d - 15);
     let g = 0;
     if (this.pb) {
-      const f = clamp(s, S0, S1 - 1.001) - S0,
+      const f = clamp(s, S0, this.s1 - 1.001) - S0,
         i = Math.floor(f);
       g = (lerp(this.pb[i], this.pb[i + 1], f - i) - lerp(this.ph[i], this.ph[i + 1], f - i)) * smooth(1, 30, d);
     }
@@ -530,10 +575,12 @@ export class Terrain {
 
   /** Grundhøjde uden hop. */
   base(x, s) {
+    if (this.linjer) return this.linjer.hoejde(x, s);
     return this.#prof(s) + this.#off(x, s);
   }
 
   powder(x, z) {
+    if (this.linjer) return this.linjer.pudder(x, -z);
     const d = Math.abs(x) - this.half - 1;
     if (d <= 0) return 0;
     return this.powderMax * smooth(0, 9, d) * (0.8 + 0.2 * this.noise(x * 0.09 + 40, -z * 0.09));
@@ -647,6 +694,17 @@ export class Terrain {
           }
           case 'rainbow':
             return h + (o.arc ?? 0.8) * Math.sin(Math.PI * t);
+          case 'zigzag': // ned, op til en ryg og ned igen
+            return t < 0.34
+              ? lerp(h, h * 0.62, t / 0.34)
+              : t < 0.56
+                ? lerp(h * 0.62, h * 1.12, (t - 0.34) / 0.22)
+                : lerp(h * 1.12, h2, (t - 0.56) / 0.44);
+          case 'hus': {
+            // lige op, en rund ryg og lige ned
+            const q = Math.min(t, 1 - t);
+            return h + (o.arc ?? 1) * 2.353 * (q < 0.35 ? q : 0.425 - (0.5 - q) ** 2 / 0.3);
+          }
           default:
             return h;
         }
@@ -656,14 +714,15 @@ export class Terrain {
         ? (t) => [-1, -0.5, 0, 0.5, 1].reduce((a, q) => a + rel0(clamp(t + (q * 1.1) / o.len, 0, 1)), 0) / 5
         : rel0;
     const st = o.len / n,
-      bend = o.shape === 'curve' ? (o.bend ?? 35) * DEG : 0;
+      bend = o.shape === 'curve' || o.shape === 's' ? (o.bend ?? (o.shape === 's' ? 10 : 35)) * DEG : 0;
     // Et rail er lige i rummet: følg en ret linje mellem jordpunkterne i enderne, ikke hver bule.
     const xe = [],
       se = [];
     for (let i = 0; i <= n; i++) {
       xe.push(x);
       se.push(s);
-      const a = yaw + bend * ((i + 0.5) / n);
+      const q = (i + 0.5) / n,
+        a = yaw + bend * (o.shape === 's' ? Math.sin(Math.PI * q) ** 2 : q); // et S begynder og slutter i samme retning
       x += Math.sin(a) * st;
       s += Math.cos(a) * st;
     }
@@ -686,6 +745,16 @@ export class Terrain {
         if (q < 6) Y = Y.map((y, i) => Math.max(y, G[i] + h * 0.8));
       }
       for (let i = 0; i <= n; i++) pts.push({ x: xe[i], z: -se[i], y: lerp(G[i] - 0.3, Y[i], smooth(0, 5, i * st)) });
+    } else if (o.shape === 'gelaender') {
+      // Et gelænder følger sneen ned over en trappe eller en terrasse i en blød bue. Det begynder før kanten, så han er oppe på det, før det går ned.
+      const G = xe.map((x0, i) => this.ground(x0, se[i])),
+        r = Math.max(1, Math.round(2.6 / st)),
+        hent = (i) => (i < 0 ? 2 * G[0] - G[-i] : i > n ? 2 * G[n] - G[2 * n - i] : G[i]);
+      for (let i = 0; i <= n; i++) {
+        let a = 0;
+        for (let j = -r; j <= r; j++) a += hent(i + j);
+        pts.push({ x: xe[i], z: -se[i], y: Math.max(a / (2 * r + 1) + h, G[i] + h * 0.55) });
+      }
     } else for (let i = 0; i <= n; i++) pts.push({ x: xe[i], z: -se[i], y: lerp(g0, g1, i / n) + rel(i / n) });
     let smin = Infinity,
       smax2 = -Infinity,
@@ -815,7 +884,7 @@ export class Terrain {
     let r = 0;
     if (this.spande) {
       if (!noRamp)
-        for (const k of this.ramps) {
+        for (const k of this.#spand(s).ramper ?? this.ramps) {
           const f = this.#feature(k, x, s, false);
           if (f > r) r = f;
         }
@@ -834,11 +903,19 @@ export class Terrain {
 
   /** Højde + normal. out = {h, nx, ny, nz, ramp, f} */
   sample(x, z, out) {
-    const s = -z;
-    let h = this.#prof(s),
-      gs = this._m,
+    const s = -z,
+      P = this.linjer;
+    let h = P ? P.hoejde(x, s) : this.#prof(s),
+      gs = P ? P.gs : this._m,
       gx = 0;
-    if (Math.abs(x) > this.half - 0.2) {
+    if (P) {
+      if (P.paa) gx = P.gx;
+      else {
+        const e = 0.15;
+        gx = (P.hoejde(x + e, s) - P.hoejde(x - e, s)) / (2 * e);
+        gs = (P.hoejde(x, s + e) - P.hoejde(x, s - e)) / (2 * e);
+      }
+    } else if (Math.abs(x) > this.half - 0.2) {
       const o = this.#off(x, s),
         e = 0.15;
       gx = (this.#off(x + e, s) - this.#off(x - e, s)) / (2 * e);
@@ -853,11 +930,18 @@ export class Terrain {
       form = null;
     if (this.spande) {
       const { borde: L, laeber } = this.#spand(s);
+      _g.F = null;
       for (let i = 0; i < L.length; i++) {
         const y = hoejest(L[i], x, s, h),
           f = L[i].bedst;
         if (!f) continue;
         const h0 = h;
+        if (f.klods) {
+          _g.F = f;
+          _g.h0 = h;
+          _g.gx0 = gx;
+          _g.gs0 = gs;
+        }
         h = laeg(f, h, y);
         const a = f._a;
         if (a <= 0) continue;
@@ -890,8 +974,9 @@ export class Terrain {
         }
       }
     }
-    for (let i = 0; i < this.ramps.length; i++) {
-      const k = this.ramps[i],
+    const ramper = P ? this.#spand(s).ramper : this.ramps;
+    for (let i = 0; i < ramper.length; i++) {
+      const k = ramper[i],
         f = this.#feature(k, x, s, false);
       if (f > r) {
         r = f;
@@ -919,13 +1004,13 @@ export class Terrain {
   }
 }
 
-const _g = { h: 0, gx: 0, gs: 0, k: null, ramp: false, gr: null };
+const _g = { h: 0, gx: 0, gs: 0, k: null, ramp: false, gr: null, F: null, h0: 0, gx0: 0, gs0: 0 };
 
 /** Så hurtigt skal han over kanten for at lande et stykke nede ad landingen, når han bare lader benene være. Se #fart i controller.js. */
 function kantfart(T, k) {
   const { x, y, z } = k.lip,
     th = Math.atan((T.height(x - k.n * 0.05, z + k.c * 0.05) - T.height(x - k.n * 0.4, z + k.c * 0.4)) / 0.35),
-    maal = k.knuckle + (k.type && !k.o.midt ? 8 : 4); // de gamle hop og dem med et rør bag sig er afstemt til en landing lige efter knækket
+    maal = k.knuckle + (k.o.efter ?? (k.type && !k.o.midt ? 8 : 4)); // de gamle hop og dem med et rør bag sig er afstemt til en landing lige efter knækket
   let a = 3,
     b = 35;
   for (let i = 0; i < 9; i++) {

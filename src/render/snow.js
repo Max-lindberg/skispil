@@ -10,6 +10,7 @@ import {
   UnsignedByteType,
   Vector2,
   Vector3,
+  Vector4,
 } from 'three';
 import { FLADE, bagSne } from './sneflade.js';
 
@@ -95,13 +96,55 @@ export class Tracks {
     this.tex.needsUpdate = true;
     this.dirty = [];
     this.used = false;
+    this.midt = new Vector2(); // kortets midte i meter. Det gentager sig, så kun det halve kort til hver side af midten gælder
+    this.ci = this.cj = 0;
+    this.raekker = new Uint8Array(H); // er der spor i rækken?
+    this.soejler = new Uint8Array(W);
+    this.ryd = []; // [søjle, række, bredde, højde], der skal sendes til grafikkortet som urørt sne
   }
   clear() {
     if (!this.used) return;
     this.data.fill(TRACK.ZERO);
+    this.raekker.fill(0);
+    this.soejler.fill(0);
     this.tex.needsUpdate = true;
-    this.dirty.length = 0;
+    this.dirty.length = this.ryd.length = 0;
     this.used = false;
+  }
+  /** Flytter kortet med rytteren ned ad en lang bane. Det, der kommer ind i den ene ende, er urørt sne og ikke sporene fra den anden. */
+  foelg(x, z) {
+    const { W, H, CELL } = TRACK,
+      i = Math.round(x / CELL / 16) * 16,
+      j = Math.round(z / CELL / 16) * 16,
+      di = i - this.ci,
+      dj = j - this.cj;
+    if (!di && !dj) return;
+    if (this.used) {
+      if (Math.abs(di) >= W || Math.abs(dj) >= H) this.clear();
+      else {
+        this.#ryd(this.raekker, dj > 0 ? this.cj + H / 2 : j - H / 2, Math.abs(dj), H, true);
+        this.#ryd(this.soejler, di > 0 ? this.ci + W / 2 : i - W / 2, Math.abs(di), W, false);
+      }
+    }
+    this.ci = i;
+    this.cj = j;
+    this.midt.set(i * CELL, j * CELL);
+  }
+  #ryd(brugt, fra, n, N, raekke) {
+    const { W, H, ZERO } = TRACK,
+      D = this.data;
+    for (let q = 0; q < n; q++) {
+      const k = (((fra + q) % N) + N) % N;
+      if (!brugt[k]) continue;
+      brugt[k] = 0;
+      if (raekke) {
+        D.fill(ZERO, k * W, (k + 1) * W);
+        this.ryd.push(0, k, W, 1);
+      } else {
+        for (let r = k; r < W * H; r += W) D[r] = ZERO;
+        this.ryd.push(k, 0, 1, H);
+      }
+    }
   }
   /**
    * Trykker et aflangt aftryk ned: midte (x,z), retning (dx,dz), halv længde/bredde, dybde i m,
@@ -140,16 +183,38 @@ export class Tracks {
       }
     }
     this.used = true;
+    for (let j = j0; j <= j1; j++) this.raekker[((j % H) + H) % H] = 1;
+    for (let i = i0; i <= i1; i++) this.soejler[((i % W) + W) % W] = 1;
     this.dirty.push(i0, j0, i1, j1);
   }
   /** Sender kun de ændrede felter til grafikkortet. */
   flush(renderer) {
-    if (!this.dirty.length) return;
+    if (!this.dirty.length && !this.ryd.length) return;
     const p = renderer.properties.get(this.tex);
     if (!p.__webglTexture) return;
     const { W, H } = TRACK,
       gl = renderer.getContext(),
       d = this.dirty;
+    if (this.ryd.length) {
+      this.#bind(renderer, p);
+      const R = this.ryd;
+      for (let k = 0; k < R.length; k += 4)
+        gl.texSubImage2D(
+          gl.TEXTURE_2D,
+          0,
+          R[k],
+          R[k + 1],
+          R[k + 2],
+          R[k + 3],
+          gl.RED,
+          gl.UNSIGNED_BYTE,
+          this.data,
+          R[k + 1] * W + R[k],
+        );
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+      R.length = 0;
+      if (!d.length) return;
+    }
     let [i0, j0, i1, j1] = d;
     for (let k = 4; k < d.length; k += 4) {
       i0 = Math.min(i0, d[k]);
@@ -164,12 +229,7 @@ export class Tracks {
       this.tex.needsUpdate = true;
       return;
     }
-    renderer.state.activeTexture(gl.TEXTURE0);
-    renderer.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W);
+    this.#bind(renderer, p);
     const a = ((i0 % W) + W) % W,
       b = ((j0 % H) + H) % H;
     for (let y = 0; y < h;) {
@@ -184,6 +244,15 @@ export class Tracks {
       y += nh;
     }
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+  }
+  #bind(renderer, p) {
+    const gl = renderer.getContext();
+    renderer.state.activeTexture(gl.TEXTURE0);
+    renderer.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, TRACK.W);
   }
 }
 
@@ -204,6 +273,10 @@ export class SnowLook {
       uLamp: { value: 0 },
       uMast: { value: 7 }, // nummeret på det nederste par master
       uLampK: { value: 1 }, // dæmper lamperne på en smal piste
+      uFlere: { value: 0 }, // 1 = flere linjer side om side. Så står bredde, midte og lys i `uKort` (world.js, #linjekort)
+      uKort: { value: null },
+      uKortO: { value: new Vector4(0, 0, 1, 1) }, // hjørnet i meter og 1 / størrelsen
+      uTrackM: { value: tracks.midt }, // sporkortet gælder kun så langt omkring det her sted
     };
   }
   /** ramp: hop og snekanter (egne mesh). dye: malede linjer i 'dye'-attributten. */
@@ -219,7 +292,7 @@ export class SnowLook {
           `#include <common>
           varying vec3 vW; varying vec3 vNW;
           ${dye ? 'attribute float dye; varying float vDye;' : ''}
-          uniform sampler2D uTrack; uniform vec2 uTrackSize;`,
+          uniform sampler2D uTrack; uniform vec2 uTrackSize, uTrackM;`,
         )
         .replace(
           '#include <begin_vertex>',
@@ -229,7 +302,7 @@ export class SnowLook {
             displace
               ? `vec2 tuv = wp0.xz / uTrackSize; vec2 o = vec2(0.09) / uTrackSize;
           float td = max(texture2D(uTrack, tuv).r, max(max(texture2D(uTrack, tuv + vec2(o.x, 0.)).r, texture2D(uTrack, tuv - vec2(o.x, 0.)).r), max(texture2D(uTrack, tuv + vec2(0., o.y)).r, texture2D(uTrack, tuv - vec2(0., o.y)).r)));
-          transformed.y -= max(0.0, (td * 255.0 - 24.0) * 0.0018 - 0.03) * 0.92;`
+          vec2 tm = abs(wp0.xz - uTrackM) / uTrackSize; if (max(tm.x, tm.y) < 0.49) transformed.y -= max(0.0, (td * 255.0 - 24.0) * 0.0018 - 0.03) * 0.92;`
               : ''
           }
           vW = wp0.xyz; vNW = normalize(mat3(modelMatrix) * normal);
@@ -241,10 +314,11 @@ export class SnowLook {
           `#include <common>
           varying vec3 vW; varying vec3 vNW;
           ${dye ? 'varying float vDye;' : ''}
-          uniform sampler2D uSnow, uTrack, uPiste, uPudder, uSpor; uniform vec2 uTrackSize; uniform float uHalf, uGlint, uLamp, uMast, uLampK; uniform vec3 uSun;
-          float trk(vec2 p){ return (texture2D(uTrack, p / uTrackSize).r * 255.0 - 24.0) * 0.0018; }
+          uniform sampler2D uSnow, uTrack, uPiste, uPudder, uSpor; uniform highp sampler2D uKort; uniform vec4 uKortO; uniform vec2 uTrackSize, uTrackM; uniform float uHalf, uGlint, uLamp, uMast, uLampK, uFlere; uniform vec3 uSun;
+          // sporene gentager sig, så de gælder kun omkring rytteren (gInd). Den regnes én gang pr. punkt, for der er en procent luft ud til gentagelsen
+          float gInd; float trk(vec2 p){ return (texture2D(uTrack, p / uTrackSize).r * 255.0 - 24.0) * 0.0018 * gInd; }
           vec3 h33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
-          float gTrack, gPow, gKorn; vec2 gH; vec3 gNs;
+          float gTrack, gPow, gKorn, gLys, gPx, gHul; vec2 gH, gQ; vec3 gNs, gV;
           // Glimt: små krystalflader, der hver vender sin vej. En af dem spejler solen, når den står præcis rigtigt, og slukker igen, når man kører forbi.
           float glimt(vec2 p, vec3 n, vec3 H, float px){
             float l = log2(max(px * 1.5, 0.0024) / 0.0024), li = floor(l), f = l - li, s = 0.0;
@@ -257,19 +331,31 @@ export class SnowLook {
           '#include <color_fragment>',
           `#include <color_fragment>
           float dist = length(cameraPosition - vW), px = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));
-          vec2 P = vW.xz; vec4 sA = texture2D(uSnow, P * 0.021), sB = texture2D(uSnow, P * 0.23);
-          gPow = smoothstep(uHalf - 1.0, uHalf + 5.0, abs(P.x + (sA.b - 0.5) * 3.0));
-          float stejl = smoothstep(0.90, 0.74, normalize(vNW).y), flad = (1.0 - gPow) * (1.0 - stejl), d0 = trk(P); gTrack = d0;
+          vec2 P = vW.xz, tm = abs(P - uTrackM) / uTrackSize; gInd = max(tm.x, tm.y) < 0.49 ? 1.0 : 0.0; vec4 sA = texture2D(uSnow, P * 0.021), sB = texture2D(uSnow, P * 0.23);
+          // På en stejl væg lægges mønsteret på fra siden. Set oppefra bliver det trukket ned ad væggen i lange striber. Væggen er skåret til med skovl: næsten glat, med små hak, der skygger for solen
+          vec3 nF = normalize(vNW), Wx = dFdx(vW), Wy = dFdy(vW); float stejl = smoothstep(0.90, 0.74, nF.y), hul = 0.0; gHul = 0.0; gV = vec3(0.0); gQ = P; gPx = px;
+          if (stejl > 0.003) {
+            bool paaX = abs(nF.x) > abs(nF.z); vec2 Q = paaX ? vW.zy : vW.xy, Qx = paaX ? Wx.zy : Wx.xy, Qy = paaX ? Wy.zy : Wy.xy;
+            vec4 v1 = textureGrad(uPudder, Q / ${FLADE.pudder.toFixed(1)}, Qx / ${FLADE.pudder.toFixed(1)}, Qy / ${FLADE.pudder.toFixed(1)}), v2 = textureGrad(uSnow, Q * 0.23, Qx * 0.23, Qy * 0.23), v3 = textureGrad(uSnow, Q * 0.021, Qx * 0.021, Qy * 0.021), v4 = textureGrad(uPudder, Q.yx / 1.15 + 0.37, Qx.yx / 1.15, Qy.yx / 1.15);
+            vec2 q = (v1.rg * 2.0 - 1.0) * 0.42 + (v4.gr * 2.0 - 1.0) * 0.22 + (v2.rg - 0.5) * 0.20 + (v3.rg - 0.5) * 0.10;
+            gV = (paaX ? vec3(0.0, q.y, q.x) : vec3(q.x, q.y, 0.0)) * stejl; hul = smoothstep(0.56, 0.36, v1.b) * stejl; gHul = smoothstep(0.55, 0.38, v4.b) * 0.7 * stejl + hul * 0.5;
+            sA = mix(sA, v3, stejl); sB = mix(sB, v2, stejl); if (stejl > 0.5) { gQ = Q; gPx = max(length(Qx), length(Qy)); }
+          }
+          float midt = 0.0; gLys = 0.0;
+          if (uFlere > 0.5) { vec3 K = texture2D(uKort, (P - uKortO.xy) * uKortO.zw).rgb; gPow = smoothstep(-1.0, 5.0, K.r + (sA.b - 0.5) * 3.0); midt = K.g; gLys = K.b; }
+          else gPow = smoothstep(uHalf - 1.0, uHalf + 5.0, abs(P.x + (sA.b - 0.5) * 3.0));
+          float flad = (1.0 - gPow) * (1.0 - stejl), d0 = trk(P) * (1.0 - stejl); gTrack = d0;
           // Pistemaskinen kører i baner på 5,2 m. Hver anden kører den anden vej, og der ligger en lille vold, hvor to baner mødes
-          float bane = (P.x + (sA.g - 0.5) * 0.35) / 5.2, nr = floor(bane), fb0 = fract(bane) - 0.5, vej = mod(nr, 2.0) * 2.0 - 1.0; vec2 q1 = vec2(P.x + nr * 0.37, P.y * vej + nr * 1.71) / ${FLADE.piste.toFixed(1)};
+          float X = P.x - midt, bane = (X + (sA.g - 0.5) * 0.35) / 5.2, nr = floor(bane), fb0 = fract(bane) - 0.5, vej = mod(nr, 2.0) * 2.0 - 1.0; vec2 q1 = vec2(X + nr * 0.37, P.y * vej + nr * 1.71) / ${FLADE.piste.toFixed(1)};
           vec2 Px = dFdx(P), Py = dFdy(P); vec4 d1 = vec4(0.5, 0.5, 0.62, 0.0), d2 = d1, d3 = texture2D(uSpor, vec2(P.x, P.y) / ${FLADE.spor.toFixed(1)}); float ko = 0.5 - abs(fb0), vold = exp(-ko * ko * 700.0) * flad, urort = clamp(1.0 - d0 * 45.0, 0.0, 1.0);
           if (flad > 0.003) { d1 = textureGrad(uPiste, q1, Px * vec2(1.0, vej) / ${FLADE.piste.toFixed(1)}, Py * vec2(1.0, vej) / ${FLADE.piste.toFixed(1)}); d1.g = (d1.g - 0.5) * vej + 0.5; }
           if (${dye ? 'true' : 'flad < 0.997 || urort < 0.99'}) d2 = textureGrad(uPudder, (P + (sA.rg - 0.5) * 1.5) / ${FLADE.pudder.toFixed(1)}, Px / ${FLADE.pudder.toFixed(1)}, Py / ${FLADE.pudder.toFixed(1)});
-          gH = (d1.rg * 2.0 - 1.0) * flad * urort * 1.05 + (d2.rg * 2.0 - 1.0) * (gPow * 1.15 + stejl * 0.55 + (1.0 - urort) * 0.35) + (d3.rg * 2.0 - 1.0) * mix(0.85, 1.25, gPow) * (1.0 - stejl) * urort;
-          gH.x += sign(fb0) * ko * vold * 10.0 * urort; gH += (sA.rg - 0.5) * mix(0.24, 0.42, gPow) + (sB.rg - 0.5) * mix(0.20, 0.36, max(gPow, stejl * 0.7));
-          float dyb = mix(d1.b * flad + 0.62 * (1.0 - flad), d2.b, max(gPow, stejl)); // riller og huller ligger lavere og får mindre lys
+          gH = (d1.rg * 2.0 - 1.0) * flad * urort * 1.05 + (d2.rg * 2.0 - 1.0) * (gPow * 1.15 + (1.0 - urort) * 0.35) * (1.0 - stejl) + (d3.rg * 2.0 - 1.0) * mix(0.85, 1.25, gPow) * (1.0 - stejl) * urort;
+          gH.x += sign(fb0) * ko * vold * 10.0 * urort; gH += ((sA.rg - 0.5) * mix(0.24, 0.42, gPow) + (sB.rg - 0.5) * mix(0.20, 0.36, gPow)) * (1.0 - stejl);
+          float dyb = mix(d1.b * flad + 0.62 * (1.0 - flad), d2.b, gPow * (1.0 - stejl)); // riller og huller ligger lavere og får mindre lys
           vec3 alb = mix(vec3(0.915, 0.925, 0.94), vec3(0.94, 0.945, 0.955), gPow); alb *= 0.975 + 0.05 * (sA.b - 0.5) + 0.04 * (sB.b - 0.5) + flad * vej * 0.008;
           alb *= mix(vec3(1.0), vec3(0.78, 0.86, 0.95), smoothstep(0.60, 0.42, dyb) * 0.75);
+          alb *= mix(vec3(1.0), vec3(0.86, 0.905, 0.955), hul * 0.3) * (1.0 - 0.025 * stejl); // små fordybninger efter skovlen
           alb = mix(alb, alb * vec3(0.72, 0.84, 0.97), clamp(d0 * 3.0, 0.0, 0.7)); // i dybe spor har lyset rejst gennem sneen og er blevet blåt
           ${
             dye
@@ -287,11 +373,11 @@ export class SnowLook {
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
           {
-            vec3 nW = normalize(vNW); float e = max(0.034, px), k = clamp(1.35 - px * 7.0, 0.0, 1.0); vec2 g = gH;
+            vec3 nW = normalize(vNW); float e = max(0.034, px), k = clamp(1.35 - px * 7.0, 0.0, 1.0) * (1.0 - stejl); vec2 g = gH;
             if (k > 0.0) { vec2 tg = vec2(trk(P + vec2(e, 0.)) - trk(P - vec2(e, 0.)), trk(P + vec2(0., e)) - trk(P - vec2(0., e))) / (2.0 * e); g -= clamp(tg, -1.8, 1.8) * k; }
-            gNs = normalize(nW - vec3(g.x, 0.0, g.y) * (faceDirection < 0.0 ? 0.0 : 1.0)); normal = normalize((viewMatrix * vec4(gNs, 0.0)).xyz) * faceDirection;
-            gSol = sneSkygge(vW, nW, dist);
-            gKorn = dist < 48.0 && max(gSol, uLamp) > 0.02 ? glimt(P, gNs, normalize(normalize(cameraPosition - vW) + uSun), px) * uGlint * smoothstep(48.0, 20.0, dist) : 0.0;
+            gNs = normalize(nW - (vec3(g.x, 0.0, g.y) + gV) * (faceDirection < 0.0 ? 0.0 : 1.0)); normal = normalize((viewMatrix * vec4(gNs, 0.0)).xyz) * faceDirection;
+            gSol = sneSkygge(vW, nW, dist) * (1.0 - 0.12 * gHul);
+            gKorn = dist < 48.0 && max(gSol, uLamp) > 0.02 ? glimt(gQ, gNs, normalize(normalize(cameraPosition - vW) + uSun), gPx) * uGlint * smoothstep(48.0, 20.0, dist) : 0.0;
           }`,
         )
         .replace(
@@ -305,8 +391,8 @@ export class SnowLook {
             #endif
             if (uLamp > 0.5) {
               // lyskegler fra masterne langs pisten (hver 60 m på begge sider)
-              float s = -vW.z, k = clamp(floor((s - 20.0) / 60.0 + 0.5), 0.0, uMast), L = 0.0;
-              for (int j = -1; j <= 1; j++) for (int q = 0; q < 2; q++) {
+              float s = -vW.z, k = clamp(floor((s - 20.0) / 60.0 + 0.5), 0.0, uMast), L = gLys;
+              if (uFlere < 0.5) for (int j = -1; j <= 1; j++) for (int q = 0; q < 2; q++) {
                 vec2 lp = vec2((q == 0 ? -1.0 : 1.0) * (uHalf - 3.0), 20.0 + 60.0 * clamp(k + float(j), 0.0, uMast)), d = vec2(vW.x, s) - lp;
                 d.x += (q == 0 ? -1.0 : 1.0) * 17.0; d.y -= 4.0; L += exp(-dot(d * vec2(0.034, 0.045), d * vec2(0.034, 0.045)));
               }

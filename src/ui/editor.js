@@ -12,17 +12,18 @@ export function checkMap(o) {
     profile = o.profile
       .filter((p) => Array.isArray(p))
       .slice(0, 80)
-      .map((p) => [num(p[0], 0, 990, 0), num(p[1], -15, 42, 10)]) // under 0 = op ad bakke, så man bliver bremset for enden
+      .map((p) => [num(p[0], -120, 2000, 0), num(p[1], -20, 42, 10)]) // under 0 = op ad bakke, så man bliver bremset for enden
       .sort((a, b) => a[0] - b[0]);
   if (profile.length < 2) throw new Error('The map has no slope.');
-  const objects = o.objects.slice(0, 120).flatMap((q) => {
-    const b = { x: num(q.x, -160, 160, 0), s: num(q.s, 0, 900, 50), yaw: num(q.yaw, -45, 45, 0) };
+  const objects = o.objects.slice(0, 400).flatMap((q) => {
+    const b = { x: num(q.x, -160, 160, 0), s: num(q.s, 0, 2000, 50), yaw: num(q.yaw, -45, 45, 0) };
     if (FORMER[q.type]) {
       // skulpteret sne: kun de mål, formen kender, og kun inden for grænserne
       const p = { type: q.type, x: b.x, s: b.s, ...(b.yaw ? { yaw: b.yaw } : {}) };
       for (const [k, [a, c]] of Object.entries(FORMER[q.type])) if (q[k] !== undefined) p[k] = num(q[k], a, c, a);
       for (const k of ['navn', 'gr']) if (q[k] !== undefined) p[k] = txt(String(q[k]), q.type);
       if (q.huck === false) p.huck = false;
+      if (q.klods === true) p.klods = true;
       if (q.midt === true) p.midt = true;
       return [p];
     }
@@ -40,51 +41,111 @@ export function checkMap(o) {
           type: 'rail',
           shape: RAIL_SHAPES[q.shape] ? q.shape : 'flat',
           profile: q.profile === 'box' ? 'box' : 'tube',
-          w: num(q.w, 0.06, 1.2, 0.12),
+          w: num(q.w, 0.06, 1.6, 0.12),
           len: num(q.len, 2, 60, 8),
           ...(q.v ? { v: num(q.v, 5, 25, 12) } : {}),
           h: num(q.h, 0.15, 2.5, 0.5),
           h2: num(q.h2 ?? q.h, 0.15, 2.5, 0.5),
           arc: num(q.arc ?? 0.8, 0.1, 3, 0.8),
-          bend: num(q.bend ?? 35, -120, 120, 35),
+          bend: num(q.bend ?? (q.shape === 's' ? 10 : 35), -120, 120, 35),
           ramp: q.ramp !== false,
+          ...(q.trappe && { trappe: num(q.trappe, 0, 20, 4.6) }),
           ...b,
         },
       ];
     return [];
   });
-  const spawns = (Array.isArray(o.spawns) ? o.spawns : []).slice(0, 20).map((s, i) => ({
-    navn: txt(s.navn, `Start ${i + 1}`),
-    x: num(s.x, -150, 150, 0),
-    s: num(s.s, 0, 900, 5),
-    ...(s.v ? { v: num(s.v, 0, 30, 0) } : {}),
-    ...(s.yaw ? { yaw: num(s.yaw, -180, 180, 0) } : {}),
-  }));
-  const mere = {};
+  const steder = (L, n) =>
+      (Array.isArray(L) ? L : []).slice(0, n).map((s, i) => ({
+        navn: txt(s.navn, `Start ${i + 1}`),
+        x: num(s.x, -150, 150, 0),
+        s: num(s.s, 0, 2000, 5),
+        ...(s.v ? { v: num(s.v, 0, 30, 0) } : {}),
+        ...(s.yaw ? { yaw: num(s.yaw, -180, 180, 0) } : {}),
+        ...(Number.isInteger(s.linje) && s.linje >= 0 && s.linje < 9 ? { linje: s.linje } : {}),
+        ...(s.tekst ? { tekst: String(s.tekst).slice(0, 90) } : {}),
+      })),
+    spawns = steder(o.spawns, 80),
+    mere = {},
+    linjer = laesLinjer(o.linjer, txt);
+  if (linjer) {
+    mere.linjer = linjer;
+    if (Array.isArray(o.zoner))
+      mere.zoner = o.zoner.slice(0, 4).map((z, i) => ({
+        navn: txt(z?.navn, `Area ${i + 1}`),
+        niveau: txt(z?.niveau, ''),
+        farve: /^#[0-9a-f]{6}$/i.test(z?.farve) ? z.farve : '#7a3df0',
+        s0: num(z?.s0, 0, 2000, 0),
+        s1: num(z?.s1, 0, 2000, 100),
+      }));
+    if (Array.isArray(o.boelger)) mere.boelger = [num(o.boelger[0], 0, 2000, 40), num(o.boelger[1], 0, 2000, 900)];
+  }
   for (const [k, a, c] of [
-    ['len', 100, 960],
+    ['len', 100, linjer ? 2000 : 960],
     ['glat', 0, 200],
     ['side', 0, 1.5],
     ['skov', 0, 1],
+    ['sideTop', -0.6, 1.5],
+    ['samles', 0, 2000],
+    ['liftX', -160, 160],
   ])
     if (o[k] !== undefined) mere[k] = num(o[k], a, c, a);
   return {
     format: 'skispil-bane',
-    version: 2,
+    version: linjer ? 3 : 2,
     name: txt(o.name, 'Untitled map'),
     seed: Math.round(num(o.seed, 0, 1e6, 11)),
     ...mere,
-    pisteHalf: num(o.pisteHalf, 15, 90, 44),
+    pisteHalf: num(o.pisteHalf, 15, linjer ? 110 : 90, 44),
     powder: num(o.powder, 0, 0.8, 0.42),
     profile,
     spawns: spawns.length ? spawns : [{ navn: 'Top', x: 0, s: 5 }],
     objects,
   };
 }
+/** Linjerne i en stor park (linjer.js): hver sin midte, bredde og bølger. */
+function laesLinjer(L, txt) {
+  if (!Array.isArray(L) || !L.length) return null;
+  const punkter = (P, a, b, d) => {
+    const ud = (Array.isArray(P) ? P : [])
+      .filter((p) => Array.isArray(p))
+      .slice(0, 400)
+      .map((p) => [num(p[0], -120, 2000, 0), num(p[1], a, b, d)])
+      .sort((q, r) => q[0] - r[0]);
+    return ud.length ? ud : [[0, d]];
+  };
+  return L.slice(0, 9)
+    .filter((l) => l && typeof l === 'object')
+    .map((l, i) => {
+      const profil = punkter(l.profil, -20, 42, 10);
+      if (profil.length < 2) throw new Error('A line on the map has no slope.');
+      return {
+        navn: txt(l.navn, `Line ${i + 1}`),
+        farve: /^#[0-9a-f]{6}$/i.test(l.farve) ? l.farve : '#ff4d14',
+        niveau: txt(l.niveau, ''),
+        glid: num(l.glid, 0.3, 4, 1),
+        midte: punkter(l.midte, -150, 150, 0),
+        bred: punkter(l.bred, 5, 60, 14),
+        ...(l.pipe &&
+          typeof l.pipe === 'object' && {
+            pipe: {
+              s0: num(l.pipe.s0, 0, 2000, 0),
+              s1: num(l.pipe.s1, 0, 2000, 100),
+              h: num(l.pipe.h, 1, 7, 4),
+              bund: num(l.pipe.bund, 1, 12, 3),
+              r: num(l.pipe.r, 2, 12, 5.4),
+              ud: num(l.pipe.ud ?? 9, 4, 60, 9),
+            },
+          }),
+        profil,
+      };
+    })
+    .sort((a, b) => a.midte[0][1] - b.midte[0][1]);
+}
 /** Skulpteret sne: hvilke mål har hver form, og hvor må de ligge? */
 const BORD = {
-    op: [2, 90],
-    top: [4, 60],
+    op: [0, 90],
+    top: [2, 60],
     h: [0.5, 25],
     w: [4, 110],
     w2: [4, 110],
@@ -117,6 +178,7 @@ const BORD = {
       vaegH: [0.6, 8],
       kant: [0.05, 2],
       ud: [0, 8],
+      efter: [0, 15],
     },
     kuppel: { r: [1.5, 15], h: [0.5, 20], blod: [0.2, 4], oeje: [0.3, 4] },
     tryk: { w: [1, 40], l: [1, 40], farve: [0, 1] }, // farve på sneen
@@ -184,10 +246,13 @@ export class Editor {
     }, 90);
     this.draw();
   }
-  /** Skyggekort af bakken, 1 m pr. punkt. */
+  /** Skyggekort af bakken, 1 m pr. punkt og 2 m i en park med flere linjer, for den er ti gange så stor. */
   relief() {
-    const W = 200,
-      H = 560,
+    const M = (this.maal = this.m.linjer
+        ? { b: 2 * Math.ceil(Math.max(100, this.m.pisteHalf + 28)), l: this.lang + 20, q: 2 }
+        : { b: 200, l: 560, q: 1 }),
+      W = M.b / M.q,
+      H = Math.ceil(M.l / M.q),
       c = (this.map ??= document.createElement('canvas'));
     c.width = W;
     c.height = H;
@@ -196,14 +261,14 @@ export class Editor {
       T = this.T;
     for (let j = 0; j < H; j++)
       for (let i = 0; i < W; i++) {
-        const x = i - W / 2,
-          s = j - 10,
+        const x = (i - W / 2) * M.q,
+          s = j * M.q - 10,
           e = T.height(x, -s),
-          a = T.height(x + 1, -s) - e,
-          b = T.height(x, -(s + 1)) - e,
+          a = (T.height(x + M.q, -s) - e) / M.q,
+          b = (T.height(x, -(s + M.q)) - e) / M.q,
           st = Math.atan(Math.hypot(a, b)) * 57.3,
           l = clamp(0.88 - a * 0.55 + (b + 0.3) * 0.35, 0.35, 1.08),
-          p = Math.abs(x) > this.m.pisteHalf ? 0.93 : 1,
+          p = (this.m.linjer ? T.powder(x, -s) > 0.05 : Math.abs(x) > this.m.pisteHalf) ? 0.93 : 1,
           k = (j * W + i) * 4,
           hot = clamp((st - 27) / 14, 0, 1);
         I.data[k] = 236 * l * p + hot * 26;
@@ -234,12 +299,13 @@ export class Editor {
     g.imageSmoothingEnabled = true;
     g.fillStyle = '#cfdbe8';
     g.fillRect(0, 0, this.W, this.H);
-    const [a, b] = this.px(-100, -10),
+    const { b: br, l: la } = this.maal ?? { b: 200, l: 560 },
+      [a, b] = this.px(-br / 2, -10),
       k = this.cam.k;
-    g.drawImage(this.map, a, b, 200 * k, 560 * k);
+    g.drawImage(this.map, a, b, br * k, la * k);
     // meterlinjer
     g.font = '600 12px "Archivo Variable",sans-serif';
-    for (let s = 0; s <= 540; s += 20) {
+    for (let s = 0; s <= this.lang; s += 20) {
       const [x, y] = this.px(-this.m.pisteHalf, s);
       g.strokeStyle = 'rgba(18,22,28,.10)';
       g.beginPath();
@@ -321,6 +387,10 @@ export class Editor {
     }
     g.restore();
   }
+  /** Så langt ned kan man rulle og tegne: hele banen, også den store park. */
+  get lang() {
+    return Math.max(540, this.m.len ?? 540);
+  }
   /** Bakkens hældning langs midten. Træk i punkterne. */
   #profile() {
     const c = this.pf,
@@ -335,7 +405,7 @@ export class Editor {
     g.scale(d, d);
     g.fillStyle = 'rgba(18,22,28,.93)';
     g.fillRect(0, 0, W, H);
-    const X = (s) => 46 + (s / 540) * (W - 70),
+    const X = (s) => 46 + (s / this.lang) * (W - 70),
       Y = (a) => H - 20 - (a / 42) * (H - 44);
     this.PX = { X, Y, W, H };
     g.font = '600 12px "Archivo Variable",sans-serif';
@@ -352,12 +422,12 @@ export class Editor {
     g.strokeStyle = '#8cc8ff';
     g.lineWidth = 2;
     g.beginPath();
-    this.m.profile.forEach(([s, a]) => g.lineTo(X(Math.min(s, 540)), Y(a)));
+    this.m.profile.forEach(([s, a]) => g.lineTo(X(Math.min(s, this.lang)), Y(a)));
     g.stroke();
     for (const p of this.m.profile) {
       g.fillStyle = p === this.pp ? '#ff5a1f' : '#f4f1ea';
       g.beginPath();
-      g.arc(X(Math.min(p[0], 540)), Y(p[1]), 5, 0, 7);
+      g.arc(X(Math.min(p[0], this.lang)), Y(p[1]), 5, 0, 7);
       g.fill();
     }
   }
@@ -383,7 +453,7 @@ export class Editor {
       const [px, py] = at(e);
       if (drag.pan) {
         this.cam.x = clamp(drag.x - (px - drag.px) / this.cam.k, -90, 90);
-        this.cam.s = clamp(drag.s - (py - drag.py) / this.cam.k, -20, 540);
+        this.cam.s = clamp(drag.s - (py - drag.py) / this.cam.k, -20, this.lang);
         this.draw();
       } else {
         const [x, s] = this.un(px, py);
@@ -410,7 +480,7 @@ export class Editor {
           this.cam.x += x - x2;
           this.cam.s += s - s2;
         } else {
-          this.cam.s = clamp(this.cam.s + e.deltaY / this.cam.k, -20, 540);
+          this.cam.s = clamp(this.cam.s + e.deltaY / this.cam.k, -20, this.lang);
           this.cam.x = clamp(this.cam.x + e.deltaX / this.cam.k, -90, 90);
         }
         this.draw();
@@ -425,7 +495,7 @@ export class Editor {
           { X, Y } = this.PX;
         return [
           this.m.profile.find((p) => Math.hypot(X(p[0]) - x, Y(p[1]) - y) < 13),
-          ((x - 46) / (this.PX.W - 70)) * 540,
+          ((x - 46) / (this.PX.W - 70)) * this.lang,
           clamp(((this.PX.H - 20 - y) / (this.PX.H - 44)) * 42, 0, 42),
         ];
       };
@@ -440,7 +510,7 @@ export class Editor {
       const [, s, a] = near(e),
         P = this.m.profile,
         i = P.indexOf(this.pp);
-      this.pp[0] = Math.round(clamp(s, (P[i - 1]?.[0] ?? -2) + 2, (P[i + 1]?.[0] ?? 992) - 2));
+      this.pp[0] = Math.round(clamp(s, (P[i - 1]?.[0] ?? -2) + 2, (P[i + 1]?.[0] ?? this.lang + 452) - 2));
       this.pp[1] = Math.round(a);
       this.rebuild();
     });
@@ -579,12 +649,14 @@ export class Editor {
             'Start point',
           ),
         ),
-        slider(
-          'Slope width',
-          () => m.pisteHalf * 2,
-          (v) => ((m.pisteHalf = v / 2), up()),
-          { min: 30, max: 160, step: 2, fmt: (v) => `${nf(v)} m` },
-        ),
+        // i en park med flere linjer har hver linje sin egen bredde
+        !m.linjer &&
+          slider(
+            'Slope width',
+            () => m.pisteHalf * 2,
+            (v) => ((m.pisteHalf = v / 2), up()),
+            { min: 30, max: 160, step: 2, fmt: (v) => `${nf(v)} m` },
+          ),
         slider(
           'Powder beside the slope',
           () => m.powder,
@@ -639,7 +711,7 @@ export class Editor {
         S('Start height', 'h', 0.15, 2.5, 0.05, ' m'),
         (o.shape === 'down' || o.shape === 'kink') && S('End height', 'h2', 0.15, 2.5, 0.05, ' m', o.h),
         o.shape === 'rainbow' && S('Arc height', 'arc', 0.1, 3, 0.05, ' m', 0.8),
-        o.shape === 'curve' && S('Curve', 'bend', -110, 110, 1, '°', 35),
+        (o.shape === 'curve' || o.shape === 's') && S('Curve', 'bend', -110, 110, 1, '°', o.shape === 's' ? 10 : 35),
         S('Width', 'w', 0.06, 1.2, 0.02, ' m'),
         S('Rotate', 'yaw', -40, 40, 1, '°', 0),
         h(

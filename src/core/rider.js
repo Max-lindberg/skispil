@@ -249,6 +249,7 @@ export class Rider {
     this.tone = 1;
     this.glat = 0; // 1 = balancehjælpen er et rent moment uden skub (se butter.js)
     this.glid = 1; // 0 = sneen bremser slet ikke (farthjælpen)
+    this.sne = 1; // så tung er sneen på den linje, han kører på (linjer.js)
     this.ende = 0; // 1 = skien står på sin bøjede ende
     this.tmpS = {};
   }
@@ -631,7 +632,7 @@ export class Rider {
       terrain.sample(px, pz, S);
       const { nx, ny, nz } = S,
         dep = (S.h - py) * ny,
-        pow = Math.abs(px) > terrain.half + 1 && !S.k ? terrain.powder(px, pz) : 0;
+        pow = (terrain.linjer || Math.abs(px) > terrain.half + 1) && !S.k ? terrain.powder(px, pz) : 0;
       if (dep <= 0 && dep + pow <= 0) {
         c.b = 0;
         c.slip = 0;
@@ -693,7 +694,7 @@ export class Rider {
         fb = -f;
         const cl = clamp(vl / 0.25, -1, 1);
         fl =
-          -cl * Math.min(tw.glide * this.glid * N + (c.tip ? 0.3 * N : 0), c.m * Math.abs(vl) * inv * 0.5) -
+          -cl * Math.min(tw.glide * this.glid * this.sne * N + (c.tip ? 0.3 * N : 0), c.m * Math.abs(vl) * inv * 0.5) -
           Math.abs(fb) * 0.05 * cl;
         c.slip = Math.abs(f) >= cap * 0.999 ? Math.abs(vs) : 0;
       } else {

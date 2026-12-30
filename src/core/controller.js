@@ -896,6 +896,7 @@ export class Controller {
     }
     this.let = damp(this.let ?? 0, m * tw.speedHelp, 5, dt);
     r.glid = 1 - this.let;
+    r.sne = this.terrain.linjer?.glid(p.x, -p.z) ?? 1;
   }
   /** På vej mod et rail eller et hop. Al hjælp omkring rails ligger i railhjaelp.js. */
   #railPlan(dt, input) {
@@ -926,7 +927,7 @@ export class Controller {
       (1 - this.butter.s) *
       smooth(0.5, 1, this.railT) *
       smooth(0.35, 0.8, this.landT); // først når han står fast efter en landing eller et rail
-    if (help <= 0.01) return;
+    if (help <= 0.01) return void (this.forbi = null);
     const p = this.r.feet,
       v = this.r.vcom,
       hd = Math.atan2(v.x, -v.z);
@@ -954,12 +955,16 @@ export class Controller {
         inde = midt ? 0.02 : Math.max(0.4, k.halfW - (e > 0 ? 1.2 : 1.7));
       bd = d;
       roer = midt;
-      goal =
-        yderst && e > 2.2
-          ? Math.sign(lat) * (k.halfW + 8) - lat
-          : op
-            ? Math.sign(lat) * (k.halfW + sk + (k.o.ud ?? 0.8)) - lat
-            : clamp(lat, -inde, inde) - lat;
+      // Kan han nå ind på banen, før dens side bliver til en væg? Ellers skal han udenom. Valget gælder, til han er forbi, så han ikke skifter mening foran væggen
+      if (yderst && e > 0 && this.forbi?.k !== k) this.forbi = { k, ud: e > 2.2 || e + 0.4 > 0.07 * (k.L - u - 9) };
+      const uden = yderst && e > 0 && this.forbi.ud;
+      // 8 m ud, men i en park med flere linjer aldrig længere end til linjens kant
+      const fri = uden && T.linjer ? clamp(T.linjer.rum(k.o.x, k.o.s, Math.sign(lat)) - k.halfW - 1.6, 2.5, 8) : 8;
+      goal = uden
+        ? Math.sign(lat) * (k.halfW + fri) - lat
+        : op
+          ? Math.sign(lat) * (k.halfW + sk + (k.o.ud ?? 0.8)) - lat
+          : clamp(lat, -inde, inde) - lat;
       dist = yderst && e > 0 ? 20 : e > 0 ? Math.max(8, k.L * 0.3 - u) : Math.max(7, (k.L - u) * 0.4);
       yaw = k.yaw;
       slut = k.L - u;

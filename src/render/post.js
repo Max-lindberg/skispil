@@ -565,6 +565,18 @@ export class Post {
       t?.dispose();
     this.maal = this.tid = null;
   }
+  /**
+   * Gør alt i scenen klar, også det, der ikke er i billedet endnu. Ellers bliver en shader først oversat, når tingen kommer til syne midt på turen, og så hakker det.
+   * Kaldes under indlæsningen, når det første billede er tegnet, og når banen skiftes.
+   */
+  klar(scene, camera) {
+    const r = this.r;
+    if (!this.hdr) return;
+    r.setRenderTarget(this.hdr); // en shader hører sammen med det, der tegnes til
+    r.compile(scene, camera);
+    r.setRenderTarget(null);
+    for (const p of r.info.programs) p.getUniforms(); // alle er sat i gang på én gang, så her ventes der kun på den langsomste
+  }
   #koer(m, til) {
     this.q.material = m;
     this.r.setRenderTarget(til);
@@ -725,14 +737,16 @@ export class Post {
       ude = Math.max(Math.abs(p.x), Math.abs(p.y)),
       straal = bag || T.night || T.snow ? 0 : Math.max(0, Math.min(1, (1.7 - ude) / 0.8));
     u.uRay.value = straal * (T.straal ?? 0.5);
+    // begge pas køres også i det første billede, uden at de kan ses. Ellers bliver de oversat, første gang solen kommer frem
     if (straal > 0 || foerste) {
+      const [a, b] = straal > 0 ? [x, y] : [0.5, 0.5];
       this.mMaske.uniforms.tS.value = ny.texture;
       this.mMaske.uniforms.tD.value = this.hdr.depthTexture;
-      this.mMaske.uniforms.uSun.value.set(x, y);
+      this.mMaske.uniforms.uSun.value.set(a, b);
       this.mMaske.uniforms.uA.value = w / h;
       this.#koer(this.mMaske, this.ray[0]);
       const s = this.mStr.uniforms;
-      s.uSun.value.set(x, y);
+      s.uSun.value.set(a, b);
       s.tS.value = this.ray[0].texture;
       s.uL.value = 0.72;
       this.#koer(this.mStr, this.ray[1]);

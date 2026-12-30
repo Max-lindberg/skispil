@@ -284,8 +284,7 @@ export class Himmel {
       new SphereGeometry(1, 48, 24),
       new ShaderMaterial({
         side: BackSide,
-        depthWrite: false,
-        depthTest: false,
+        depthWrite: false, // himlen ligger helt bagerst (p.xyww) og tegnes til sidst, så den kun bliver regnet ud dér, hvor der er himmel at se
         fog: false,
         uniforms: this.u,
         vertexShader:
@@ -313,7 +312,6 @@ export class Himmel {
       }),
     );
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -10;
   }
   #koer(m, til, lag = 0) {
     const r = this.r,

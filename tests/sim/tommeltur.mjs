@@ -2,14 +2,14 @@
 // Har han fart nok til at komme over bordet? Den, der intet rører, har altid mest fart, så prøven uden styring kan ikke se det.
 // node tests/sim/tommeltur.mjs [ture] [frø] [v = vis hver tur]
 import { emptyInput, f, newSim, run } from './lib.mjs';
-import { PARK } from '../../src/core/baner.js';
+import { LILLE } from '../../src/core/baner.js';
 import { Tommel, felter, paaVej } from '../../src/tommel.js';
 
 const N = +(process.argv[2] ?? 12),
   vis = process.argv.includes('v'),
   tw = process.env.HJ ? { speedHelp: +process.env.HJ } : {}, // HJ=0 slår farthjælpen fra
-  sim = newSim({ map: PARK, tw }),
-  top = PARK.spawns.find((s) => s.navn === 'Top'),
+  sim = newSim({ map: LILLE, tw }),
+  top = LILLE.spawns.find((s) => s.navn === 'Top'),
   v0 = process.env.V0 ? +process.env.V0 : (top.v ?? 0);
 let a = 7919 * +(process.argv[3] ?? 1);
 const R = () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296,

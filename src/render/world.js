@@ -7,18 +7,23 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
+  DataTexture,
+  DataUtils,
   DirectionalLight,
   DoubleSide,
   FogExp2,
   SpotLight,
   Group,
+  HalfFloatType,
   InstancedMesh,
+  LinearFilter,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
   PMREMGenerator,
   PlaneGeometry,
   Quaternion,
+  RGBAFormat,
   SRGBColorSpace,
   Scene,
   ShaderMaterial,
@@ -27,14 +32,15 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { DU, SKRAENT, kantH, kantV, side, sted } from '../core/former.js';
+import { DU, SKRAENT, kantH, kantV, murKant, side, sted } from '../core/former.js';
 import { clamp, fbm, lerp, makeNoise, smooth } from '../core/math.js';
 import { Fjeld } from './fjeld.js';
 import { Himmel, LUFT, luft, solfarve } from './himmel.js';
 import { liftmast, liftstol, lysmast, slidt } from './lift.js';
 import { krabbe } from './logo.js';
+import { bygPark, samlSne } from './park.js';
 import { Skov } from './skov.js';
-import { Skygger } from './skygge.js';
+import { LAG, Skygger } from './skygge.js';
 
 /**
  * Lysstemninger. az = solens retning (90 = lige frem ned ad bakken, 180 = til venstre), el = højde.
@@ -155,10 +161,51 @@ for (const T of Object.values(TIMES))
 
 const V = (x, y, z) => new Vector3(x, y, z);
 
+/** Fra 0 til L i lige store skridt på højst st, mindst n af dem. */
+const jaevnt = (L, st, n = 1) => {
+  const m = Math.max(n, Math.ceil(L / st));
+  return Array.from({ length: m + 1 }, (_, i) => (i / m) * L);
+};
+
+/** Hvor slutter afsættene ved siden af på samme klods? [u på det her afsæt, side: 0 = venstre, 1 = højre] */
+const nabokanter = (k, L) =>
+  !k.mur
+    ? []
+    : L.filter((q) => q !== k && q.gr === k.gr)
+        .map((q) => [
+          (q.o.x - k.x0) * k.n + (q.o.s - k.s0) * k.c,
+          (q.o.x - k.x0) * k.c - (q.o.s - k.s0) * k.n < 0 ? 0 : 1,
+        ])
+        .filter(([u]) => u > 0.1 && u < k.L - 0.1);
+/** Rækkerne ned ad et afsæt: en for hver 40 cm, et par ekstra ved kanten og en på hver side af det sted, hvor afsættet ved siden af slutter. */
+const raekkerPaa = (k, L) => {
+  const n = Math.ceil(k.L / 0.4),
+    U = [...Array.from({ length: n }, (_, i) => (i / n) * k.L), k.L - 0.3, k.L - 0.14, k.L - 1e-3];
+  for (const [u] of nabokanter(k, L)) U.push(u - 1e-3, u + 1e-3);
+  return U.sort((a, b) => a - b);
+};
+
+/**
+ * Tegnerækkefølgen: det, der står foran, tegnes først, så det bagved ikke bliver regnet ud forgæves. Billedet er det samme, for det er alt sammen tætte flader.
+ * three går ellers efter materialernes nummer, og så bliver skov, fjelde og himmel regnet ud bag hop og rytter. Det kostede op til 1 ms pr. billede i 2560 x 1440.
+ * Et materiale får sin plads i userData.plads. Rytteren kendes på sit skyggelag, og hop og ting er alt det, der ikke har en plads.
+ */
+const PLADS = { rytter: -2, ting: -1, sne: 0, skov: 1, fjeld: 2, himmel: 3 },
+  plads = (e) => e.material.userData.plads ?? (e.object.layers.mask & (1 << LAG.rytter) ? PLADS.rytter : PLADS.ting),
+  forfra = (a, b) =>
+    a.groupOrder - b.groupOrder ||
+    a.renderOrder - b.renderOrder ||
+    plads(a) - plads(b) ||
+    a.material.id - b.material.id ||
+    a.materialVariant - b.materialVariant ||
+    a.z - b.z ||
+    a.id - b.id;
+
 export class World {
   /** skygge = skyggekortets side i punkter. */
   constructor(renderer, terrain, snow, skygge = 4096) {
     this.renderer = renderer;
+    renderer.setOpaqueSort(forfra);
     this.terrain = terrain;
     this.snow = snow;
     this.scene = new Scene();
@@ -189,6 +236,14 @@ export class World {
     this.mRamp.side = DoubleSide;
     this.mLine = snow.material({ dye: true });
     Object.assign(this.mLine, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40 });
+    for (const [m, n] of [
+      [this.mSnow, PLADS.sne],
+      [this.skov.mNaer, PLADS.skov],
+      [this.skov.mFjern, PLADS.skov],
+      [this.fjeld.mat, PLADS.fjeld],
+      [this.sky.material, PLADS.himmel],
+    ])
+      m.userData.plads = n;
     this.setTime('formiddag');
     this.build();
   }
@@ -235,6 +290,7 @@ export class World {
         }),
       );
     gr.frustumCulled = false;
+    sky.renderOrder = -10; // her er der ingen dybde at gå efter, så himlen skal ligge under sneens lys
     s.add(sky, gr);
     const pm = new PMREMGenerator(this.renderer),
       tm = this.renderer.toneMapping;
@@ -249,6 +305,7 @@ export class World {
     pm.dispose();
     if (this.mLamp) this.mLamp.emissiveIntensity = T.night ? 7 : 0;
     if (this.mOeje) this.mOeje.emissiveIntensity = T.night ? 1.6 : 0.28;
+    if (this.mGlas) this.mGlas.emissiveIntensity = T.night ? 1.5 : 0.06; // vinduerne i huset
     this.#flagLys();
     this.#lampestyrke();
     this.snow.uniforms.uLamp.value = T.night ? 1 : 0;
@@ -256,7 +313,7 @@ export class World {
 
   /** På en smal piste står lamperne tættere på hinanden og på rytteren. De dæmpes, så sneen midt på er lige så lys som på den brede, de er stemt til. */
   #lampestyrke() {
-    const half = this.terrain?.half ?? 44,
+    const half = this.terrain?.linjer ? 22 : (this.terrain?.half ?? 44),
       m = (x) => Math.exp(-(((x - 20) * 0.034) ** 2));
     this.snow.uniforms.uLampK.value = Math.min(1, m(44) / m(half));
     for (const q of this.spots) {
@@ -279,11 +336,15 @@ export class World {
     this.chunks = new Map();
     this.queue = [];
     this.#far();
+    this.#linjekort();
     for (const k of T.kickers) k.type ? this.#laebe(k) : this.#ramp(k, true);
-    for (const f of T.former) if (f.type !== 'laebe') this.#bord(f);
+    for (const f of T.former) if (f.type !== 'laebe') f.klods ? this.#klods(f) : this.#bord(f);
     for (const o of T.map.objects) if (o.type === 'tryk') this.#sneTryk(o);
     for (const k of T.knaek) if (k.o?.type === 'knaek') this.#bakkeknaek(k);
-    for (const r of T.rails) this.#rail(r);
+    if (T.linjer) {
+      bygPark(this, { tryk: (...a) => this.#tryk(...a), rampe: (k) => this.#ramp(k, true) });
+      samlSne(this.course, [this.mRamp, this.mLine]);
+    } else for (const r of T.rails) this.#rail(r);
     this.skov.plant(T, this.noise);
     this.#props();
     this.#gridAll();
@@ -300,6 +361,59 @@ export class World {
     for (const m of this.skov.skygger) this.skygger.med(m);
   }
 
+  /** Linjerne set oppefra til sneens shader (snow.js): R = meter ud over linjens kant, G = linjens midte (rillerne følger den), B = lyset fra masterne om natten. */
+  #linjekort() {
+    const T = this.terrain,
+      P = T.linjer,
+      U = this.snow.uniforms;
+    U.uFlere.value = P ? 1 : 0;
+    this.kort?.dispose();
+    this.kort = null;
+    if (!P) return;
+    const x0 = -180,
+      z0 = -(T.len + 90),
+      w = 360,
+      h = Math.ceil(T.len + 90 + 70),
+      D = new Uint16Array(w * h * 4),
+      lys = new Float32Array(w * h),
+      F = DataUtils.toHalfFloat;
+    for (const m of T.masts) {
+      const lx = m.x - m.d * 17,
+        ls = m.s + 4,
+        cx = Math.round(lx - x0),
+        cz = Math.round(-ls - z0);
+      for (let j = Math.max(0, cz - 60); j < Math.min(h, cz + 60); j++)
+        for (let i = Math.max(0, cx - 75); i < Math.min(w, cx + 75); i++)
+          lys[j * w + i] += Math.exp(-(((i - cx) * 0.034) ** 2) - ((j - cz) * 0.045) ** 2);
+    }
+    for (let j = 0; j < h; j++) {
+      const s = -(z0 + j + 0.5),
+        L = P.L.map((l, k) => [P.midte(k, s), P.bredde(k, s), l.o.midte.at(-3)?.[1] ?? 0]);
+      for (let i = 0; i < w; i++) {
+        const x = x0 + i + 0.5;
+        let d = 1e9,
+          m = 0;
+        for (const [c, b, n] of L) {
+          const e = Math.abs(x - c) - b;
+          if (e < d) {
+            d = e;
+            m = c - n; // kun svinget, så tallet er lille og nøjagtigt
+          }
+        }
+        const k = (j * w + i) * 4;
+        D[k] = F(clamp(d, -20, 20));
+        D[k + 1] = F(m);
+        D[k + 2] = F(Math.min(3.2, lys[j * w + i]) * 0.62);
+        D[k + 3] = F(1);
+      }
+    }
+    const t = (this.kort = new DataTexture(D, w, h, RGBAFormat, HalfFloatType));
+    t.minFilter = t.magFilter = LinearFilter;
+    t.needsUpdate = true;
+    U.uKort.value = t;
+    U.uKortO.value.set(x0, z0, 1 / w, 1 / h);
+  }
+
   /** Synlig sne, inkl. pudder. Hoppenes ramper og de skulpterede former er egne mesh. */
   #h(x, z) {
     const T = this.terrain;
@@ -313,7 +427,97 @@ export class World {
     this.zr = [-Math.ceil((this.terrain.len + 80) / C), 1];
     for (let i = this.xr[0]; i <= this.xr[1]; i++)
       for (let j = this.zr[0]; j <= this.zr[1]; j++)
-        this.#chunk(i, j, Math.abs((i + 0.5) * C) < this.terrain.half + 30 ? 1 : 2);
+        this.#chunk(i, j, Math.abs((i + 0.5) * C) < this.terrain.half + (this.terrain.linjer ? 12 : 30) ? 1 : 2);
+    this.#saml();
+  }
+  /**
+   * Fire gange fire felter kan tegnes som ét. Det sker overalt, hvor der ikke er noget fint net, så et helt bjerg set fra toppen koster 40 tegnekald og ikke 600.
+   * Felterne deler hukommelse med det samlede: hvert felt er blot et udsnit af de samme punkter. Langt væk bruges kun hvert andet punkt.
+   */
+  #saml() {
+    const G = new Map();
+    for (const c of this.chunks.values()) {
+      const k = `${Math.floor(c.i / 4)},${Math.floor(c.j / 4)}`;
+      if (!G.has(k)) G.set(k, []);
+      G.get(k).push(c);
+    }
+    this.flader = [];
+    for (const L of G.values()) {
+      const O = L[0].base.position.clone(),
+        A = L.map((c) => c.base.geometry),
+        n = A.reduce((s, g) => s + g.attributes.position.count, 0),
+        P = new Float32Array(n * 3),
+        N = new Float32Array(n * 3),
+        alle = A.reduce((s, g) => s + g.index.count, 0), // først felterne, som de er, og så de samme med hvert andet punkt
+        I = new (n > 65535 ? Uint32Array : Uint16Array)(alle * 2),
+        pos = new BufferAttribute(P, 3),
+        nor = new BufferAttribute(N, 3),
+        ind = new BufferAttribute(I, 1),
+        del = (fra, antal) => {
+          const g = new BufferGeometry();
+          g.setAttribute('position', pos);
+          g.setAttribute('normal', nor);
+          g.setIndex(ind);
+          if (antal) g.setDrawRange(fra, antal);
+          return g;
+        };
+      let v = 0,
+        q = 0;
+      L.forEach((c, k) => {
+        const m = c.base,
+          a = A[k],
+          p = a.attributes.position.array,
+          i = a.index.array,
+          d = m.position.clone().sub(O);
+        for (let e = 0; e < p.length; e += 3) {
+          P[v * 3 + e] = p[e] + d.x;
+          P[v * 3 + e + 1] = p[e + 1] + d.y;
+          P[v * 3 + e + 2] = p[e + 2] + d.z;
+        }
+        N.set(a.attributes.normal.array, v * 3);
+        for (let e = 0; e < i.length; e++) I[q + e] = i[e] + v;
+        a.computeBoundingSphere();
+        m.geometry = del(q, i.length);
+        m.geometry.boundingSphere = a.boundingSphere;
+        m.geometry.boundingSphere.center.add(d);
+        a.dispose();
+        m.position.copy(O);
+        m.updateMatrix();
+        m.visible = false;
+        v += p.length / 3;
+        q += i.length;
+      });
+      const taet = q;
+      v = 0;
+      L.forEach((c, k) => {
+        const m = c.base.userData.n,
+          i = A[k].index.array,
+          M = m + 1;
+        let e = 0;
+        if (m === 32) {
+          for (let b = 0; b < m; b += 2)
+            for (let a = 0; a < m; a += 2) {
+              const w = v + b * M + a;
+              I.set([w, w + 2 * M, w + 2, w + 2, w + 2 * M, w + 2 * M + 2], q);
+              q += 6;
+            }
+          e = m * m * 6; // skørtet er det samme
+        }
+        for (; e < i.length; e++) I[q++] = i[e] + v;
+        v += A[k].attributes.position.count;
+      });
+      const hel = new Mesh(del(0, taet), this.mSnow);
+      hel.position.copy(O);
+      hel.receiveShadow = true;
+      hel.castShadow = L.some((c) => c.base.castShadow);
+      hel.updateMatrix();
+      hel.matrixAutoUpdate = false;
+      this.course.add(hel);
+      const C = 4 * this.CH,
+        f = { hel, L, fin: 0, x: O.x + C / 2, z: O.z + C / 2, taet, grov: q - taet };
+      for (const c of L) c.flade = f;
+      this.flader.push(f);
+    }
   }
   #chunk(i, j, lod) {
     const C = this.CH,
@@ -374,6 +578,7 @@ export class World {
     g.setAttribute('normal', new BufferAttribute(nr, 3));
     g.setIndex(new BufferAttribute(vn > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx), 1));
     const m = new Mesh(g, this.mSnow);
+    m.userData.n = n;
     m.position.set(x0, 0, z0);
     m.receiveShadow = true;
     m.castShadow = lod < 2;
@@ -410,13 +615,22 @@ export class World {
       }
       if (c.fine) {
         c.fine.visible = d < 26;
-        if (d < 26) c.used = frame;
-        c.base.visible = !c.fine.visible;
+        if (d < 26) {
+          c.used = frame;
+          c.flade.fin++;
+        }
       }
     }
     if (best && best.base) {
       this.#chunk(best.i, best.j, 0);
-      best.base.visible = false;
+      best.flade.fin++;
+    }
+    for (const f of this.flader) {
+      f.hel.visible = !f.fin;
+      const naer = Math.max(Math.abs(f.x - p.x), Math.abs(f.z - p.z)) < 2 * C + 90;
+      f.hel.geometry.setDrawRange(naer ? 0 : f.taet, naer ? f.taet : f.grov);
+      for (const c of f.L) c.base.visible = !!f.fin && !c.fine?.visible;
+      f.fin = 0;
     }
     const fine = [...this.chunks.values()].filter((c) => c.fine);
     if (fine.length > 26) {
@@ -427,7 +641,17 @@ export class World {
         o.fine = null;
       }
     }
-    if (this.T.night) {
+    if (this.T.night && this.terrain.linjer) {
+      // de to master, der står tættest på ham og lidt fremme
+      const d = (m) => (m.x - p.x) ** 2 + (m.s + p.z - 8) ** 2,
+        M = [...this.terrain.masts].sort((a, b) => d(a) - d(b));
+      this.spots.forEach((q, i) => {
+        const m = M[i];
+        q.position.set(m.x, this.terrain.base(m.x, m.s) + 9, -m.s);
+        q.target.position.set(p.x, p.y - 0.5, p.z - 3);
+        q.target.updateMatrixWorld();
+      });
+    } else if (this.T.night) {
       const k = Math.round((-p.z + 8 - 20) / 60) * 60 + 20;
       this.spots.forEach((q, i) => {
         const x = (i ? 1 : -1) * (this.terrain.half - 3),
@@ -444,8 +668,13 @@ export class World {
     const T = this.terrain,
       st = k.kind === 'kicker' ? 0.2 : 0.14,
       W = k.halfW + k.lipRel / k.sideR + 1.1,
-      nu = Math.max(6, Math.ceil(k.L / st)),
-      nv = Math.ceil((2 * W) / st),
+      nv = Math.ceil((2 * W) / (T.linjer && k.kind !== 'kicker' ? 0.18 : st)),
+      // over hundrede rails: rampen op til hvert af dem får lange felter og kun fine rækker ved kanten, hvor den blå streg er
+      U =
+        T.linjer && k.kind !== 'kicker'
+          ? [...jaevnt(k.L - 0.4, 0.38).slice(0, -1), ...[0.4, 0.26, 0.19, 0.12, 0.05, 0].map((e) => k.L - e)]
+          : jaevnt(k.L, st, 6),
+      nu = U.length - 1,
       p = [],
       nr = [],
       dy = [],
@@ -454,7 +683,7 @@ export class World {
       at = (u, v) => [k.x0 + k.n * u + k.c * v, -(k.s0 + k.c * u - k.n * v)];
     for (let i = 0; i <= nu; i++)
       for (let j = 0; j <= nv; j++) {
-        const u = Math.min(k.L - 1e-4, (i / nu) * k.L + 1e-4),
+        const u = Math.min(k.L - 1e-4, U[i] + 1e-4),
           v = (j / nv) * 2 * W - W,
           [x, z] = at(u, v),
           h0 = T.base(x, -z) + T.powder(x, z),
@@ -556,10 +785,8 @@ export class World {
         k.b0 - 0.14,
         k.b0 - 0.06,
       ],
-      nu = Math.ceil(k.L / 0.4),
-      U = [...Array.from({ length: nu }, (_, i) => (i / nu) * k.L), k.L - 0.3, k.L - 0.14, k.L - 1e-3].sort(
-        (a, b) => a - b,
-      ),
+      U = raekkerPaa(k, T.laeber),
+      slutter = nabokanter(k, T.laeber),
       N = SK.length + EFTER.length,
       M = N * 2 + midt.length,
       Y = (u) => {
@@ -575,6 +802,7 @@ export class World {
       };
     // siden ved u: d = -1 venstre, 1 højre. Giver retning (1 = op ad skrænten, -1 = ned ad væggen) og afstanden til mødestedet
     const moede = (u, d) => {
+        if (k.mur?.[d < 0 ? 0 : 1]) return [0, 0]; // klodsens yderside tegnes for sig
         const [y] = Y(u),
           kant = d < 0 ? k.a0 : k.b0,
           jord = (e) => {
@@ -590,7 +818,10 @@ export class World {
           while (e < 8 && y - side(k, u, e, d > 0)[0] > nabo - 0.1) e += 0.02;
           return [0, e];
         }
-        if (jord(0) > y) return [1, SKRAENT]; // op ad skrænten til bordet
+        // på en klods hører skrænten ned til banen med til bordets overside
+        if (k.mur && jord(0.2) > y) return [0, 0];
+        // op ad skrænten til bordet, også når bordet først begynder et stykke ude
+        for (let e = 0; e < SKRAENT; e += 0.5) if (jord(e) > y + (e ? 0.003 : 0)) return [1, SKRAENT];
         let a = 0;
         for (let e = 0.1; e < 26; e += 0.1) {
           const h = y - side(k, u, e, d > 0)[0];
@@ -609,14 +840,45 @@ export class World {
       },
       R = U.map((u) => [moede(u, -1), moede(u, 1)]);
     k.moede = { U, R };
+    // Skifter siden form fra den ene række til den næste, får stykket imellem dem samme form i begge ender.
+    // Ellers hænger der en flade i luften fra toppen af den ene række til foden af den anden
+    const raekker = [];
     U.forEach((u, q) => {
+      const r = R[q],
+        n = R[q + 1],
+        skift = [0, 1].map((i) => !!n && r[i][0] * n[i][0] === -1),
+        ens = (p) => p.map((m, i) => (skift[i] ? [1, SKRAENT] : m)),
+        brud = skift[0] || skift[1];
+      // hvor naboen slutter, begynder siden forfra. Selve afsættet går ubrudt videre
+      const ny = [0, 1].map((h) => slutter.some(([s, i]) => i === h && u < s && U[q + 1] > s));
+      raekker.push({ u, r, brud, ny });
+      if (brud) raekker.push({ u, r: ens(r) }, { u: U[q + 1], r: ens(n), brud });
+    });
+    raekker.forEach(({ u, r: moedested }) => {
       const [y, gu] = Y(u),
         r = k.L - u,
         op = smooth(0.35, 0.6, (u - k.L + k.Lk) / k.Lk),
+        // på en klods når afsættet ud til væggen, og så følger den blå streg væggens kant
+        bred = [0, 1].map((h) => (k.mur?.[h] ? murKant(k, h, u) : 0)),
+        maling = (e) =>
+          Math.max(
+            smooth(0.44, 0.32, r),
+            op * 0.9 * smooth(0.2, 0.11, e),
+            0.75 * smooth(0.16, 0.06, Math.abs(r - 2.6)),
+          ),
         kantside = (d) => {
-          const [vej, E] = R[q][d < 0 ? 0 : 1],
+          const [vej, E] = moedested[d < 0 ? 0 : 1],
             kant = d < 0 ? k.a0 : k.b0,
-            put1 = [];
+            put1 = [],
+            B = bred[d < 0 ? 0 : 1];
+          if (k.mur?.[d < 0 ? 0 : 1]) {
+            for (let j = 0; j < N; j++) {
+              const e = Math.max(0, j < N - 5 ? ((B - 0.3) * j) / (N - 6) : B - [0.22, 0.14, 0.09, 0.05, 0][j - N + 5]),
+                [x, s] = sted(k, u, kant + d * e);
+              put1.push([x, y + 0.006, s, gu * k.n, gu * k.c, maling(B - e)]);
+            }
+            return put1;
+          }
           for (const t of SK) {
             const e = t * E,
               [x, s] = sted(k, u, kant + d * e);
@@ -651,28 +913,18 @@ export class World {
       for (const v of midt) {
         const [x, s] = sted(k, u, v);
         // blå linje på kanten og langs siderne, så man kan se afsættet i fart
-        put(
-          x,
-          y + 0.006,
-          s,
-          gu * k.n,
-          gu * k.c,
-          Math.max(
-            smooth(0.44, 0.32, r),
-            op * 0.9 * smooth(0.2, 0.11, Math.min(v - k.a0, k.b0 - v)),
-            0.75 * smooth(0.16, 0.06, Math.abs(r - 2.6)),
-          ),
-        );
+        put(x, y + 0.006, s, gu * k.n, gu * k.c, maling(Math.min(v - k.a0 + bred[0], k.b0 - v + bred[1])));
       }
       for (const v of kantside(1)) put(...v);
     });
-    for (let i = 0; i < U.length - 1; i++)
-      for (let j = 0; j < M - 1; j++) {
+    for (let i = 0; i < raekker.length - 1; i++)
+      for (let j = 0; j < M - 1 && !raekker[i].brud; j++) {
         const a = i * M + j;
+        if (j < N - 1 ? raekker[i].ny?.[0] : j >= N + midt.length && raekker[i].ny?.[1]) continue;
         idx.push(a, a + 1, a + M, a + 1, a + M + 1, a + M);
       }
     // bagsiden: fra den øverste række lodret ned i bordet
-    const sid = (U.length - 1) * M,
+    const sid = (raekker.length - 1) * M,
       b0 = p.length / 3,
       RK = 6;
     for (let r = 0; r <= RK; r++)
@@ -693,6 +945,159 @@ export class World {
         idx.push(a, a + 1, a + M, a + 1, a + M + 1, a + M);
       }
     this.#sneMesh(p, nr, dy, idx, this.mRamp);
+  }
+
+  /**
+   * Et hop skåret i ét stykke: oversiden af bordet og landingen, og en væg i hver side, der går uden brud fra tilløbet til landingens fod.
+   * Rækkerne følger hoppets længde, og søjlerne følger væggens øverste kant og dens fod. Så ligger alle skarpe kanter på linjer i nettet.
+   */
+  #klods(F) {
+    const T = this.terrain,
+      p = [],
+      nr = [],
+      dy = [],
+      idx = [],
+      o = {},
+      LOFT = 0.004, // så meget ligger nettet over fysikkens sne
+      jord = (x, s) => {
+        const h = T.bund(x, s);
+        return (T.kl === F ? T.h0 : h) + T.powder(x, -s);
+      },
+      put = (x, y, s, S) => {
+        p.push(x, y, -s);
+        nr.push(S.nx, S.ny, S.nz);
+        dy.push(0);
+      },
+      baner = T.laeber
+        .filter((k) => k.gr === F.gr)
+        .map((k) => ({
+          k,
+          du: (k.x0 - F.x0) * F.n + (k.s0 - F.s0) * F.c,
+          dv: (k.x0 - F.x0) * F.c - (k.s0 - F.s0) * F.n,
+        })),
+      vm = (F.a0 + F.b0) / 2;
+    // landingen slutter, hvor den er gledet helt ned i bakken
+    let slut = F.U;
+    for (let a = F.kn, b = F.U, q = 0; q < 24; q++) {
+      const m = (a + b) / 2,
+        [x, s] = sted(F, m, vm);
+      if (T.egen(F, x, s) - jord(x, s) > LOFT) a = m;
+      else b = m;
+      slut = b;
+    }
+    // en række lige før og lige efter kanten af hvert afsæt, og ellers en for hver halve meter
+    const lod = baner.map(({ k, du }) => k.L + du).flatMap((u) => [u - 0.012, u + 0.012]),
+      U = [...new Set([0, ...lod, ...jaevnt(slut, 0.5)])]
+        .filter((u) => u >= 0 && u <= slut)
+        .sort((a, b) => a - b)
+        .filter((u, i, L) => !i || u - L[i - 1] > 0.02 || lod.includes(u)),
+      // søjler på kanten af hver bane og ud over skrænten ned til den
+      kanter = baner.flatMap(({ k, dv }) =>
+        [-0.02, 0.005, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.02].flatMap((e) => [k.a0 + dv - e, k.b0 + dv + e]),
+      ),
+      V = [...jaevnt(F.b0 - F.a0, 0.55).map((v) => F.a0 + v), ...kanter]
+        .filter((v) => v >= F.a0 && v <= F.b0)
+        .sort((a, b) => a - b)
+        .filter((v, i, L) => !i || v - L[i - 1] > 1e-6),
+      M = V.length,
+      paaBane = (u, v) => baner.some(({ k, du, dv }) => u < k.L + du && v > k.a0 + dv && v < k.b0 + dv);
+    // oversiden. Under et afsæt dykker den ned
+    for (const u of [...U, slut + 0.35])
+      for (const v of V) {
+        const [x, s] = sted(F, u, v),
+          h = T.egen(F, x, s),
+          g = T.ground(x, s);
+        T.sample(x, -s, o);
+        if (g > h + 0.01) {
+          // her står et afsæt op ad bordet. Så er det bordets egen hældning, der tæller
+          const l = 1 / Math.hypot(1, F.fald);
+          Object.assign(o, { nx: -F.fald * F.n * l, ny: l, nz: F.fald * F.c * l });
+        }
+        put(x, u > slut ? jord(x, s) - 0.3 : Math.min(h, g) + (paaBane(u, v) ? -0.45 : LOFT), s, o);
+      }
+    for (let i = 0; i < U.length; i++)
+      for (let j = 0; j < M - 1; j++) {
+        const a = i * M + j;
+        idx.push(a, a + 1, a + M, a + 1, a + M + 1, a + M);
+      }
+    // væggene
+    for (const [h, d] of [-1, 1].entries()) {
+      const yderst = baner.find(({ k }) => k.mur?.[h]);
+      if (!yderst) continue;
+      const { k, du, dv } = yderst,
+        kant = h ? F.b0 : F.a0,
+        sd = h ? F.vr : F.vl,
+        lip = k.L + du,
+        R = [
+          ...raekkerPaa(k, T.laeber).map((u) => ({ u: u + du, top: murKant(k, h, u) + k.mur[h].e0 })),
+          { u: lip - 0.02, top: 0, ny: true }, // 2 cm ind over afsættets væg, så der ingen sprække er imellem dem
+          ...U.filter((u) => u > lip + 0.02).map((u) => ({ u, top: 0 })),
+          { u: slut + 0.35, top: 0, ned: true },
+        ],
+        b0 = p.length / 3,
+        over = (u, e) => {
+          const [x, s] = sted(F, u, kant + d * e);
+          return T.ground(x, s) + T.powder(x, -s) - jord(x, s);
+        };
+      let W = 0;
+      R.forEach(({ u, top, ned, ny }) => {
+        // foden: dér, hvor væggen er gledet ned i bakken
+        let a = top,
+          b = top + 0.1;
+        while (b < F.ud + 14 && over(u, b) > LOFT) ((a = b), (b += 0.35));
+        for (let q = 0; q < 16; q++) {
+          const m = (a + b) / 2;
+          if (over(u, m) > LOFT) a = m;
+          else b = m;
+        }
+        const rund = Math.min(b - top, lerp(F.er, 2.5, smooth(F.kn - 2, F.kn + 26, u))), // den runde kant øverst
+          blod = Math.min(b - top - rund, (F.vl > 2 || F.vr > 2 ? 0.5 : 2.4) / sd), // og den bløde overgang ved foden
+          E = [
+            ...[0, 0.2, 0.4, 0.65, 1].map((q) => top + rund * q),
+            ...[0.12, 0.28, 0.46, 0.64, 0.82, 1].map((q) => lerp(top + rund, b - blod, q)),
+            ...[0.3, 0.55, 0.78, 1].map((q) => lerp(b - blod, b, q)),
+          ];
+        W = E.length + 1;
+        for (const [j, e] of E.entries()) {
+          // hjørnet ligger præcis på kanten, så der ingen sprække er. Hældningen måles en anelse længere ude, for på selve kanten er det oversidens
+          const [x, s] = sted(F, u, kant + d * e),
+            [xn, sn] = sted(F, ny ? lip + 0.012 : u, kant + d * (j ? e : e + 2e-4));
+          T.sample(xn, -sn, o);
+          put(x, ned ? jord(x, s) - 0.3 : (ny ? T.egen(F, x, s) : T.ground(x, s)) + T.powder(x, -s) + LOFT, s, o);
+        }
+        const [x, s] = sted(F, u, kant + d * (b + 0.2));
+        put(x, jord(x, s) - 0.35, s, o);
+      });
+      const net = (a, b, n) => {
+        for (let j = 0; j < n; j++)
+          d > 0
+            ? idx.push(a + j, a + j + 1, b + j, a + j + 1, b + j + 1, b + j)
+            : idx.push(a + j + 1, a + j, b + j + 1, a + j, b + j, b + j + 1);
+      };
+      for (let i = 0; i < R.length - 1; i++) if (!R[i + 1].ny) net(b0 + i * W, b0 + (i + 1) * W, W - 1);
+      // kanten på afsættet står højere end bordet. Luk enden af væggen dér
+      const i0 = b0 + (R.findIndex((q) => q.ny) - 1) * W,
+        c0 = p.length / 3;
+      for (let r = 0; r < 2; r++)
+        for (let j = 0; j < W - 1; j++) {
+          const q = (i0 + j) * 3,
+            x = p[q],
+            s = -p[q + 2];
+          put(
+            x + F.n * 0.02 * r,
+            r ? Math.min(p[q + 1], T.bund(x + F.n * 0.03, s + F.c * 0.03) - 0.2) : p[q + 1],
+            s + F.c * 0.02 * r,
+            {
+              nx: F.n * 0.97,
+              ny: 0.24,
+              nz: -F.c * 0.97,
+            },
+          );
+        }
+      net(c0, c0 + W - 1, W - 2);
+    }
+    this.#sneMesh(p, nr, dy, idx, this.mRamp);
+    this.#knaeklinje(F);
   }
 
   /** Et bord eller en kuppel. Hvor et afsæt er skåret ned i bordet, dykker nettet ned under det, og uden for formen dykker det ned under bakken. */
@@ -734,7 +1139,8 @@ export class World {
         return sted(F, u, q <= -1e3 ? va + (q + 1e3) : q >= 1e3 ? vb + (q - 1e3) : lerp(va, vb, q));
       };
     }
-    const M = V.length;
+    const M = V.length,
+      synlig = []; // så højt over bakken er punktet, 0 = under bakken, -1 = skåret væk af et afsæt
     for (const u of U)
       for (const v of V) {
         const [x, s] = at(u, v),
@@ -745,10 +1151,20 @@ export class World {
           gx = (T.egen(F, x + D, s) - T.egen(F, x - D, s)) / (2 * D),
           gs = (T.egen(F, x, s + D) - T.egen(F, x, s - D)) / (2 * D),
           l = 1 / Math.hypot(gx, 1, gs);
+        synlig.push(y !== null ? -1 : h - g < 0.012 ? 0 : h - g);
         p.push(x, y !== null ? Math.min(h, y) - 0.45 : h - g < 0.012 ? g - 0.25 : h + 0.003, -s);
         nr.push(-gx * l, l, gs * l);
         dy.push(0);
       }
+    // foden af en blød side: de skjulte punkter lige uden for den ligger kun et par centimeter nede, ellers bliver kanten til et lille trin. Ved en væg skal de blive nede
+    for (let q = 0; q < synlig.length; q++) {
+      if (synlig[q]) continue;
+      const j = q % M,
+        N = [];
+      for (const a of [-1, 0, 1])
+        for (const b of [-1, 0, 1]) if (j + b >= 0 && j + b < M) N.push(synlig[q + a * M + b] ?? 0);
+      if (Math.max(...N) > 0 && Math.max(...N) < 0.15) p[q * 3 + 1] += 0.23;
+    }
     for (let i = 0; i < U.length - 1; i++)
       for (let j = 0; j < M - 1; j++) {
         const q = i * M + j;
@@ -1230,7 +1646,7 @@ export class World {
     const pole = new CylinderGeometry(0.02, 0.02, 1.7, 6).translate(0, 0.85, 0),
       top = new CylinderGeometry(0.028, 0.028, 0.35, 6).translate(0, 1.55, 0),
       P = [];
-    for (let s = 6; s < T.len - 40; s += 14) for (const d of [-1, 1]) P.push([d * (T.half + 0.6), s]);
+    if (!T.linjer) for (let s = 6; s < T.len - 40; s += 14) for (const d of [-1, 1]) P.push([d * (T.half + 0.6), s]); // den store park har sine egne pæle (park.js)
     const a = new InstancedMesh(pole, dark, P.length),
       b = new InstancedMesh(top, or, P.length),
       M = new Matrix4();
@@ -1296,7 +1712,7 @@ export class World {
     gate.position.set(gx, y, -(sp.s - 3.5));
     G.add(gate);
     // skilift langs højre side
-    const lx = T.half + 21,
+    const lx = T.liftX ?? T.half + 21,
       tw = [];
     for (let s = -20; s < T.len; s += 62) tw.push([lx, T.base(lx, s) + 0.4, -s]);
     const st = this.snow.uniforms.uSnow.value,
@@ -1333,7 +1749,7 @@ export class World {
         rim: 0.9,
         farver: true,
       })),
-      60,
+      T.linjer ? 150 : 60,
     );
     this.chairs.frustumCulled = false;
     this.liftLine = tw;
@@ -1503,7 +1919,7 @@ export class World {
         ex = Math.max(0, Math.abs(x) - 165),
         es = Math.max(0, s - len - 70, -s - 40),
         d = Math.hypot(ex, es),
-        inner = T.base(clamp(x, -400, 400), clamp(s, -110, 900)) + T.powder(clamp(x, -400, 400), z),
+        inner = T.base(clamp(x, -400, 400), clamp(s, -110, T.s1 - 100)) + T.powder(clamp(x, -400, 400), z),
         open = clamp((s - len + 240) / Math.max(1, R), 0, 1), // udsigten ned i dalen holdes fri
         amp =
           smooth(60, 2600, d) *
@@ -1553,7 +1969,7 @@ export class World {
         this.flags[k].geometry.computeVertexNormals();
       }
     const L = this.liftLine,
-      n = 60,
+      n = this.chairs.count,
       seg = L.length - 1,
       M = _m;
     for (let i = 0; i < n; i++) {

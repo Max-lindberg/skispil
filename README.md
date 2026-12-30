@@ -25,7 +25,14 @@
 
 ## The game
 
-One short line from top to bottom: rails, a wall of five jumps, two 46-metre tubes and a Big Air.
+A whole mountain: 1.5 km from the top to the lodge, with five lines side by side and more than 150 features. Drop in at the top, or open the map and pick any of 33 starts.
+
+- **Pro Line:** nine big jumps with 12-19 metre tables, and rails in between.
+- **Medium Line:** mid-size jumps, rollers and jibs.
+- **Pro Rail Line:** long rails, kinks and rainbows, and a halfpipe at the end.
+- **Medium Rail Line:** boxes and wide tubes, one after the other.
+- **Easy Line:** small jumps, wide boxes and a banked slalom.
+- **Jib Park:** every line ends here, with a stair set, an S-rail, a doghouse and two hips you can send straight or out over the side.
 
 - **The rider is a real body.** Fourteen parts held together by muscles. How hard you throw your upper body at the lip decides whether it becomes a 180 or a double backflip.
 - **Grabs are physical.** The hand has to reach the ski, and it slips off if the pull gets too strong.
@@ -57,8 +64,9 @@ It plays best with a PS4, PS5 or Xbox controller, but a keyboard or a phone work
 | Brake | ○ or R1 | <kbd>Shift</kbd> |
 | Try again | △ | <kbd>R</kbd> |
 | Set a marker / go back to it | ↓ / ↑ | <kbd>M</kbd> / <kbd>B</kbd> |
-| Pick a start | ← → | <kbd>1</kbd>–<kbd>7</kbd> |
-| Camera / look | R3 / touchpad | <kbd>C</kbd> / <kbd>F</kbd> |
+| Map: pick where to drop in | Touchpad | <kbd>Tab</kbd> |
+| Next / previous start on the line | ← → | <kbd>1</kbd>–<kbd>9</kbd> |
+| Camera / look | R3 / in the menu | <kbd>C</kbd> / <kbd>F</kbd> |
 | Replay / menu | Share / Options | <kbd>T</kbd> / <kbd>Esc</kbd> |
 
 **Your first trick:** on the way up the jump, hold the right stick to one side. Just before the lip, throw it to the other side, and you spin. Forward and then back gives a backflip, back and then forward gives a frontflip, and diagonally gives a cork. A small throw gives a small trick.

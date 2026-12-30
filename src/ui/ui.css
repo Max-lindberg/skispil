@@ -1087,3 +1087,253 @@ p.lille {
   background: none;
   cursor: pointer;
 }
+
+/* ---------- kortet over parken (kort.js) */
+.kort {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.kortside {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(620px, 47%);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 10px;
+  padding: 18px 20px 18px 22px;
+  background: rgba(18, 22, 28, 0.93);
+}
+.kortside header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kortside h2 {
+  margin: 0;
+  font: 400 25px/1.05 var(--black);
+  letter-spacing: -0.02em;
+}
+.linjer {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 5px;
+}
+.linjer button {
+  display: grid;
+  gap: 1px;
+  padding: 7px 8px 6px;
+  text-align: left;
+  border-bottom: 4px solid var(--c);
+  border-radius: 5px 5px 0 0;
+  background: var(--ink2);
+}
+.linjer button.on {
+  background: var(--c);
+  color: #fff;
+}
+.linjer b {
+  font: 400 13px/1.1 var(--black);
+}
+.linjer small {
+  font-size: 11px;
+  color: var(--dim);
+}
+.linjer .on small {
+  color: rgba(255, 255, 255, 0.85);
+}
+.pistekort {
+  position: relative;
+  grid-row: 3; /* også når banen ikke har linjer at vælge imellem */
+  min-height: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #d6e0ec;
+}
+.pistekort canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nedad {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px 4px;
+  border-radius: 4px;
+  background: rgba(18, 22, 28, 0.8);
+  color: var(--paper);
+  font: 650 12px/1.1 var(--txt);
+}
+.naal {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 4px;
+  background: none;
+  display: grid;
+  justify-items: center;
+  z-index: 1;
+}
+.naal:hover,
+.naal:active {
+  background: none;
+  transform: translate(-50%, -50%);
+}
+.naal i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--c);
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgba(10, 20, 35, 0.55);
+}
+.naal span {
+  position: absolute;
+  display: none;
+  top: 50%;
+  left: calc(100% - 1px);
+  transform: translateY(-50%);
+  padding: 2px 6px 3px;
+  border-radius: 4px;
+  background: rgba(18, 22, 28, 0.86);
+  color: var(--paper);
+  font: 650 12px/1.1 var(--txt);
+  white-space: nowrap;
+}
+.naal.v span {
+  left: auto;
+  right: calc(100% - 1px);
+}
+.naal.vis span,
+.naal:hover span,
+.naal.on span {
+  display: block;
+}
+.naal:hover span {
+  background: var(--ink);
+  z-index: 2;
+}
+.naal.vis {
+  z-index: 2;
+}
+.naal.on {
+  z-index: 3;
+  outline: 0;
+}
+.naal.on i {
+  width: 21px;
+  height: 21px;
+  box-shadow:
+    0 0 0 4px var(--c),
+    0 2px 9px rgba(10, 20, 35, 0.7);
+}
+.naal.on span {
+  left: calc(100% + 4px);
+  background: var(--c);
+  color: #fff;
+  font-size: 14px;
+  padding: 4px 9px 5px;
+}
+.naal.v.on span {
+  left: auto;
+  right: calc(100% + 4px);
+}
+.kortinfo {
+  position: absolute;
+  right: 30px;
+  bottom: 62px;
+  width: min(360px, 44%);
+  padding: 17px 20px 19px;
+  border-radius: 8px;
+  background: var(--ink);
+  border-left: 6px solid var(--c);
+}
+.kortinfo small {
+  font-weight: 700;
+  color: var(--dim);
+}
+.kortinfo h3 {
+  margin: 1px 0 6px;
+  font: 400 34px/1 var(--black);
+  letter-spacing: -0.025em;
+  text-transform: none;
+  color: var(--paper);
+}
+.kortinfo p {
+  margin: 0 0 13px;
+}
+.kortinfo button {
+  padding: 11px 24px;
+  font-size: 16px;
+}
+.kortknapper {
+  position: absolute;
+  right: 30px;
+  bottom: 18px;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(18, 22, 28, 0.8);
+  font-weight: 600;
+}
+/* en telefon på langs er lav: små faner uden undertekst, så kortet får højden */
+@media (max-height: 480px) {
+  .kortside {
+    width: 52%;
+    gap: 6px;
+    padding: 8px 10px 8px max(10px, env(safe-area-inset-left));
+  }
+  .kortside h2 {
+    font-size: 17px;
+  }
+  .kortside header button {
+    padding: 5px 12px;
+    min-height: 34px;
+  }
+  .linjer {
+    gap: 3px;
+  }
+  .linjer button {
+    padding: 4px 5px 3px;
+    min-height: 36px;
+    align-content: center;
+    border-bottom-width: 3px;
+  }
+  .linjer b {
+    font-size: 10.5px;
+  }
+  .linjer small {
+    display: none;
+  }
+  .kortinfo {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: 12px;
+    padding: 9px 13px 11px;
+    width: 40%;
+  }
+  .kortinfo h3 {
+    font-size: 22px;
+  }
+  .kortinfo p {
+    margin: 0 0 8px;
+    font-size: 12px;
+  }
+  .kortinfo button {
+    padding: 8px 18px;
+    min-height: 40px;
+  }
+  .naal i {
+    width: 13px;
+    height: 13px;
+    border-width: 2px;
+  }
+  .nedad {
+    right: 4px;
+    bottom: 4px;
+    padding: 2px 5px 3px;
+    font-size: 9px;
+  }
+}

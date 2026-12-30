@@ -15,6 +15,7 @@ import { FX } from './render/spray.js';
 import { OUTFITS, defaultLook, fuld, nyBrille } from './render/looks.js';
 import { h } from './ui/dom.js';
 import { checkMap } from './ui/editor.js';
+import { Kort } from './ui/kort.js';
 import { Maerke } from './ui/maerke.js';
 import { ReplayUI } from './ui/replayui.js';
 import { startHtml } from './ui/start.js';
@@ -200,6 +201,7 @@ async function start() {
   const rp = new Replay(game),
     rui = new ReplayUI(game, rp, el, ui),
     M = (ui.maerke = new Maerke(game, ui, store)),
+    K = (ui.kort = new Kort(game, ui)),
     I = game.input;
   Object.assign(window, {
     game,
@@ -254,7 +256,7 @@ async function start() {
 
   // ---- knapper
   const spawnBy = (d) => {
-      const L = game.map.spawns,
+      const L = K.paaLinjen(),
         i = Math.max(
           0,
           L.findIndex((s) => s.navn === game.sim.spawn.navn),
@@ -291,7 +293,8 @@ async function start() {
     const [src, k] = n.split(':');
     if (n === 'klar' || n === 'væk') {
       // en controller blev tændt eller slukket
-      if (ui.menu) ui.again();
+      if (K.aaben) K.igen();
+      else if (ui.menu) ui.again();
       else if (n === 'væk' && game.mode === 'play' && !window.testing) ui.open('kør');
       ui.toast(n === 'klar' ? `${PADS[I.type].navn} ready` : 'The controller is off');
       ui.showHint();
@@ -300,7 +303,8 @@ async function start() {
     if (src === 'pad') {
       wake();
       if (rui.root) return rui.pad(k);
-      if (ui.menu) return ui.pad(k);
+      if (K.aaben) return K.pad(k);
+      if (ui.menu) return k === 'touch' && !ui.editor ? K.aabn() : ui.pad(k);
       ({
         triangle: A.igen,
         down: A.mærke,
@@ -309,17 +313,19 @@ async function start() {
         right: () => M.side(1) || spawnBy(1),
         r3: A.kamera,
         l3: A.gear,
-        touch: A.film,
+        touch: () => K.aabn(),
         create: () => rui.open(),
         options: () => ui.open(),
       })[k]?.();
       return;
     }
     if (rui.root) return;
+    if (K.aaben) return K.tast(k);
+    if (k === 'Tab' && !ui.editor) return K.aabn();
     if (k === 'Escape') return ui.menu ? ui.editor || ui.close() : ui.open();
     if (ui.menu) return;
     if (/^Digit[1-9]$/.test(k)) {
-      const s = game.map.spawns[+k[5] - 1];
+      const s = K.paaLinjen()[+k[5] - 1];
       if (s) {
         game.respawn(s);
         ui.toast(s.navn);
@@ -405,6 +411,7 @@ async function start() {
   if (!location.search.includes('kold')) await game.warmup();
   last = performance.now();
   step(0.016);
+  game.post.klar(game.world.scene, game.camera);
   if (!location.search.includes('direkte')) ui.open('kør');
   requestAnimationFrame(loop);
   load.classList.add('aaben'); // kæberne åbner sig, og bakken kommer til syne

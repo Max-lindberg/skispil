@@ -1,7 +1,7 @@
 // Hvor hurtigt skal han køre over kanten for at nå forbi knækket, og hvornår flyver han for langt? node tests/sim/fartvindue.mjs [Wall|Tubes|Big]
 import { f, newSim, run } from './lib.mjs';
-import { PARK } from '../../src/core/baner.js';
-const sim = newSim({ map: PARK }),
+import { LILLE } from '../../src/core/baner.js';
+const sim = newSim({ map: LILLE }),
   H = [
     ['Wall XL', 0, 138, 179.5],
     ['Tubes Large', 0, 205, 246.5],

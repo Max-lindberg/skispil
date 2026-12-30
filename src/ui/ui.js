@@ -1,5 +1,5 @@
 import { BOARDS, BODY, GRABS, GRAB_SLOTS, SKIS, STANCE, TWEAKS, defaults } from '../core/config.js';
-import { CLASSIC, PARK } from '../core/baner.js';
+import { CLASSIC, LILLE, PARK } from '../core/baner.js';
 import { FINGRE, TELEFON } from '../enhed.js';
 import { PADS } from '../input.js';
 import { VIEWS } from '../render/camera.js';
@@ -96,8 +96,8 @@ export class UI {
       ),
       h('span', {
         html: pad
-          ? `<kbd>${N.triangle}</kbd> retry &nbsp;<kbd>${N.create}</kbd> replay &nbsp;<kbd>${N.options}</kbd> menu`
-          : '<kbd>R</kbd> retry &nbsp;<kbd>T</kbd> replay &nbsp;<kbd>Esc</kbd> menu',
+          ? `<kbd>${N.touch}</kbd> map &nbsp;<kbd>${N.triangle}</kbd> retry &nbsp;<kbd>${N.create}</kbd> replay &nbsp;<kbd>${N.options}</kbd> menu`
+          : '<kbd>Tab</kbd> map &nbsp;<kbd>R</kbd> retry &nbsp;<kbd>T</kbd> replay &nbsp;<kbd>Esc</kbd> menu',
       }),
     );
     this.hint.style.opacity = 1;
@@ -215,20 +215,26 @@ export class UI {
       N = this.g.input.navne,
       sk = this.g.gear === 'board' ? 'the board' : 'the ski',
       ri = this.g.map.spawns.findIndex((s) => s.navn === 'Rails') + 1,
+      // den store park har hele linjer med rails. De vælges på kortet
+      paaKortet =
+        this.g.map.linjer &&
+        (to
+          ? '. Pick a rail line on the map in the menu'
+          : `. Press <b>${pad ? N.touch : 'Tab'}</b> and pick a rail line on the map`),
       T = to
         ? [
             'Before the jump: drag your <b>right thumb</b> to the side and hold it, so your body <b>winds up</b>',
             'Right before the lip: flick your right thumb to <b>the opposite side</b>',
             `In the air: hold one of the <b>mittens</b> to grab ${sk}`,
             'Turn with your <b>left thumb</b>',
-            `Ride up onto a rail and <b>slide it all the way</b>${ri ? '. You can start at Rails in the menu' : ''}`,
+            `Ride up onto a rail and <b>slide it all the way</b>${paaKortet || (ri ? '. You can start at Rails in the menu' : '')}`,
           ]
         : [
             `Before the jump: hold ${pad ? 'the <b>right stick</b>' : 'an <b>arrow key</b>'} to the side so your body <b>winds up</b>`,
             `Right before the lip: throw ${pad ? 'the stick to <b>the opposite side</b>' : 'the other way with <b>the opposite arrow key</b>'}`,
             `In the air: hold ${pad ? `<b>${N.l2} or ${N.r2}</b>` : '<b>Q or E</b>'} to grab ${sk}`,
             `Lean with ${pad ? 'the <b>left stick</b>' : '<b>A and D</b>'} to turn`,
-            `Ride up onto a rail and <b>slide it all the way</b>${ri ? (pad ? '. Press <b>→</b> until you are at Rails' : `. Press <b>${ri}</b> to start at the rails`) : ''}`,
+            `Ride up onto a rail and <b>slide it all the way</b>${paaKortet || (ri ? (pad ? '. Press <b>→</b> until you are at Rails' : `. Press <b>${ri}</b> to start at the rails`) : '')}`,
           ],
       key = st.coach + this.g.input.last + this.g.gear;
     if (this.ck !== key) {
@@ -351,6 +357,7 @@ export class UI {
           { onclick: () => this.close(), style: 'padding:13px 26px;font-size:17px' },
           this.started ? 'Resume' : 'Ride',
         ),
+        h('button', { onclick: () => this.kort.aabn() }, 'Open the map'),
         h('button', { onclick: () => go(g.sim.spawn) }, 'From the start'),
         h('button', { onclick: () => (this.close(), g.tell('replay')) }, 'Watch replay'),
         this.touch.menu(),
@@ -366,7 +373,11 @@ export class UI {
       h(
         'div.row',
         null,
-        g.map.spawns.map((s) => h('button', { onclick: () => go(s) }, s.navn)),
+        // en park med flere linjer har for mange steder til en række knapper. Dem vælger man på kortet
+        (g.map.linjer ? g.map.spawns.slice(0, 1) : g.map.spawns).map((s) =>
+          h('button', { onclick: () => go(s) }, s.navn),
+        ),
+        g.map.linjer && h('button', { onclick: () => this.kort.aabn() }, 'Pick a spot on the map'),
       ),
       ...this.maerke.menu(go),
       h('h3', null, 'Light'),
@@ -844,7 +855,7 @@ export class UI {
       h(
         'div.list',
         null,
-        [PARK, CLASSIC].map((m) =>
+        [PARK, LILLE, CLASSIC].map((m) =>
           h('div', null, m.name, h('span'), h('button', { onclick: () => load(structuredClone(m)) }, 'Ride')),
         ),
         Object.entries(maps).map(([k, m]) =>
@@ -1011,10 +1022,11 @@ export class UI {
         ...r('Set marker', [N.down], ['M']),
         ...r('Go to marker', [N.up], ['B']),
         ...r('Adjust the speed from the marker', [`Hold ${N.down}`, N.left, N.right], ['Hold M', '←', '→']),
-        ...r('Previous and next start', [N.left, N.right], ['1-7']),
+        ...r('Map: pick where to drop in', [N.touch], ['Tab']),
+        ...r('Previous and next start on the line', [N.left, N.right], ['1-9']),
         ...r('Change camera', [N.r3], ['C']),
         ...r('Switch skis and board', [N.l3], ['G']),
-        ...r('Change look', [N.touch], ['F']),
+        ...r('Change look', ['Menu'], ['F']),
         ...r('Replay', [N.create], ['T']),
         ...r('Menu', [N.options], ['Esc']),
       ),

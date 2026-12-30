@@ -151,7 +151,7 @@ const slags = (T) =>
             : 'lige',
   rigtig = (d, T) =>
     ({ spin: ['spin'], left: ['spin'], back: ['flip'], front: ['flip'], cork: ['cork', 'flip'] })[d].includes(slags(T));
-const PARK = (await import('../../src/core/baner.js').catch(() => ({}))).PARK; // findes først, når den nye park er lagt ind
+const PARK = (await import('../../src/core/baner.js')).LILLE;
 const steder = [
     [DEFAULT_MAP, 'Medium'],
     [DEFAULT_MAP, 'Large'],

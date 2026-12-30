@@ -23,6 +23,20 @@ export const defaultRider = (gear = 'ski') => ({
   grabs: structuredClone(GRABS),
 });
 
+/** Ligger alle punkter fra i til j på en ret linje? Højst 4 mm ved siden af. */
+function lige(P, i, j) {
+  const a = P[i],
+    b = P[j],
+    d = [b.x - a.x, b.y - a.y, b.z - a.z],
+    l = Math.hypot(...d);
+  for (let k = i + 1; k < j; k++) {
+    const e = [P[k].x - a.x, P[k].y - a.y, P[k].z - a.z],
+      t = (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / l;
+    if (Math.hypot(...e.map((q, n) => q - (d[n] / l) * t)) > 0.004) return false;
+  }
+  return l < 14;
+}
+
 /** Hele simuleringen: bane, rytter, styring og hændelser. Ingen grafik; kører ens i Node og i browseren. */
 export class Sim {
   constructor(J, { map = DEFAULT_MAP, rider = defaultRider(), tweaks = defaults() } = {}) {
@@ -77,9 +91,12 @@ export class Sim {
       d = new Vector3(),
       z = new Vector3(0, 0, 1);
     for (const r of this.terrain.rails)
-      for (let i = 0; i < r.pts.length - 1; i++) {
+      for (let i = 0, j; i < r.pts.length - 1; i = j) {
+        j = i + 1;
+        // en park med over hundrede rails: et lige stykke er én lang kasse
+        if (this.terrain.linjer) while (j < r.pts.length - 1 && lige(r.pts, i, j + 1)) j++;
         const a = r.pts[i],
-          b = r.pts[i + 1];
+          b = r.pts[j];
         d.set(b.x - a.x, b.y - a.y, b.z - a.z);
         const l = d.length();
         d.divideScalar(l);
@@ -213,8 +230,9 @@ export class Sim {
   /** Rammer kroppen et træ eller en mast med fart på, er turen slut. Selve sammenstødet klarer Jolt. */
   #obstacles() {
     const r = this.rider,
-      c = this.ctrl;
-    if (c.speed < 3 || Math.abs(r.com.x) < this.terrain.half - 5) return;
+      c = this.ctrl,
+      T = this.terrain;
+    if (c.speed < 3 || (T.linjer ? !T.linjer.afstand(r.com.x, -r.com.z) : Math.abs(r.com.x) < T.half - 5)) return;
     for (const o of this.terrain.obstacles) {
       const dz = o.z - r.com.z;
       if (dz > 1 || dz < -1) continue;

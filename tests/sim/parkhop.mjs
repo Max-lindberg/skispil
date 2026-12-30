@@ -1,8 +1,10 @@
-// Tricks på hvert hop i parken med den fart, han har på linjen. node tests/sim/parkhop.mjs [v = vis alle] [kun et hop]
+// Tricks på hvert hop i parken med den fart, han har på linjen. node tests/sim/parkhop.mjs [v = vis alle] [kun et hop] [bjerg = den store park]
 import { f, newSim, run, thrower } from './lib.mjs';
-import { PARK } from '../../src/core/baner.js';
-const [, , vis = '', kun = ''] = process.argv,
-  sim = newSim({ map: PARK }),
+import { BJERG } from '../../src/core/bjerg.js';
+import { LILLE } from '../../src/core/baner.js';
+const [, , vis = '', kun = '', bane = ''] = process.argv,
+  stor = bane === 'bjerg',
+  sim = newSim({ map: stor ? BJERG : LILLE }),
   T0 = sim.terrain,
   FART = {};
 const fartVed = (x) =>
@@ -36,6 +38,20 @@ const TRICKS = [
   ['540 grab', () => thrower('spin', 0.3, 0.75, { grab: 'handL' })],
   ['lige grab', () => thrower('none', 0.2, 0, { grab: 'handR' })],
 ];
+// på de små hop er der kun luft til det her
+const SMAA = [TRICKS[0], TRICKS[1], ['venstre 180', () => thrower('left', 0.3, 0.3)], TRICKS[12]];
+/** Den store park: han begynder lige før hoppet med den fart, linjen har dér. Længere tilbage ligger landingen fra det forrige. */
+const paaBjerget = (k) => {
+  const s = Math.max(4, k.s0 - 7),
+    P = T0.linjer,
+    l = k.o.s > BJERG.samles + 26 ? P.L.length : P.ved(k.o.x, k.o.s);
+  return {
+    s0: s,
+    x: k.o.x - Math.tan(k.yaw) * (k.o.s - s),
+    yaw: k.o.yaw || 0,
+    v: BJERG.spawns.filter((q) => q.linje === l && q.s <= s + 8).at(-1)?.v ?? 12,
+  };
+};
 let ok = 0,
   n = 0;
 for (const k of T0.laeber) {
@@ -45,18 +61,22 @@ for (const k of T0.laeber) {
       (r) =>
         Math.abs(r.pts[0].x - k.o.x) < 0.7 && -r.pts[0].z < -k.lip.z - 42 + 1 && -r.pts.at(-1).z > -k.lip.z - 42 - 3,
     ),
-    s0 = paa ? -paa.pts.at(-1).z + 3 : k.lip.z * -1 - 42,
-    v = fart(k.o.x, s0),
-    R = [];
+    B = stor ? paaBjerget(k) : null,
+    s0 = B ? B.s0 : paa ? -paa.pts.at(-1).z + 3 : k.lip.z * -1 - 42,
+    v = B ? B.v : fart(k.o.x, s0),
+    lille = stor && k.P.gap < 6,
+    MIN = lille ? 0.4 : 0.9, // så længe skal han have været i luften, før det tæller som hoppet
+    R = [],
+    tricks = lille ? SMAA : TRICKS;
   let o = 0;
-  for (const [t, lav] of TRICKS) {
-    sim.respawn({ navn: 'x', x: k.o.x, s: s0, v });
+  for (const [t, lav] of tricks) {
+    sim.respawn({ navn: 'x', x: B?.x ?? k.o.x, s: s0, v, ...(B?.yaw && { yaw: B.yaw }) });
     const ev = run(sim, 11, lav(), {
         stop: (s, q, e) =>
           e.some((z) => z.type === 'crash') ||
-          (e.some((z) => z.type === 'land' && z.trick.air > 0.9) && s.ctrl.landT > 1.2),
+          (e.some((z) => z.type === 'land' && z.trick.air > MIN) && s.ctrl.landT > 1.2),
       }),
-      l = ev.find((e) => e.type === 'land' && e.trick.air > 0.9)?.trick ?? ev.find((e) => e.type === 'bail')?.trick,
+      l = ev.find((e) => e.type === 'land' && e.trick.air > MIN)?.trick ?? ev.find((e) => e.type === 'bail')?.trick,
       c = ev.find((e) => e.type === 'crash');
     n++;
     if (!c && l) (o++, ok++);
@@ -64,7 +84,7 @@ for (const k of T0.laeber) {
       `   ${!c && l ? 'ok   ' : 'STYRT'} ${t.padEnd(14)} ${(l?.text ?? '-').padEnd(24)} luft ${f(l?.air)} s, ${f(l?.dist, 0)} m, spin ${f(l?.spinRaw, 0)} flip ${f(l?.flipRaw, 0)} kval ${f(l?.quality)} greb ${(l?.grabs ?? []).map((g) => g.navn + ' ' + f(g.t)).join(' ')} ${c ? c.why : ''}`,
     );
   }
-  console.log(`${navn}: ${f(v * 3.6, 0)} km/t i dalen, ${o}/${TRICKS.length} landet`);
+  console.log(`${navn}: ${f(v * 3.6, 0)} km/t i dalen, ${o}/${tricks.length} landet`);
   console.log(R.filter((q) => vis || q.includes('STYRT')).join('\n'));
 }
 console.log(`parkens hop landet ${ok}/${n}`);

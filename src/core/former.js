@@ -7,10 +7,16 @@ import { DEG, clamp, lerp, smooth } from './math.js';
  *   bord     en sokkel med opkørsel, fladt stykke, knæk og landing
  *   laebe    et afsæt, der står op ad et bord. Flere side om side med hver sin højde giver en mur af afsæt
  *   kuppel   en rund bule
+ *
+ * Et bord med `klods: true` er skåret i ét stykke med afsættene foran det: siden er én plan væg fra tilløbet til knækket, og den bliver blød ned ad landingen.
+ * Afsættene er smallest ved kanten og breder sig forneden ud til væggen, som når en park skærer siderne til med skovle.
  */
 export const DU = 0.05;
 const K_VAEG = 0.22, // så skarpt møder en lodret væg jorden
   OP_P = 0.36; // så stor en del af opkørslen krummer opad. Resten krummer nedad, og mindre
+
+/** Så blødt møder formens sider jorden, i meters højde. */
+const fod = (F) => (F.vl > 2 || F.vr > 2 ? K_VAEG : 1.1);
 
 /** Fælles mål for alle former: akse, bue, bredde og sider. */
 function form(o, U, type) {
@@ -36,6 +42,7 @@ function form(o, U, type) {
     er: o.kant ?? 0.3, // så rund er kanten øverst på siden
     slut: o.slut ?? 0.42, // så stejl er siden nederst på landingen
     k: o.blod ?? 2.2, // så blødt går formen over i bakken i for- og bagkant
+    klods: !!o.klods,
   };
 }
 
@@ -100,14 +107,23 @@ export function hoejde(F, x, s) {
       sd = lerp(ven ? F.vl : F.vr, F.slut, t),
       er = lerp(F.er, 2.5, t),
       q = e + er,
-      ge = (sd * (e * e + 2 * e * er)) / (q * q);
-    y -= (sd * e * e) / q;
+      // klodsens væg er helt plan uden for den runde kant. De andre borde bliver først plane længere ude
+      rund = e < er,
+      ge = F.klods ? (rund ? (sd * e) / er : sd) : (sd * (e * e + 2 * e * er)) / (q * q);
+    y -= F.klods ? (rund ? (sd * e * e) / (2 * er) : sd * (e - er / 2)) : (sd * e * e) / q;
     gv = ven ? ge : -ge;
     if (t > 0 && t < 1) {
       // siden ændrer sig også langs landingen
       const r = (u - F.kn + 2) / 28,
-        dt = (6 * r * (1 - r)) / 28;
-      gu -= (((F.slut - (ven ? F.vl : F.vr)) * dt * e * e) / q - (sd * e * e * (2.5 - F.er) * dt) / (q * q)) * F._m;
+        dt = (6 * r * (1 - r)) / 28,
+        dsd = (F.slut - (ven ? F.vl : F.vr)) * dt,
+        der = (2.5 - F.er) * dt;
+      gu -=
+        (F.klods
+          ? rund
+            ? (dsd * e * e) / (2 * er) - (sd * e * e * der) / (2 * er * er)
+            : dsd * (e - er / 2) - (sd * der) / 2
+          : (dsd * e * e) / q - (sd * e * e * der) / (q * q)) * F._m;
     }
     if (ven ? F.a0 !== F.a1 : F.b0 !== F.b1)
       gu += ge * (ven ? kantV(F, u - 0.1) - kantV(F, u + 0.1) : kantH(F, u + 0.1) - kantH(F, u - 0.1)) * 5 * F._m;
@@ -190,6 +206,7 @@ export function bygBord(o, grund) {
   F.ta = kn + 25;
   F.top = top;
   F.land = l;
+  F.fald = d; // bordets hældning
   F.landLen = o.landLen ?? 30; // så meget af landingen er beregnet til at lande på
   F.midt = (kantV(F, kn) + kantH(F, kn)) / 2;
   F.halfL = (kantH(F, kn) - kantV(F, kn)) / 2;
@@ -309,7 +326,8 @@ export function laegLaeber(L, x, s, ud) {
     nk = null,
     ny = 0,
     ngu = 0,
-    nv = 0;
+    nv = 0,
+    mk = null; // afsættet yderst på en klods, når (x, s) ligger uden for det
   for (let i = 0; i < L.length; i++) {
     const F = L[i];
     if (x < F.xmin || x > F.xmax || s < F.smin || s > F.smax) continue;
@@ -323,6 +341,15 @@ export function laegLaeber(L, x, s, ud) {
       j = Math.min(Math.floor(f), F.Y.length - 2),
       gu = (F.Y[j + 1] - F.Y[j]) / DU,
       Y = F.Y[j] + (F.Y[j + 1] - F.Y[j]) * (f - j);
+    if (e > 0 && F.mur?.[v < 0 ? 0 : 1]) {
+      if (!mk || e < mk._me) {
+        mk = F;
+        F._me = e;
+        F._mY = Y;
+        F._mg = gu;
+      }
+      continue;
+    }
     let y = Y,
       gv = 0;
     if (e > 0) {
@@ -348,6 +375,7 @@ export function laegLaeber(L, x, s, ud) {
       nv = v;
     }
   }
+  if (mk && naer > 0) return klodsside(mk, ud);
   if (!nk) return;
   if (naer <= 0) {
     ud.h = top;
@@ -357,12 +385,13 @@ export function laegLaeber(L, x, s, ud) {
     ud.ramp = true;
   } else if (ud.h > ny && ud.gr === nk.gr) {
     // Skrænten op til bordet ved siden af: en blød S-kurve med samme bredde hele vejen op. Så er der ingen kant på skrå, man kan komme til at flyve ud over.
-    if (naer < SKRAENT) {
-      const t = naer / SKRAENT,
+    const B = nk.skraent ?? SKRAENT;
+    if (naer < B) {
+      const t = naer / B,
         S = t * t * (3 - 2 * t),
         D = ud.h - ny,
         c = ny + D * S,
-        g = ((D * 6 * t * (1 - t)) / SKRAENT) * Math.sign(nv);
+        g = ((D * 6 * t * (1 - t)) / B) * Math.sign(nv);
       if (c > top) {
         ud.h = c;
         ud.gx = lerp(ngu * nk.n, ud.gx, S) + g * nk.c;
@@ -383,6 +412,89 @@ export function laegLaeber(L, x, s, ud) {
 }
 /** Så bred er skrænten fra en bane op til bordet ved siden af, i meter. */
 export const SKRAENT = 7;
+
+/** Bordets højde ved u. Opad fortsætter det i samme plan, også hen over afsættene. */
+function daek(F, u) {
+  if (u <= 0) {
+    F._dg = -F.fald;
+    return F.Y[0] - F.fald * u;
+  }
+  const f = u / DU,
+    i = Math.min(Math.floor(f), F.Y.length - 2),
+    d = F.Y[i + 1] - F.Y[i];
+  F._dg = d / DU;
+  return F.Y[i] + d * (f - i);
+}
+/**
+ * Kobler et afsæt til den klods, det er skåret i. `yderst` = [venstre, højre]: er der ingen anden bane på den side, når afsættet helt ud til væggen.
+ * bakke(x, s) er bakken uden former.
+ */
+export function kobl(k, F, yderst, bakke) {
+  const dx = k.x0 - F.x0,
+    ds = k.s0 - F.s0,
+    du = dx * F.n + ds * F.c, // u på bordet = u på afsættet + du
+    dv = dx * F.c - ds * F.n;
+  k.skraent = 1; // bag kanten på naboen er bordet skåret skarpt ned til banen
+  // e0: så langt uden for bordets kant ligger afsættets. Er afsættet smallere, er tallet negativt
+  k.mur = yderst.map((ja, h) =>
+    ja ? { F, du, e0: h ? k.b0 + dv - F.b0 : F.a0 - dv - k.a0, sd: h ? F.vr : F.vl } : null,
+  );
+  k.mur.forEach((m, h) => {
+    if (!m) return;
+    for (let u = 0; u <= k.L; u += 0.5) {
+      const [x, s] = sted(k, u, h ? k.b0 : k.a0);
+      k.ud = Math.max(k.ud, F.er / 2 - m.e0 + (daek(F, u + du) + fod(F) - bakke(x, s)) / m.sd + 0.3);
+    }
+  });
+  kasse(k, k.ud);
+}
+/** Så langt ud over afsættets kant når dets flade ved u, før klodsens væg skærer den af. h = 0 venstre, 1 højre. */
+export function murKant(k, h, u) {
+  const m = k.mur[h],
+    f = Math.min(k.Y.length - 1.001, u / DU),
+    i = Math.floor(f);
+  return Math.max(0, m.F.er / 2 - m.e0 + (daek(m.F, u + m.du) - k.Y[i] - (k.Y[i + 1] - k.Y[i]) * (f - i)) / m.sd);
+}
+/** Uden for det yderste afsæt på en klods: dets egen flade, til væggen skærer den af, og derefter væggen ned til jorden. */
+function klodsside(k, ud) {
+  const h = k._v < 0 ? 0 : 1,
+    m = k.mur[h],
+    F = m.F,
+    e = k._me + m.e0,
+    egen = ud.F === F, // ligger bordet også her, tæller kun jorden under det
+    j = egen ? ud.h0 : ud.h,
+    jx = egen ? ud.gx0 : ud.gx,
+    js = egen ? ud.gs0 : ud.gs,
+    W = daek(F, k._u + m.du) - m.sd * (e - F.er / 2),
+    // foden er den samme bløde overgang som på bordets egen side
+    t = clamp(e / 0.7, 0, 1),
+    kb = fod(F) * t * t * (3 - 2 * t),
+    d = W - j;
+  let y = Math.max(W, j),
+    a = d > 0 ? 1 : 0,
+    kv = 0;
+  if (Math.abs(d) < kb) {
+    const q = (kb - Math.abs(d)) / kb;
+    y += q * q * kb * 0.25;
+    a = d > 0 ? 1 - q / 2 : q / 2;
+    kv = ((fod(F) * 6 * t * (1 - t)) / 0.7) * ((q * q) / 4 + (q * Math.abs(d)) / (2 * kb)) * (h ? 1 : -1);
+  }
+  if (k._mY <= y) {
+    const oppe = k._mY > j;
+    ud.h = oppe ? k._mY : j;
+    ud.gx = oppe ? k._mg * k.n : jx;
+    ud.gs = oppe ? k._mg * k.c : js;
+    if (oppe) {
+      ud.k = k;
+      ud.ramp = true;
+    }
+    return;
+  }
+  const gv = h ? -m.sd : m.sd;
+  ud.h = y;
+  ud.gx = lerp(jx, F._dg * k.n + gv * k.c, a) + kv * k.c;
+  ud.gs = lerp(js, F._dg * k.c - gv * k.n, a) - kv * k.n;
+}
 
 /** Hvor langt er (x, s) fra afsættets bane, og hvor højt er afsættet dér? null uden for det. */
 export function afstand(F, x, s) {
@@ -453,11 +565,11 @@ export function laeg(F, h, y) {
     // nede ad landingen snævrer den langsomt ind, så der ikke bliver en lille ryg langs kanten
     const W = F.type === 'bord' ? 0.7 + 5.3 * smooth(F.kn, F.kn + 12, F._u) : 0.7,
       t = Math.min(1, F._e / W),
-      k1 = F.vl > 2 || F.vr > 2 ? K_VAEG : 1.1;
+      k1 = fod(F);
     dk = ((k1 - k) * 6 * t * (1 - t)) / W;
     k = lerp(k, k1, t * t * (3 - 2 * t));
   }
-  if (F._u - F.op0 < 3) k *= Math.max(0, F._u - F.op0) / 3;
+  if (F._u - F.op0 < 3 && !F.klods) k *= Math.max(0, F._u - F.op0) / 3;
   const d = y - h;
   F._kv = 0;
   if (d >= k || k < 1e-3) {

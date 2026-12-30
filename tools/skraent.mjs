@@ -1,8 +1,8 @@
 // Hvor dybt er hvert afsæt skåret ned i sit bord, og hvor bred er skrænten op til bordet?  node tools/skraent.mjs
-import { PARK } from '../src/core/baner.js';
+import { LILLE } from '../src/core/baner.js';
 import { Terrain } from '../src/core/terrain.js';
 import { sted } from '../src/core/former.js';
-const T = new Terrain(PARK);
+const T = new Terrain(LILLE);
 for (const k of T.laeber) {
   const r = [];
   for (const d of [-1, 1]) {

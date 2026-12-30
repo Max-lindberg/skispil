@@ -24,7 +24,8 @@ const rod = fileURLToPath(new URL('..', import.meta.url)),
     ['Lyd', ['tests/lyd.mjs']],
     ['Læk ved skift af tøj, udstyr og lys', ['tests/laek.mjs']],
     ['Presset maskine', ['tests/presset.mjs', 'nat']],
-    ['Den nye park i Chrome', ['tests/park.mjs', '--bygget']],
+    ['Kortet i Chrome', ['tests/kort.mjs']],
+    ['Den lille park i Chrome', ['tests/park.mjs', '--bygget']],
     ['Spillet i Chrome', ['tests/spil.mjs', '--bygget', ...ski]],
   ];
 let fejl = 0;

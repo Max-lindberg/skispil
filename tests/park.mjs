@@ -1,4 +1,4 @@
-// Den nye park i det rigtige spil: hele linjen uden styring, knuckle hucks, muren, de lange rør og det store hop, og farten i alle fire slags lys.
+// Den lille park i det rigtige spil: hele linjen uden styring, knuckle hucks, muren, de lange rør og det store hop, og farten i alle fire slags lys.
 // node tests/park.mjs [--bygget] [--kun=linje,huck,mur,roer,big,fps] [--ud=mappe]
 import { mkdirSync, readFileSync } from 'node:fs';
 import { open } from './web.mjs';
@@ -10,7 +10,7 @@ mkdirSync(ud, { recursive: true });
 const { page, log, close } = await open({
   w: 2560,
   h: 1440,
-  bane: 'egen',
+  bane: 'claw',
   url: process.argv.includes('--bygget') ? new URL('../dist/index.html', import.meta.url).href : undefined,
 });
 page.setDefaultTimeout(300000);
