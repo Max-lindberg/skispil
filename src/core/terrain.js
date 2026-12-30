@@ -56,6 +56,23 @@ export const KICKERS = {
     landLen: 55,
     landWidth: 24,
   },
+  // 10 m længere bord end XXL. Afsættet er fladere, for med 30° bliver blokken så bred, at den rager op over XXL's landing.
+  // Dækket hælder mindre end bakken under det, så knækket står højt nok til en lang landing (NOTER.md)
+  XXXL: {
+    navn: 'XXXL',
+    angle: 27,
+    radius: 40,
+    straight: 4.2,
+    width: 14,
+    gap: 35,
+    drop: 1.2,
+    deck: 9,
+    land: 40,
+    landLen: 70,
+    landWidth: 20,
+    sideL: 1.6, // stejlere sider end de andre (58°), så XXL's landing er urørt, og der er en vej udenom til venstre
+    efter: 9, // farthjælpen sigter 9 m ned ad landingen. Med 4 som på de andre landede han kun 3-4 m efter knækket, for opkørslen bremser mere, end hjælpen regner med
+  },
 };
 
 export const RAIL_SHAPES = {
@@ -109,6 +126,7 @@ export const DEFAULT_MAP = {
     { navn: 'Medium', x: 12, s: 10, v: 3 },
     { navn: 'Large', x: 12, s: 78, v: 13.5 },
     { navn: 'XXL', x: 12, s: 192, v: 18.5 },
+    { navn: 'XXXL', x: -15, s: 192, v: 18.5 },
     { navn: 'Rails', x: -16, s: 16 },
     { navn: 'Carving', x: -33, s: 8, v: 3 },
     { navn: 'Powder', x: -60, s: 64, v: 8 },
@@ -117,6 +135,7 @@ export const DEFAULT_MAP = {
     { type: 'kicker', size: 'M', x: 12, s: 46, yaw: 0 },
     { type: 'kicker', size: 'L', x: 12, s: 132, yaw: 0 },
     { type: 'kicker', size: 'XXL', x: 12, s: 268, yaw: 0 },
+    { type: 'kicker', size: 'XXXL', x: -15, s: 276, yaw: 0 }, // ved siden af XXL, så knækket står lige over den stejleste del af bakken
     { type: 'rail', shape: 'flat', profile: 'box', w: 0.42, len: 7, h: 0.42, x: -8, s: 44, yaw: 0, ramp: true },
     { type: 'rail', shape: 'flat', profile: 'tube', w: 0.11, len: 8, h: 0.5, x: -16, s: 44, yaw: 0, ramp: true },
     {
@@ -683,7 +702,7 @@ export class Terrain {
       halfW: P.width / 2,
       halfL: P.landWidth / 2,
       sideR: 1.7,
-      sideL: 0.75,
+      sideL: P.sideL ?? 0.75, // hvor stejle siderne på bordet og landingen bliver (1 = 45°)
       kind: 'kicker',
     };
     k.knuckle = L + P.gap;
@@ -1096,7 +1115,7 @@ const _g = { h: 0, gx: 0, gs: 0, k: null, ramp: false, gr: null, F: null, h0: 0,
 function kantfart(T, k) {
   const { x, y, z } = k.lip,
     th = Math.atan((T.height(x - k.n * 0.05, z + k.c * 0.05) - T.height(x - k.n * 0.4, z + k.c * 0.4)) / 0.35),
-    maal = k.knuckle + (k.o.efter ?? (k.type && !k.o.midt ? 8 : 4)); // de gamle hop og dem med et rør bag sig er afstemt til en landing lige efter knækket
+    maal = k.knuckle + (k.o.efter ?? k.P.efter ?? (k.type && !k.o.midt ? 8 : 4)); // de gamle hop og dem med et rør bag sig er afstemt til en landing lige efter knækket
   let a = 3,
     b = 35;
   for (let i = 0; i < 9; i++) {

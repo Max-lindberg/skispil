@@ -7,7 +7,7 @@ let ok = 0,
   n = 0;
 for (const sp of sim.terrain.map.spawns)
   for (const inp of [{}, { crouch: 1 }]) {
-    if (inp.crouch && !['Medium', 'Large', 'XXL'].includes(sp.navn)) continue;
+    if (inp.crouch && !['Medium', 'Large', 'XXL', 'XXXL'].includes(sp.navn)) continue;
     sim.respawn(sp);
     let last = null;
     const S = [],
@@ -26,9 +26,9 @@ for (const sp of sim.terrain.map.spawns)
       l = ev
         .filter((e) => e.type === 'land' && e.trick.air > 0.25)
         .map((e) => {
-          const k = sim.terrain.kickers.reduce((a, b) =>
-            Math.abs(b.s0 + b.L + b.P.gap + e.trick.z) < Math.abs(a.s0 + a.L + a.P.gap + e.trick.z) ? b : a,
-          );
+          // nærmeste knæk, også på tværs: XXL og XXXL står side om side
+          const d = (k) => Math.abs(k.s0 + k.L + k.P.gap + e.trick.z) + Math.abs(k.x0 - e.trick.x),
+            k = sim.terrain.kickers.reduce((a, b) => (d(b) < d(a) ? b : a));
           return `${k.P.navn}: ${f(e.trick.air, 1)} s, ${f(-e.trick.z - k.s0 - k.L - k.P.gap, 1)} m fra knækket, kval ${f(e.trick.quality)}`;
         });
     n++;

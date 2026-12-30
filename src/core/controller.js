@@ -994,19 +994,35 @@ export class Controller {
       }
     }
     if (bd > 1e8) {
-      // de gamle hop er blokke med stejle sider: kører han forbi ved siden af, holder han selv fri af dem i god tid
+      // De gamle hop er blokke med stejle sider: kører han forbi ved siden af, holder han selv fri af dem i god tid.
+      // Er han på vej op ad ét hop, bliver han dér, selv om han også er ud for siden af et andet, der står ved siden af
+      const Q = [];
       for (const k of T.kickers) {
         if (!k.fri) continue;
         const dx = p.x - k.x0,
           ds = -p.z - k.s0,
-          u = dx * k.n + ds * k.c,
-          lat = dx * k.c - ds * k.n,
+          u = dx * k.n + ds * k.c;
+        if (u >= -48 && u <= k.end) Q.push({ k, u, lat: dx * k.c - ds * k.n });
+      }
+      const paa = Q.some((q) => q.u < q.k.L && Math.abs(q.lat) < q.k.halfW + 4);
+      for (const q of paa ? [] : Q) {
+        const { k, u, lat } = q,
           a = Math.abs(lat);
-        if (u < -48 || u > k.end || a < k.halfW + 4 || a > k.fri + 1) continue;
+        if (a < k.halfW + 4 || a > k.fri + 3) continue; // lidt forbi målet, så han også bliver rettet op dér og ikke fortsætter skævt ud mod kanten
+        let g = Math.sign(lat) * (k.fri + 2 - a),
+          K = q;
+        // Står der en anden blok dér, hvor vejen udenom fører hen, så op ad det af de to hop, han er nærmest. Er begge kanter for tæt på, kører han ligeud
+        const x = p.x + k.c * g,
+          s = -p.z - k.n * g;
+        if (Q.some((j) => j !== q && Math.abs((x - j.k.x0) * j.k.c - (s - j.k.s0) * j.k.n) < j.k.fri + 1)) {
+          K = Q.filter((j) => j.u < j.k.L - 8).sort((i, j) => Math.abs(i.lat) - Math.abs(j.lat))[0];
+          if (!K) break;
+          g = -K.lat;
+        }
         bd = 0;
-        goal = Math.sign(lat) * (k.fri + 2 - a);
-        dist = Math.max(20, k.L - u);
-        yaw = k.yaw;
+        goal = g;
+        dist = Math.max(20, K.k.L - K.u);
+        yaw = K.k.yaw;
         slut = 99;
         break;
       }

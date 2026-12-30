@@ -1649,7 +1649,7 @@ export class World {
     a.castShadow = b.castShadow = true;
     G.add(a, b);
     // banner ved hvert hop
-    const names = { S: 'SMALL', M: 'MEDIUM', L: 'LARGE', XXL: 'XXL' };
+    const names = { S: 'SMALL', M: 'MEDIUM', L: 'LARGE', XXL: 'XXL', XXXL: 'XXXL' };
     this.flags = [];
     for (const k of T.kickers) {
       if (k.type) continue;
@@ -1660,7 +1660,7 @@ export class World {
           x = k.x0 + k.n * u + k.c * v,
           z = -(k.s0 + k.c * u - k.n * v),
           y = T.height(x, z, true),
-          h = size === 'XXL' ? 5 : size === 'L' ? 4 : 3.2,
+          h = size === 'XXXL' ? 6 : size === 'XXL' ? 5 : size === 'L' ? 4 : 3.2,
           g = new Group();
         const p = new Mesh(new CylinderGeometry(0.03, 0.04, h, 8), dark);
         p.position.y = h / 2;

@@ -2,7 +2,7 @@ import { BOARDS, SKIS, defaults } from './core/config.js';
 import { loadJolt } from './core/jolt.js';
 import { defaultRider } from './core/sim.js';
 import { laes } from './core/maerke.js';
-import { PARK } from './core/baner.js';
+import { CLASSIC, PARK } from './core/baner.js';
 import { Andre } from './andre.js';
 import { DEFAULT_MAP } from './core/terrain.js';
 import { Sound } from './audio.js';
@@ -129,12 +129,21 @@ const store = {
     d.maerker = laes(d.maerker);
     try {
       d.map = d.map ? checkMap(d.map) : structuredClone(PARK);
+      // Den første park har fået XXXL. En bane, der er gemt fra før, sammenlignes også med udgaven uden hoppet
+      const udenXXXL = (m) => ({
+          ...m,
+          spawns: m.spawns.filter((q) => q.navn !== 'XXXL'),
+          objects: m.objects.filter((o) => o.size !== 'XXXL'),
+        }),
+        som = (a, ...B) => B.some((b) => JSON.stringify(a) === JSON.stringify(checkMap(b)));
       // Standardbanen hed før det samme som gemmenøglen. Er den gemt uden ændringer, følger den med til det nye navn. En ombygget bane beholder sit.
       if (
         d.map.name.toLowerCase() === KEY.slice(0, -2) &&
-        JSON.stringify({ ...d.map, name: DEFAULT_MAP.name }) === JSON.stringify(checkMap(DEFAULT_MAP))
+        som({ ...d.map, name: DEFAULT_MAP.name }, DEFAULT_MAP, udenXXXL(DEFAULT_MAP))
       )
         d.map = structuredClone(PARK);
+      // Er Crab Park Classic gemt, som den var før, kommer hoppet med
+      else if (som(d.map, udenXXXL(CLASSIC))) d.map = structuredClone(CLASSIC);
     } catch {
       d.map = structuredClone(PARK);
     }
