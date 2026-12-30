@@ -39,19 +39,17 @@ if (klar) {
   for (const [i, navn] of steder.entries()) {
     const r = await page.evaluate(
       ({ navn, billede }) => {
-        const g = window.game,
-          post = g.post,
-          tegn = post.render;
+        const g = window.game;
         g.respawn(g.map.spawns.find((s) => s.navn === navn));
         const fra = -g.sim.rider.com.z,
           m = () => -g.sim.rider.com.z - fra;
         let n = 0;
-        post.render = () => {}; // fysikken regnes hele vejen, men kun det sidste billede tegnes
+        g.draw = () => {}; // fysikken regnes hele vejen, men kun det sidste billede tegnes. Uden grafikkort tog alene sporene i sneen 25 sekunder pr. sted
         try {
           // fra Top begynder han i stilstand, så dér tager de første 40 meter længere tid
           while (n < 900 && m() < 40 && !g.sim.ctrl.crashed) (window.step(1 / 60), n++);
         } finally {
-          post.render = tegn;
+          delete g.draw;
         }
         if (billede) window.step(1 / 60);
         return { m: m(), sek: n / 60, styrt: g.sim.ctrl.crashed };
