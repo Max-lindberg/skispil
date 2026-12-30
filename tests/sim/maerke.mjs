@@ -1,13 +1,15 @@
 // Mærket (↓ og ↑): kører han med den valgte fart fra første øjeblik, står han roligt og i balance, og bliver han stående uden styring?
 // node tests/sim/maerke.mjs ski 9.81            starten på 12 steder ved 7 farter. Tilføj «v» for at se alle linjer, og en del af et steds navn for kun at prøve det
-// node tests/sim/maerke.mjs ski gemt            tallene bag: trin, loft, gemte mærker, ødelagte værdier og en bane, der er bygget om
+// node tests/sim/maerke.mjs ski 9.81 switch     det samme med halerne forrest. Han skal blive ved med at køre switch, til han letter
+// node tests/sim/maerke.mjs ski gemt            tallene bag: trin, loft, gemte mærker, ødelagte værdier, switch og en bane, der er bygget om
 import { Vector3 } from 'three';
 import { DEFAULT_MAP, ballistic } from '../../src/core/terrain.js';
 import { bakke, f, newSim, run } from './lib.mjs';
 
 const [, , gear = 'ski', del = '9.81', ...rest] = process.argv,
   vis = rest.includes('v'),
-  kun = rest.find((a) => a !== 'v'),
+  sw = rest.includes('switch'),
+  kun = rest.find((a) => a !== 'v' && a !== 'switch'),
   M = await import('../../src/core/maerke.js').catch(() => null),
   LOFT = M?.LOFT ?? 120;
 let ok = 0,
@@ -43,11 +45,14 @@ function starter(G) {
 }
 
 const RO = 0.35, // sekunder, hvor starten skal være rolig
+  RET = 60, // grader. Så langt må skiene højst pege fra farten i den rolige start. Fra stilstand på tværs af en stejl bakke glider han først skråt ned, også forlæns (op til ca. 40 grader over 1,2 m/s), og 90 er på tværs
   HOLDT = { brake: 1, lean: 0.6, tx: 1, ty: -1, crouch: 1 },
   S1 = {},
   S2 = {},
   F = new Vector3(),
-  W = new Vector3();
+  W = new Vector3(),
+  U = new Vector3(),
+  Q = new Vector3();
 
 /** Måler fra det øjeblik, den laves: farten 0,1 s efter og roen de første 0,35 s. `foelg` kaldes efter hvert fysikskridt. */
 function maaler({ rider: r, ctrl: c, terrain: T }, G) {
@@ -85,15 +90,40 @@ function maaler({ rider: r, ctrl: c, terrain: T }, G) {
   return m;
 }
 
+/**
+ * Kører han den vej, mærket siger: med snuderne forrest, eller halerne i switch? Det gælder, til han letter første gang, og kun mens han kører mærkets vej.
+ * Fra stilstand på vej op ad et hop glider han baglæns ned, og så vender det med rette.
+ */
+function vender({ rider: r, ctrl: c }, yaw) {
+  const a = (yaw * Math.PI) / 180,
+    skal = sw ? -1 : 1,
+    q = { ret: 0, forkert: 0, luft: false };
+  q.foelg = (t) => {
+    if (!c.grounded && c.airT > 0.15) q.luft = true;
+    if (q.luft || !c.grounded || t <= 0) return;
+    U.copy(r.vcom).addScaledVector(c.n, -r.vcom.dot(c.n));
+    const v = U.length();
+    if (v < 1.2 || U.x * Math.sin(a) - U.z * Math.cos(a) <= 0) return; // under 1,2 m/s læser styringen heller ikke retningen
+    if (c.sw !== skal) q.forkert++;
+    if (t > RO) return;
+    Q.copy(c.skiF).addScaledVector(c.n, -c.skiF.dot(c.n)).normalize();
+    q.ret = Math.max(q.ret, Math.acos(Math.max(-1, Math.min(1, (skal * Q.dot(U)) / v))) * 57.3);
+  };
+  q.tekst = () =>
+    `${sw ? 'halerne' : 'snuderne'} forrest${q.forkert ? `, men vendt i ${f(q.forkert / 480, 2)} s` : ''}, skiene højst ${f(q.ret, 0)} grader fra farten`;
+  return q;
+}
+
 function start(sim, navn, x, s, yaw, k, v, G) {
   run(sim, 0.1, () => HOLDT); // man trykker ofte △, mens man stadig holder på knapperne fra forsøget før
-  sim.respawn({ navn: 'Marker', x, s, yaw, v: v / 3.6, fart: v / 3.6 });
+  sim.respawn({ navn: 'Marker', x, s, yaw, v: v / 3.6, fart: v / 3.6, sw });
   const t0 = sim.time,
     m = maaler(sim, G),
+    vej = vender(sim, yaw),
     cr = run(sim, 3, () => ({}), {
       every: 1 / 480,
       stop: (q, t, e) => e.some((z) => z.type === 'crash'),
-      each: (q, t) => m.foelg(t),
+      each: (q, t) => (m.foelg(t), vej.foelg(t)),
     }).find((e) => e.type === 'crash'),
     tid = sim.time - t0,
     h = k ? fald(sim, x, s, k, v / 3.6, G) : 0;
@@ -111,17 +141,20 @@ function start(sim, navn, x, s, yaw, k, v, G) {
       m.vip <= Math.max(0.8, K.vip + 0.3) &&
       m.err <= Math.max(20, K.err + 5);
   }
-  const fejl = [!(fart && Math.abs(m.v - v) < 0.5) && 'farten', !rolig && 'uro', cr && h <= 1.5 && 'styrt'].filter(
-    Boolean,
-  );
+  const fejl = [
+    !(fart && Math.abs(m.v - v) < 0.5) && 'farten',
+    !rolig && 'uro',
+    cr && h <= 1.5 && 'styrt',
+    (vej.forkert || vej.ret > RET) && 'vendt',
+  ].filter(Boolean);
   say(
     !fejl.length,
-    `${navn}, ${v} km/t`,
-    `viser ${f(m.v, 1)}, ${m.tekst()}, ${f(m.fra)} g fra bakkens eget${K ? ` | én, der kommer kørende: ${K.tekst()}` : ''}${k ? ` | hoppet svarer til et fald på ${f(h, 1)} m` : ''}${cr ? ` | faldt (${cr.why}) efter ${f(tid, 1)} s` : ''}${fejl.length ? ` <- ${fejl.join(', ')}` : ''}`,
+    `${navn}, ${v} km/t${sw ? ', switch' : ''}`,
+    `viser ${f(m.v, 1)}, ${m.tekst()}, ${f(m.fra)} g fra bakkens eget, ${vej.tekst()}${K ? ` | én, der kommer kørende: ${K.tekst()}` : ''}${k ? ` | hoppet svarer til et fald på ${f(h, 1)} m` : ''}${cr ? ` | faldt (${cr.why}) efter ${f(tid, 1)} s` : ''}${fejl.length ? ` <- ${fejl.join(', ')}` : ''}`,
   );
 }
 
-/** Kontrollen: én, der starter 10 m længere oppe og kommer kørende til stedet med samme fart og retning. Svarer null, hvis det ikke kan lade sig gøre (fra stilstand kommer ingen kørende). */
+/** Kontrollen: én, der starter 10 m længere oppe og kommer kørende til stedet med samme fart, retning og stilling (forlæns eller switch). Svarer null, hvis det ikke kan lade sig gøre (fra stilstand kommer ingen kørende). */
 function koerende(sim, x, s, yaw, v, G) {
   const { ctrl: c, rider: r } = sim,
     a = (yaw * Math.PI) / 180,
@@ -139,6 +172,7 @@ function koerende(sim, x, s, yaw, v, G) {
       yaw: y0,
       v: v0 / 3.6,
       fart: v0 / 3.6,
+      sw,
     });
     let m = null,
       t0 = 0,
@@ -239,6 +273,61 @@ function gemt() {
     `${f(kmt(), 1)} km/t ved x ${f(sim.rider.feet.x, 1)}, s ${f(-sim.rider.feet.z, 1)} (sat ved ${f(eget.x, 1)}, ${f(eget.s, 1)})`,
   );
 
+  // switch: sat, mens han kører switch, starter han switch derfra, også efter genindlæsning. Et mærke fra før switch, eller slået fra i menuen, starter forlæns
+  const stilling = () => {
+      const c = sim.ctrl,
+        d = Q.copy(c.skiF).addScaledVector(c.n, -c.skiF.dot(c.n)).normalize().dot(c.travel);
+      return c.sw < 0 && d < -0.9 ? 'switch' : c.sw > 0 && d > 0.9 ? 'forlæns' : `skævt (${f(d)})`;
+    },
+    fra = (sp) => {
+      sim.respawn(sp);
+      const v = kmt();
+      run(sim, 0.5);
+      return { v, s: stilling() };
+    };
+  sim.respawn({ navn: 'p', x: -33, s: 212, yaw: 180, v: -10 }); // vendt op ad bakken med farten nedad, som én, der er landet switch
+  run(sim, 1);
+  const koert = stilling(),
+    sm = nyt(sim),
+    smGemt = laes(JSON.parse(JSON.stringify([sm])))[0],
+    gl = laes([{ ...sm, sw: undefined }])[0],
+    sv = [fra(sm), fra(smGemt), fra(gl), fra({ ...sm, sw: false })];
+  say(
+    koert === 'switch' &&
+      sm.sw === true &&
+      smGemt?.sw === true &&
+      gl?.sw === false &&
+      sv.map((q) => q.s).join() === 'switch,switch,forlæns,forlæns' &&
+      sv.every((q) => Math.abs(q.v - sm.fart * 3.6) < 0.5),
+    'mærket husker switch',
+    `kørte ${koert} ved ${f(sm.fart * 3.6, 1)} km/t. Derfra: ${sv[0].s}, efter genindlæsning ${sv[1].s}, et gammelt mærke ${sv[2].s}, slået fra ${sv[3].s}, med ${sv.map((q) => f(q.v, 1)).join(', ')} km/t`,
+  );
+  // et hop fra et mærke i switch hedder Switch, og fra det samme mærke forlæns gør det ikke
+  const md = sim.terrain.kickers.find((q) => q.P.navn === 'Medium');
+  sim.respawn(DEFAULT_MAP.spawns.find((q) => q.navn === 'Medium'));
+  run(sim, 20, () => ({}), {
+    stop: (q) => (q.rider.feet.x - md.x0) * md.n + (-q.rider.feet.z - md.s0) * md.c >= -15,
+  });
+  const hm = nyt(sim),
+    svaev = (sw) => {
+      sim.respawn({ ...hm, sw });
+      let l = null;
+      const ev = run(sim, 10, () => ({}), {
+          stop: (q, t, e) =>
+            e.some((z) => z.type === 'crash') ||
+            (!!(l ??= e.find((z) => z.type === 'land' && z.trick.air > 0.6)) && q.ctrl.landT > 1.2),
+        }),
+        cr = ev.find((z) => z.type === 'crash');
+      return { navn: l?.trick.text ?? 'lettede aldrig', cr, s: stilling() };
+    },
+    hs = svaev(true),
+    hf = svaev(false);
+  say(
+    hs.navn === 'Switch' && hf.navn === 'Straight air' && !hs.cr && !hf.cr && hs.s === 'switch' && hf.s === 'forlæns',
+    'et hop fra mærket',
+    `15 m før Medium ved ${f(hm.fart * 3.6, 0)} km/t. Switch: «${hs.navn}», kører ${hs.s} bagefter${hs.cr ? `, faldt (${hs.cr.why})` : ''}. Forlæns: «${hf.navn}», kører ${hf.s}${hf.cr ? `, faldt (${hf.cr.why})` : ''}`,
+  );
+
   // ødelagte værdier må aldrig vælte spillet
   const skidt = [undefined, null, 'x', 7, true, [], {}, NaN, Infinity, -1e9, 1e300, '12', [1], { a: 1 }],
     lister = [
@@ -322,5 +411,5 @@ function underSneen(sim) {
 if (del === 'gemt') gemt();
 else starter(+del);
 console.log(
-  `${gear} ${del === 'gemt' ? 'gemte mærker' : `tyngde ${del}`}: ${ok}/${n}${bremset ? `. Ved ${bremset} af dem bremser luft og sne med over 1 km/t på 0,1 s, og mindst lige så meget for én, der kommer kørende` : ''}`,
+  `${gear} ${del === 'gemt' ? 'gemte mærker' : `tyngde ${del}${sw ? ', switch' : ''}`}: ${ok}/${n}${bremset ? `. Ved ${bremset} af dem bremser luft og sne med over 1 km/t på 0,1 s, og mindst lige så meget for én, der kommer kørende` : ''}`,
 );

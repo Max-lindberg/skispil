@@ -1025,7 +1025,7 @@ export class UI {
         ...r('Compress your legs. Release to pop', [N.l1, N.cross], ['Space']),
         ...r('Brake', [N.circle, N.r1], ['Shift']),
         ...r('Try again', [N.triangle], ['R']),
-        ...r('Set marker', [N.down], ['M']),
+        ...r('Set marker. It remembers if you ride switch', [N.down], ['M']),
         ...r('Go to marker', [N.up], ['B']),
         ...r('Adjust the speed from the marker', [`Hold ${N.down}`, N.left, N.right], ['Hold M', '←', '→']),
         ...r('Map: pick where to drop in', [N.touch], ['Tab']),

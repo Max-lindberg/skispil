@@ -369,7 +369,9 @@ export class Controller {
         const d = _t.dot(this.travel);
         if (Math.abs(d) > 0.35) this.sw = Math.sign(d);
         // Lige efter en start fra mærket skifter retningen blødt fra skienes til fartens. På tværs af bakken er der op til 90 grader imellem, og et spring vælter ham ved lav tyngde.
-        if (this.glider !== undefined) this.travel.lerp(_t.multiplyScalar(this.sw), smooth(3, 1.2, sp)).normalize();
+        // `_t` skal blive ved at være skienes retning, for den er næsen nedenfor. Vendt om i switch fik anklerne at vide, at han kørte forlæns
+        if (this.glider !== undefined)
+          this.travel.lerp(_t2.copy(_t).multiplyScalar(this.sw), smooth(3, 1.2, sp)).normalize();
       }
     } else if ((this.brakeIn ?? 0) > 0.2 && this.grounded && !this.onRail && n.y < 0.9995) {
       // Næsten stille med bremsen holdt: regn stadig ned ad bakke som køreretningen, så kanten bliver ved med at holde.

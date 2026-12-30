@@ -478,7 +478,10 @@ async function igenEfter(raa) {
     window.kryds('up');
     trin(1);
     window.kryds();
-    return { m, maaler: maaler(), kmt: kmt(), fra: fra(m) };
+    const o = { m, maaler: maaler(), kmt: kmt(), fra: fra(m) };
+    trin(30);
+    o.sw = g.sim.ctrl.sw; // -1: han kører switch
+    return o;
   });
 }
 async function maerket(n, raa) {
@@ -708,14 +711,20 @@ async function maerket(n, raa) {
     kryds();
     trin(2);
     o.loeb = kmt();
-    o.knap = find(tekst('Back to'), 'down', 'right', 'right', 'left');
+    o.knap = find(tekst('Back to'), 'down', 'down', 'right', 'right', 'left');
     o.knapTxt = D().textContent;
     ok();
     o.sat = kmt() === Math.round(g.mark.sat * 3.6);
     o.skjult = [...document.querySelectorAll('.menu button')].find((e) => e.textContent.startsWith('Back to'))?.hidden;
-    find(slid, 'up', 'up');
+    find(slid, 'up', 'up', 'up');
     for (let i = 0; i < 60 && kmt() !== 64; i++) tryk(kmt() < 64 ? 'right' : 'left');
     o.igen64 = kmt();
+    // under farten: Start switch. ✕ slår det til, og så starter han med halerne forrest
+    o.swKnap = find(tekst('Start switch'), 'down');
+    o.swFoer = D().textContent;
+    ok();
+    o.swEfter = D().textContent;
+    o.swMaerke = g.mark.sw;
     o.koer = find(tekst('Ride from the marker'), 'down', 'left', 'left');
     knap('cross', 1);
     trin(1);
@@ -723,7 +732,10 @@ async function maerket(n, raa) {
     trin(1);
     o.lukket = !window.ui.menu;
     o.maaler = maaler();
-    trin(5);
+    trin(30);
+    const c = g.sim.ctrl;
+    o.retning = c.skiF.clone().addScaledVector(c.n, -c.skiF.dot(c.n)).normalize().dot(c.travel); // -1: halerne forrest
+    o.koererSw = c.sw;
     return o;
   });
   say(
@@ -742,10 +754,21 @@ async function maerket(n, raa) {
       Math.abs(m.maaler - 64) <= 1,
     `64 → ${m.tekst} → ${m.ned} → (holdt nede) ${m.loeb}, "${m.knapTxt}" virker, og "Kør fra mærket" starter med ${m.maaler}`,
   );
+  say(
+    `${n}: Start switch i menuen`,
+    m.swKnap &&
+      m.swFoer === 'Start switch: off' &&
+      m.swEfter === 'Start switch: on' &&
+      m.swMaerke === true &&
+      m.koererSw === -1 &&
+      m.retning < -0.9,
+    `"${m.swFoer}" → ✕ → "${m.swEfter}", og fra mærket kører han ${m.koererSw === -1 ? 'switch' : 'forlæns'} (skiene mod farten ${m.retning?.toFixed(2)})`,
+  );
   await page.waitForTimeout(400);
   const foer = await ev(() => ({
       ...window.game.mark,
       gemt: JSON.parse(localStorage['tordenparken-1']).maerker[0].fart * 3.6,
+      gemtSw: JSON.parse(localStorage['tordenparken-1']).maerker[0].sw,
     })),
     e = await igenEfter(raa);
   say(
@@ -754,8 +777,11 @@ async function maerket(n, raa) {
       e.maaler === 64 &&
       e.fra < 1 &&
       Math.abs(e.m.x - foer.x) < 0.01 &&
-      Math.abs(e.m.s - foer.s) < 0.01,
-    e.m ? `↑ giver ${e.maaler} km/h, ${km(e.fra)} m fra stedet` : 'mærket er væk',
+      Math.abs(e.m.s - foer.s) < 0.01 &&
+      foer.gemtSw === true &&
+      e.m.sw === true &&
+      e.sw === -1,
+    e.m ? `↑ giver ${e.maaler} km/h ${e.sw === -1 ? 'switch' : 'forlæns'}, ${km(e.fra)} m fra stedet` : 'mærket er væk',
   );
   if (raa) {
     // ødelagte mærker i browseren må ikke vælte spillet. Det sidste har kun en vild fart, og den klippes til loftet
@@ -781,6 +807,49 @@ async function maerket(n, raa) {
       `${n}: ødelagte tal`,
       q.maaler >= 118 && q.maaler <= 120,
       `spillet starter, de seks ubrugelige er væk, og den vilde fart blev til ${q.maaler} km/h`,
+    );
+  } else {
+    // kører han switch, når ↓ trykkes, starter ↑ ham også switch derfra, og beskederne siger det
+    const q = await ev(() => {
+      const { trin, vent, toast } = window.mk,
+        g = window.game,
+        { kryds } = window,
+        L = g.map.spawns.find((s) => s.navn === 'Large'),
+        retning = () => {
+          const c = g.sim.ctrl;
+          return c.skiF.clone().addScaledVector(c.n, -c.skiF.dot(c.n)).normalize().dot(c.travel);
+        },
+        o = {};
+      g.respawn({ ...L, navn: 'baglæns', yaw: (L.yaw ?? 0) + 180, v: -L.v }); // vendt op ad bakken med farten nedad
+      trin(40);
+      o.koerte = g.sim.ctrl.sw;
+      const m = g.mark;
+      kryds('down');
+      trin(6);
+      kryds();
+      o.sat = vent(() => g.mark !== m, 30) < 1;
+      o.sw = g.mark?.sw;
+      o.besked = toast();
+      trin(60);
+      kryds('up');
+      trin(1);
+      kryds();
+      o.hop = toast();
+      trin(30);
+      o.efter = g.sim.ctrl.sw;
+      o.retning = retning();
+      return o;
+    });
+    say(
+      `${n}: ↓ i switch, og ↑ starter switch`,
+      q.koerte === -1 &&
+        q.sat &&
+        q.sw === true &&
+        /km\/h, switch\. Hold/.test(q.besked) &&
+        /km\/h, switch$/.test(q.hop) &&
+        q.efter === -1 &&
+        q.retning < -0.9,
+      `\"${q.besked}\", \"${q.hop}\", og derfra kører han ${q.efter === -1 ? 'switch' : 'forlæns'} (skiene mod farten ${q.retning.toFixed(2)})`,
     );
   }
   await ev(() => {

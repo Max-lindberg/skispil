@@ -1,6 +1,6 @@
 import { LOFT, TRIN, find, gem, kmt, nyt, saetFart, skru } from '../core/maerke.js';
 import { PAD } from '../input.js';
-import { h, slider } from './dom.js';
+import { h, slider, toggle } from './dom.js';
 
 const HOLD = 0.25, // sekunder. Slippes ↓ før, sættes et mærke. Holdes den længere, skrues der på farten
   VENT = 0.35, // holdes ← eller → også, løber tallet videre efter så lang tid ...
@@ -9,7 +9,7 @@ const HOLD = 0.25, // sekunder. Slippes ↓ før, sættes et mærke. Holdes den 
 
 /**
  * Mærket i spillet: et kort tryk på ↓ sætter det, ↑ hopper til det, og ↓ holdt nede sammen med ← → skruer på farten, uden at mærket flytter sig.
- * Det sidste virker overalt, også mens man ligger i sneen efter et for kort hop.
+ * Det sidste virker overalt, også mens man ligger i sneen efter et for kort hop. Kører han switch, når det sættes, starter han også switch derfra. Det kan slås til og fra i menuen.
  */
 export class Maerke {
   constructor(game, ui, store) {
@@ -55,7 +55,7 @@ export class Maerke {
   til() {
     if (!this.g.mark) return this.ui.toast('You have not set a marker yet');
     this.g.respawn(this.g.mark);
-    this.ui.toast(`Your marker: ${kmt(this.g.mark)} km/h`);
+    this.ui.toast(`Your marker: ${kmt(this.g.mark)} km/h${this.g.mark.sw ? ', switch' : ''}`);
   }
   /** ← eller →. Svarer nej, når trykket ikke hører til farten, og så betyder det det samme som altid. */
   side(d, kode) {
@@ -73,7 +73,7 @@ export class Maerke {
     this.g.mark = m;
     this.store.save();
     this.ui.toast(
-      `Marker set: ${kmt(m)} km/h${this.g.input.last === 'touch' ? '' : `. Hold ${this.#N.down} and press ← → to change the speed`}`,
+      `Marker set: ${kmt(m)} km/h${m.sw ? ', switch' : ''}${this.g.input.last === 'touch' ? '' : `. Hold ${this.#N.down} and press ← → to change the speed`}`,
       5000,
     );
   }
@@ -202,6 +202,20 @@ export class Maerke {
       i.trin(d);
     });
     gemt();
-    return [...ud, w, h('div.row', null, h('button', { onclick: () => koer(m) }, 'Ride from the marker'), igen, her)];
+    return [
+      ...ud,
+      w,
+      // sat han det, mens han kørte switch, står den allerede til
+      h(
+        'div.row',
+        null,
+        toggle(
+          'Start switch',
+          () => m.sw,
+          (v) => ((m.sw = v), this.store.save()),
+        ),
+      ),
+      h('div.row', null, h('button', { onclick: () => koer(m) }, 'Ride from the marker'), igen, her),
+    ];
   }
 }

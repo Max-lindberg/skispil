@@ -206,11 +206,18 @@ export class Sim {
     if (fz > 0.88) this.#tile(i, j + 1);
   }
 
-  /** Et startpunkt ud fra hvor rytteren er nu. `fart` er tallet på speedometeret i m/s, også når tyngden er ændret. */
+  /** Et startpunkt ud fra hvor rytteren er nu. `fart` er tallet på speedometeret i m/s, også når tyngden er ændret. `sw`: han kører switch, og starten gør det også. */
   marker() {
     const p = this.rider.feet,
       v = this.ctrl.travel;
-    return { navn: 'Marker', x: p.x, s: -p.z, yaw: Math.atan2(v.x, -v.z) / DEG, fart: this.ctrl.speed };
+    return {
+      navn: 'Marker',
+      x: p.x,
+      s: -p.z,
+      yaw: Math.atan2(v.x, -v.z) / DEG,
+      fart: this.ctrl.speed,
+      sw: this.ctrl.sw < 0,
+    };
   }
 
   /** Et startsted inde i et rail rykkes ud ved siden af det. Railet er hårdt, så ellers begyndte han med et ben på hver side og blev kastet af. */
@@ -249,6 +256,8 @@ export class Sim {
     f.addScaledVector(n, -f.dot(n)).normalize();
     const rx = new Vector3().crossVectors(f, n),
       M = new Quaternion().setFromRotationMatrix(_m.makeBasis(rx, n, f.clone().negate()));
+    // Switch: kroppen og skiene vendes om sneens akse, så halerne peger den vej, han kører. Farten, retningen og `right` følger stadig `f`
+    if (sp.sw) M.premultiply(new Quaternion().setFromAxisAngle(n, Math.PI));
     if (r.gear === 'board') M.multiply(new Quaternion().setFromAxisAngle(AY, -r.boardYaw));
     this.tw && this.phys.setGravity(this.tw.gravity);
     c.reset();
@@ -260,6 +269,11 @@ export class Sim {
     c.dc.copy(n);
     if (r.gear === 'board') {
       c.dF = { x: -Math.sin(r.boardYaw), f: 0 };
+    }
+    if (sp.sw) {
+      // under 1,2 m/s læser styringen ikke switch af farten, så det skal den vide fra begyndelsen
+      c.sw = -1;
+      c.dF = { x: -c.dF.x, f: -c.dF.f };
     }
     // Farten passer til hoppene ved jordens tyngde. Ved anden tyngde følger den med, så svævet får samme form, bare langsommere eller hurtigere.
     // Et mærke har i stedet sin egen `fart`, som gælder præcis.

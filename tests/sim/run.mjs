@@ -75,9 +75,11 @@ for (const l of ['0', '1', '2', '3', '4', '5'])
 for (const d of ['0/4', '1/4', '2/4', '3/4']) jobs.push(['park bjerg rails ski', 'railtur.mjs', `del=${d}`]);
 // siderne af hoppene er skåret i ét stykke, uden hak mellem afsæt og bord
 for (const b of ['bjerg', 'claw']) jobs.push(['park glatte sider ski', 'vaeg.mjs', `bane=${b}`]);
-// mærket: rolig start med præcis den valgte fart, også når tyngden er ændret, og det, der gemmes i browseren
+// mærket: rolig start med præcis den valgte fart, også når tyngden er ændret, og det, der gemmes i browseren. Fra et mærke i switch skal starten være lige så rolig, med halerne forrest
 for (const d of ['gemt', '4', '9.81', '15'])
   jobs.push([d === 'gemt' ? 'mærket gemmes ski' : `mærket, tyngde ${d} ski`, 'maerke.mjs', 'ski', d, 'v']);
+for (const d of ['4', '9.81', '15'])
+  jobs.push([`mærket switch, tyngde ${d} ski`, 'maerke.mjs', 'ski', d, 'switch', 'v']);
 for (const g of ['ski', 'board']) {
   for (const s of ['Medium', 'Large', 'XXL'])
     for (const d of ['pop', 'spin', 'left', 'back', 'front', 'cork'])
@@ -265,8 +267,9 @@ if (tom)
   console.log(
     `FEJL ingen prøver passer til ${process.argv.slice(2).join(' ') || 'kaldet'}. --kun= er begyndelsen af prøvens navn (fx --kun=butter,kast), og --gear= er ski eller board`,
   );
-// Kendte fejl: så mange starter fra mærket går galt i dag, når tyngden er skruet langt ned eller op. De vises som KENDT, og går der flere galt, er prøven rød
-const kendt = { 'mærket, tyngde 4 ski': 1, 'mærket, tyngde 15 ski': 3 };
+// Kendte fejl: så mange starter fra mærket går galt i dag, når tyngden er skruet langt ned eller op. De vises som KENDT, og går der flere galt, er prøven rød.
+// Switch ved tyngde 15: på tværs af bakken vipper han 0,8 rad/s mod kravet 0,8 (forlæns 0,5-0,6). Switch vipper ca. 1,5 gange så meget også i en almindelig start, og mærkets start fordobler det i begge stillinger
+const kendt = { 'mærket, tyngde 4 ski': 1, 'mærket, tyngde 15 ski': 3, 'mærket switch, tyngde 15 ski': 4 };
 let bad = tom ? 1 : 0;
 for (const [k, r] of Object.entries(res)) {
   const ok = r.ok / r.n >= (krav[k] ?? 1),

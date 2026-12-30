@@ -1,4 +1,4 @@
-/** Mærket: det sted, den retning og den fart, man hopper tilbage til. Ren logik uden skærm, så den også kan prøves i Node (tests/sim/maerke.mjs). */
+/** Mærket: det sted, den retning og den fart, man hopper tilbage til, og om man kører switch. Ren logik uden skærm, så den også kan prøves i Node (tests/sim/maerke.mjs). */
 export const LOFT = 120, // km/t. Hurtigere kommer man ikke til at køre: lige ned ad banen når man 96, og 117 ved tyngde 15. XXL starter med 67
   TRIN = 2; // km/t pr. tryk
 
@@ -58,7 +58,7 @@ export function gem(L, m, gammelt) {
   L.unshift(m);
   L.length = Math.min(L.length, 20);
 }
-/** Læser de gemte mærker. Et mærke med et ødelagt sted springes over, og farten klippes til. */
+/** Læser de gemte mærker. Et mærke med et ødelagt sted springes over, og farten klippes til. Mærker fra før switch og ødelagte værdier starter forlæns. */
 export function laes(L) {
   const tal = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
   return (Array.isArray(L) ? L : []).slice(0, 20).flatMap((m) => {
@@ -82,6 +82,7 @@ export function laes(L) {
         yaw: m.yaw,
         fart: fart(m.fart),
         sat: fart(Number.isFinite(m.sat) ? m.sat : m.fart),
+        sw: m.sw === true,
         aftryk: m.aftryk,
       },
     ];
