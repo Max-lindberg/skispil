@@ -827,6 +827,8 @@ const laerred = (w, h) => {
   g.save();
   return g;
 };
+/** Trykkets relief ud fra tegningen M. En anden spillers tryk er tegnet i hans tråd, og skærmen regner relieffet (anden.js). */
+export const trykRelief = (r, t, til) => relief(r, t, 1, 0.0046, til, true);
 /** Bryst og ryg på ét ark. Kun den halvdel, der har ændret sig, tegnes om. */
 export class Tryk {
   constructor() {
@@ -860,8 +862,8 @@ export class Tryk {
       m.tegn(new Flade(this.F, this.M, i * N, h / b), f, !i, o.type === 'hoodie' && !i);
       this.tF.needsUpdate = this.tM.needsUpdate = ny = true;
     });
-    if (ny) this.rel = relief(r, this.tM, 1, 0.0046, this.rel, true);
-    u.uTrykN.value = this.rel.texture;
+    if (ny && r) this.rel = trykRelief(r, this.tM, this.rel);
+    u.uTrykN.value = this.rel?.texture ?? null;
   }
 }
 

@@ -3,6 +3,7 @@
 # tests/ios/koer.sh <mappe til billeder> [Safari|Hjemmeskaerm|FraIkonet] [sekunder fra start til kastet]
 #   Safari = i browseren. Hjemmeskaerm = læg spillet på hjemmeskærmen, og åbn det derfra. FraIkonet = det ligger der allerede
 #   Kastet skal komme ca. 0,3 s før kanten: 2.5 ved Big Air i parken, 4.3 ved Large på den gamle bane
+# RUM=navn foran: Safari er med i et prøverum, hvor en anden browser også kan være (se tests/andre.mjs). Uden er den alene
 # Kræver Xcode med en iOS-simulator og xcodegen (brew install xcodegen). Byg først: npm run build
 HER="${0:A:h}"; UD="${${1:-$TMPDIR/ski/ios-billeder}:A}"; HVAD="${2:-Safari}"; KAST="${3:-2.5}"; T="${TMPDIR:-/tmp}/ski/ios"; URL=http://127.0.0.1:3480/
 mkdir -p "$T" "$UD"

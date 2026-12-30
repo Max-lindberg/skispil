@@ -39,6 +39,7 @@ A whole mountain: 1.5 km from the top to the lodge, with five lines side by side
 - **The skis bend.** Lean out over the noses for a butter, or press your way along a rail.
 - **Tuck to flip faster, stretch out to spin faster.** You change your shape, and the rotation follows.
 - **Film it afterwards.** Every run can be replayed with your own camera moves and saved as a video.
+- **You are not alone.** Everyone who plays is on the same hill, and you can see each other ride. There is no server: the browsers find each other and talk directly, so other players could find your IP address. You can turn it off in the menu.
 - **Make it yours.** Build a map, put together an outfit, tune the physics or write your own shader inside the game.
 
 | | |

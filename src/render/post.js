@@ -226,6 +226,19 @@ vec3 sted(vec2 p){ return sted(p, texture(tD, p).r); }
 float erRytter(vec2 p){ return min(1.0, 2.0 * texture(tA, p).g); }
 `;
 
+/** Så mange andre spillere kan tegnes på én gang. */
+export const ANDRE = 8;
+/**
+ * De andre spillere har hver sit nummer i masken (gAux.g, himmel.js), og her slås det op, hvor langt netop han har flyttet sig siden forrige billede.
+ * Det bliver først skrevet ind i shaderne, når der kommer nogen (medAndre()). Alene er filmen præcis, som den var, og koster det samme.
+ */
+const medAndens = (fs, a, b) => {
+  if (!fs.includes(a)) throw new Error(`post.js: the shader has changed, and this is gone: ${a}`);
+  return `uniform vec3 uAndV[${ANDRE + 1}];
+vec3 andens(float g){ int i = int(g * 255.0 + 0.5); return i > 0 && i < ${ANDRE + 1} ? uAndV[i] : vec3(0.0); }
+${fs.replace(a, b)}`;
+};
+
 /**
  * Udjævning over tid. Scenen tegnes lidt mindre end skærmen og forskydes en brøkdel af et punkt hvert billede. Her findes hvert punkt igen i det forrige billede,
  * og de to lægges sammen. Efter nogle billeder er der flere prøver pr. punkt, end grafikkortet kunne have tegnet på én gang.
@@ -458,7 +471,9 @@ export class Post {
       uCam: new Vector3(),
       uRytS: new Vector3(0.5, 0.5, 0.2),
     });
+    this.film = FILM;
     this.mFilm = pas(FILM, this.u, { SLOER: 1 });
+    this.andV = Array.from({ length: ANDRE + 1 }, () => new Vector3()); // de andres bevægelse siden forrige billede, sat af andre.js
     this.prev = new Matrix4();
     this.prevPos = new Vector3(1e9, 0, 0);
     this.kamV = new Vector3(); // kameraets fart, til kornene i spray.js
@@ -468,7 +483,7 @@ export class Post {
   /** Spillerens egen shader. Virker den ikke, siger den hvorfor, og billedet bliver ved det gamle. */
   setEgen(kode) {
     const gl = this.r.getContext(),
-      fs = '#version 300 es\n#define SLOER 1\n#define EGEN 1\n' + HOVED + FILM.replace('//EGEN', () => kode),
+      fs = '#version 300 es\n#define SLOER 1\n#define EGEN 1\n' + HOVED + this.film.replace('//EGEN', () => kode),
       s = gl.createShader(gl.FRAGMENT_SHADER);
     gl.shaderSource(s, fs);
     gl.compileShader(s);
@@ -487,12 +502,60 @@ export class Post {
         .join('\n');
     }
     this.mEgen?.dispose();
-    this.mEgen = pas(
-      FILM.replace('//EGEN', () => kode),
+    this.egen = kode;
+    this.mEgen = this.#egen();
+    return '';
+  }
+  #egen() {
+    return pas(
+      this.film.replace('//EGEN', () => this.egen),
       this.u,
       { SLOER: 1, EGEN: 1 },
     );
-    return '';
+  }
+
+  /** Den første af de andre spillere er på vej: filmen skal kende hans bevægelse, og hans skygge skal på (skygge = shaderen i andenskygge.js, med dens værdier). Løftet holder, når det hele er klar, og indtil da kører den gamle. */
+  medAndre(skygge, vaerdier) {
+    return (this.andre ??= (async () => {
+      const q = this.mTid.uniforms,
+        paa = (this.mSkygge = pas(skygge, {
+          ...vaerdier,
+          tD: { value: null },
+          tA: { value: null },
+          uInv: this.u.uInv,
+          uKam: { value: new Vector3() },
+        }));
+      Object.assign(paa, {
+        blending: CustomBlending,
+        blendSrc: ZeroFactor,
+        blendDst: SrcColorFactor,
+        transparent: true,
+      });
+      q.uAndV = this.u.uAndV = { value: this.andV };
+      const tid = pas(medAndens(TID, 'foerPaaRytter(w) : w, 1.0)', 'foerPaaRytter(w) : w - andens(ax.g), 1.0)'), q);
+      this.film = medAndens(
+        FILM,
+        'vec3 w = sted(p); vec4 q = uPrev',
+        'vec3 w = sted(p) - andens(texelFetch(tA, ivec2(p * vec2(textureSize(tA, 0))), 0).g); vec4 q = uPrev',
+      );
+      // én ad gangen, så de ikke skal tages i brug i det samme billede
+      const klar = async (m) => {
+          this.q.material = m;
+          await this.r.compileAsync(this.s, this.cam);
+          return m;
+        },
+        gamle = [this.mTid, this.mFilm],
+        egen = this.mEgen,
+        nyEgen = egen && this.#egen();
+      this.mTid = await klar(tid);
+      this.mFilm = await klar(pas(this.film, this.u, { SLOER: 1 }));
+      if (nyEgen && (await klar(nyEgen)) && this.mEgen === egen) {
+        gamle.push(egen);
+        this.mEgen = nyEgen;
+      }
+      await klar(paa);
+      for (const m of gamle) m.dispose();
+    })());
   }
 
   #byg(w, h) {
@@ -640,7 +703,18 @@ export class Post {
     E[9] -= (2 * q.uJ.value.y) / b0;
     r.setRenderTarget(this.hdr);
     r.render(scene, camera);
-    const aux = this.hdr.textures[1];
+    const aux = this.hdr.textures[1],
+      S = this.mSkygge?.uniforms;
+    if (S?.uSkAn.value > 0) {
+      // ---- de andre spilleres skygger
+      const auto = r.autoClear;
+      r.autoClear = false;
+      S.tD.value = this.hdr.depthTexture;
+      S.tA.value = aux;
+      S.uKam.value.copy(camera.position);
+      this.#koer(this.mSkygge, this.lag);
+      r.autoClear = auto;
+    }
     if (this.ao > 0) {
       // ---- skygge i kroge
       const A = this.mAo.uniforms,

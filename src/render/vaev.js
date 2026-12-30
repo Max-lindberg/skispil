@@ -317,6 +317,23 @@ export function brugVaev(...navne) {
   }
 }
 
+/** Stofferne, der er vævet indtil nu. */
+export const vaevede = () => [...klar];
+/** I en anden spillers tråd (anden-traad.js): dem her har skærmen allerede, så de skal ikke væves igen. */
+export const harVaevet = (navne) => navne.forEach((n) => klar.add(n));
+/** Et stof som rå punkter. */
+export const vaevet = (n) => vaevninger().image.data.slice(VAEV[n] * N * N * 4, (VAEV[n] + 1) * N * N * 4);
+/** Et stof, der er vævet i en anden spillers tråd. Kun det nye lag sendes til grafikkortet. */
+export function laegVaev(n, punkter) {
+  const l = VAEV[n];
+  if (l === undefined || klar.has(n)) return;
+  const t = vaevninger();
+  t.image.data.set(punkter, l * N * N * 4);
+  klar.add(n);
+  t.addLayerUpdate(l);
+  t.needsUpdate = true;
+}
+
 /** Den største højdeforskel pr. punkt i et relief, i meter. */
 export const RELIEF = 0.0015;
 let R = null;

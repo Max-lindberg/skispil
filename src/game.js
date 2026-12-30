@@ -291,12 +291,10 @@ export class Game {
     this.respawn(this.map.spawns[0]);
   }
 
-  /** Aftryk i sneen, regnet ud fra skienes sted. Virker derfor også i replay. */
-  stamp(S = this.S) {
+  /** Aftryk i sneen, regnet ud fra skienes sted. Virker derfor også i replay og for de andre spillere (sh = skiens mål, segs = dens stykker). */
+  stamp(S = this.S, sh = this.cfg[this.gear].shape, segs = this.view.segs) {
     const T = this.sim.terrain,
-      cfg = this.cfg[this.gear],
-      sh = cfg.shape,
-      n = this.gear === 'board' ? 1 : 2;
+      n = S.length > 19 * 7 ? 2 : 1;
     for (let i = 0; i < n; i++)
       for (let j = 0; j < 5; j++) {
         const e = (14 + i * 5 + j) * 7,
@@ -311,7 +309,7 @@ export class Game {
           uy = 1 - 2 * (qx * qx + qz * qz),
           uz = 2 * (qy * qz + qx * qw);
         if (uy < 0.25) continue;
-        const sg = this.view.segs[j],
+        const sg = segs[j],
           w =
             (sh.waist +
               ((sg.zc < 0 ? sh.tip : sh.tail) - sh.waist) * Math.min(1, Math.abs(sg.zc) / (0.42 * sh.length)) ** 2) /
@@ -440,6 +438,7 @@ export class Game {
     else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.view.head.visible = !(this.cam.view === 'head' && !camera && this.mode !== 'wardrobe');
     this.world.focus(kort ? this.kortFokus : this.com, this.frameN);
+    this.andre?.tegn(dt, this.mode === 'play' || this.mode === 'pause'); // de andre spillere (andre.js)
     this.world.update(F[0] + this.time * 0, this.tw.wind);
     this.world.skov.naer(this.camera.position);
     this.flakes.update(this.time, this.camera.position, w, this.world.T.snow ? 1 : 0.05);

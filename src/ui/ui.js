@@ -32,7 +32,8 @@ export class UI {
     this.tab = 'kør';
     this.menu = null;
     this.hud = this.#hud();
-    el.append(this.hud);
+    this.antalEl = h('div.antal', { hidden: true }); // ved siden af HUD'en, for den ses også, når menuen er åben
+    el.append(this.hud, this.antalEl);
     this.best = 0;
     // samme størrelse på alle skærme: 900 punkter høj er udgangspunktet
     const fit = () =>
@@ -104,6 +105,11 @@ export class UI {
     clearTimeout(this.ht);
     this.ht = setTimeout(() => (this.hint.style.opacity = 0.0), 9000);
     this.hint.style.transition = 'opacity .8s';
+  }
+  /** Hvor mange der spiller lige nu, en selv talt med. null = ikke på nettet. */
+  antal(n) {
+    this.antalEl.hidden = n === null;
+    if (n !== null) this.antalEl.textContent = `${n} online`;
   }
   toast(t, ms = 2600) {
     this.toastEl.textContent = t;
@@ -1172,6 +1178,21 @@ export class UI {
           'Show HUD',
           () => !this.store.data.nohud,
           (v) => ((this.store.data.nohud = !v), this.store.save()),
+        ),
+      ),
+      h('h3', null, 'Other players'),
+      h(
+        'p',
+        null,
+        'Everyone who plays is on the same hill. Your game talks directly to theirs, so they could find your IP address. Turn it off to ride alone.',
+      ),
+      h(
+        'div.row',
+        null,
+        toggle(
+          'See other players',
+          () => !this.store.data.alene,
+          (v) => ((this.store.data.alene = !v), v ? g.andre.start() : g.andre.stop(), this.store.save()),
         ),
       ),
       h('h3', null, 'Start over'),

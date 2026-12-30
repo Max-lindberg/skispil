@@ -436,11 +436,43 @@ kbd {
   min-width: 20px;
   text-align: center;
 }
+/* Hvor mange der spiller lige nu. Den ses også, mens menuen er åben, men ikke når HUD'en er skjult, i replay eller i banebyggeren */
+.antal {
+  position: absolute;
+  right: 30px;
+  top: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none !important;
+  transition: opacity 0.25s;
+}
+.antal[hidden] {
+  display: none;
+}
+.hud.off ~ .antal:not(:has(~ .menu)),
+.antal:has(~ .ed) {
+  opacity: 0;
+}
+.antal::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3ddc84;
+}
 .toast {
   color: var(--paper);
   position: absolute;
   right: 30px;
-  top: 26px;
+  top: 66px;
   background: var(--ink);
   padding: 11px 16px;
   border-radius: 7px;
@@ -455,7 +487,7 @@ kbd {
 .fps {
   position: absolute;
   right: 30px;
-  top: 74px;
+  top: 114px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }

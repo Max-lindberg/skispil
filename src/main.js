@@ -3,10 +3,12 @@ import { loadJolt } from './core/jolt.js';
 import { defaultRider } from './core/sim.js';
 import { laes } from './core/maerke.js';
 import { PARK } from './core/baner.js';
+import { Andre } from './andre.js';
 import { DEFAULT_MAP } from './core/terrain.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { PADS } from './input.js';
+import { RUM } from './pakke.js';
 import { VIEWS } from './render/camera.js';
 import { LOOKS } from './render/post.js';
 import { FINGRE } from './enhed.js';
@@ -170,7 +172,7 @@ const store = {
     }
   },
   reset() {
-    localStorage.setItem(KEY, JSON.stringify({ maps: this.data.maps }));
+    localStorage.setItem(KEY, JSON.stringify({ maps: this.data.maps, alene: this.data.alene })); // har man sagt nej til de andre, bliver det ved det
     this.write = () => {};
   },
 };
@@ -369,6 +371,13 @@ async function start() {
   });
   addEventListener('beforeunload', () => store.write());
 
+  // ---- de andre spillere. Prøver og robotter kommer aldrig ind i det rigtige rum: ?rum=navn giver et andet, og et tomt navn er alene
+  const andre = (game.andre = new Andre(game, {
+    rum: new URLSearchParams(location.search).get('rum') ?? (navigator.webdriver ? '' : RUM),
+    mobil: FINGRE,
+    vedAntal: (n) => ui.antal(n),
+  }));
+
   // ---- billeder i sekundet
   let last = performance.now(),
     n = 0,
@@ -406,8 +415,9 @@ async function start() {
       n = 0;
       t0 = t;
     }
-    ui.hud.style.visibility = store.data.nohud ? 'hidden' : '';
+    ui.hud.style.visibility = ui.antalEl.style.visibility = store.data.nohud ? 'hidden' : '';
   };
+  if (!store.data.alene) andre.opvarm();
   if (!location.search.includes('kold')) await game.warmup();
   last = performance.now();
   step(0.016);
@@ -417,6 +427,7 @@ async function start() {
   load.classList.add('aaben'); // kæberne åbner sig, og bakken kommer til syne
   setTimeout(() => load.remove(), 620);
   window.ready = true;
+  setTimeout(() => store.data.alene || andre.start(), 1500); // ens eget spil skal køre først
 }
 start().catch((e) => {
   console.error(e);

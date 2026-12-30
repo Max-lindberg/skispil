@@ -32,7 +32,7 @@ These are the choices that hold the game together. A change that breaks one of t
 - **Help must never feel like a pull.** The game may steady you when you are clearly aiming for a rail, but the left stick always wins.
 - **Keep it smooth.** At least 60 frames a second in 2560 × 1440. Today an M1 Pro runs it at 104 to 135, and night is the slowest.
 - **Everything is computed.** No textures, 3D models or sound files.
-- **No servers, accounts or keys.** The whole game is one file that also works offline.
+- **No servers, accounts or keys.** The whole game is one file that also works offline. Players find each other through public relays and then talk directly, and your own game never waits for them.
 - **Everything the player reads is in English.**
 
 ## Tests

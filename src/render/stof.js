@@ -452,7 +452,9 @@ export function stofMateriale(kind, fin = false, felter = null) {
   return m;
 }
 
-/** Giver tøjet farver, mønster, detaljer og tryk. Det tunge (tegningerne) laves kun om, når noget af det, de viser, har ændret sig. */
+/** Sømmenes hældninger ud fra tegningen. En anden spillers tøj er tegnet i hans tråd, og skærmen regner relieffet (anden.js). */
+export const arkRelief = (r, t, til) => relief(r, t, 0, 0.016, til);
+/** Giver tøjet farver, mønster, detaljer og tryk. Det tunge (tegningerne) laves kun om, når noget af det, de viser, har ændret sig. r = null i en tråd uden grafikkort. */
 export function klaed(m, kind, look, sk, r) {
   const o = look[kind],
     u = m.userData.u,
@@ -529,9 +531,8 @@ export function klaed(m, kind, look, sk, r) {
   gem.T ??= tekstur(ark);
   gem.T.needsUpdate = true;
   u.uArk.value = gem.T;
-  // sømmenes hældninger regnes ud fra tegningen
-  gem.N = relief(r, gem.T, 0, 0.016, gem.N);
-  u.uArkN.value = gem.N.texture;
+  if (r) gem.N = arkRelief(r, gem.T, gem.N);
+  u.uArkN.value = gem.N?.texture ?? null;
 }
 let tomT = null;
 /** Et tomt ark til tøj uden tegnede detaljer: grafikkortet vil have noget at slå op i. */

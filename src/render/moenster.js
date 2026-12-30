@@ -389,6 +389,16 @@ export function moenstre() {
   }
   return tex;
 }
+/** Et mønster, der allerede er tegnet i en anden tråd. Kun det nye lag sendes til grafikkortet. */
+export function laegMoenster(n, punkter) {
+  const l = LAG[n];
+  if (l === undefined || klar.has(n)) return;
+  const t = moenstre();
+  t.image.data.set(punkter, l * N * N * 4);
+  klar.add(n);
+  t.addLayerUpdate(l);
+  t.needsUpdate = true;
+}
 /** Sørger for, at et mønster er tegnet. De tegnes først, når noget bruger dem, så spillet starter hurtigt. */
 export function brugMoenster(...navne) {
   const t = moenstre();

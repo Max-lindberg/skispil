@@ -57,7 +57,13 @@ const id = setInterval(() => {
   const billede = () => {
     n++;
     if (performance.now() - a > 3000) {
-      ud('FART', { fps: rund((n * 1000) / (performance.now() - a), 1), skarp: rund(g.skarp.k), mode: g.mode });
+      ud('FART', {
+        fps: rund((n * 1000) / (performance.now() - a), 1),
+        skarp: rund(g.skarp.k),
+        mode: g.mode,
+        online: g.andre.antal, // antallet på skærmen, og hvor mange af de andre der er tegnet
+        tegnet: [...g.andre.L.values()].filter((r) => r.fig?.vis > 0).length,
+      });
       n = 0;
       a = performance.now();
     }

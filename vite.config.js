@@ -45,7 +45,14 @@ const licenser = {
       kilde = (r) => (r.url ?? r).replace(/^git\+|\.git$/g, ''),
       streg = '='.repeat(72),
       spil = JSON.parse(laes('package.json')),
-      pakker = Object.keys(spil.dependencies).map((navn) => {
+      // også de pakker, pakkerne selv har med
+      alle = (L, set = new Set()) => {
+        for (const navn of L)
+          if (!set.has(navn) && !navn.startsWith('@types/'))
+            alle(Object.keys(JSON.parse(laes(`node_modules/${navn}/package.json`)).dependencies ?? {}), set.add(navn));
+        return [...set];
+      },
+      pakker = alle(Object.keys(spil.dependencies)).map((navn) => {
         const p = JSON.parse(laes(`node_modules/${navn}/package.json`));
         return `${streg}\n${navn} ${p.version}, license ${p.license}\nSource: ${kilde(p.repository)}\n${streg}\n\n${laes(`node_modules/${navn}/LICENSE`).trim()}\n`;
       });
@@ -60,7 +67,13 @@ export default defineConfig(({ command }) => ({
   server: { port: 3400, strictPort: true, host: '127.0.0.1' },
   build: { target: 'esnext', chunkSizeWarningLimit: 9000, assetsInlineLimit: 1e8 },
   optimizeDeps: {
-    include: ['three', 'jolt-physics/wasm-compat', 'three/examples/jsm/utils/BufferGeometryUtils.js', 'mediabunny'],
+    include: [
+      'three',
+      'jolt-physics/wasm-compat',
+      'three/examples/jsm/utils/BufferGeometryUtils.js',
+      'mediabunny',
+      'trystero',
+    ],
   },
   esbuild: { target: 'esnext' },
   plugins: command === 'build' ? [startbillede, viteSingleFile(), kodeSidst, licenser] : [startbillede],
