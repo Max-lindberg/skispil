@@ -1550,15 +1550,20 @@ export class World {
           list.push(c);
         }
       };
-    const post = (c, w, d, list) => {
-      const y0 = T.height(c.x, c.z, true) - 0.25,
-        h = c.y - y0 - (r.tube ? r.hw * 1.2 : 0.14);
-      if (h < 0.05) return;
-      const g = new BoxGeometry(w, h, d).toNonIndexed();
-      g.deleteAttribute('uv');
-      g.translate(c.x, y0 + h / 2, c.z);
-      list.push(g);
-    };
+    for (const p of r.stolper) {
+      if (p.h >= 0.05) {
+        const g = new BoxGeometry(p.w, p.h, p.d).toNonIndexed();
+        g.deleteAttribute('uv');
+        g.translate(p.x, p.y + p.h / 2, p.z);
+        geoP.push(g);
+      }
+      if (r.tube) {
+        const g = new BoxGeometry(0.5, 0.05, 0.12).toNonIndexed();
+        g.deleteAttribute('uv');
+        g.translate(p.x, p.sne + 0.02, p.z);
+        geoP.push(g);
+      }
+    }
     if (r.tube) {
       const lang = r.o.shape === 'long',
         E = P.length - 1;
@@ -1574,17 +1579,6 @@ export class World {
           if (b > a) roer(a, b, r.hw, 36, geoS);
         }
       } else roer(0, E, r.hw, 18, geoS);
-      const n = Math.max(2, Math.round(r.len / 3));
-      for (let i = 0; i <= n; i++) {
-        const c = P[Math.min(P.length - 1, Math.round((i / n) * (P.length - 1)))];
-        post(c, 0.07, 0.07, geoP);
-        const y0 = T.height(c.x, c.z, true);
-        const g = new BoxGeometry(0.5, 0.05, 0.12).toNonIndexed();
-        g.deleteAttribute('uv');
-        g.translate(c.x, y0 + 0.02, c.z);
-        geoP.push(g);
-      }
-      // malede bånd
     } else {
       const w = r.hw;
       sweep(
@@ -1608,9 +1602,6 @@ export class World {
             .reverse(),
           geoS,
         );
-      const n = Math.max(2, Math.round(r.len / 2.2));
-      for (let i = 0; i <= n; i++)
-        post(P[Math.min(P.length - 1, Math.round((i / n) * (P.length - 1)))], r.hw * 1.5, 0.09, geoP);
     }
     const bue = r.o.shape === 'rainbow' && r.o.v; // parkens store regnbue er helt sort
     const lang = r.o.shape === 'long';

@@ -62,6 +62,9 @@ jobs.push(['park hældning ski', 'haeld.mjs']);
 for (const i of ['3', '4'])
   for (const d of ['spin', 'left']) jobs.push(['park kast ned på rør ski', 'roerkast.mjs', i, d]);
 jobs.push(['park railnavne ski', 'railnavn.mjs'], ['park ind i siden af rail ski', 'siderail.mjs']);
+// er rails og sne faste? Intet må gå lige igennem, heller ikke i de hårdeste landinger og styrt
+for (const d of ['ned', 'side', 'fald', 'loes']) jobs.push(['park faste rails ski', 'fast.mjs', d, 'v', '60']);
+for (const d of ['sne', 'mur']) jobs.push(['park fast sne ski', 'fast.mjs', d, 'v', '60']);
 // hele turen med to tommelfingre på glasset, der styrer skævt og kaster: har han fart nok til at komme over bordet? Og bremser det ikke at holde højre pind nede?
 for (const fro of ['1', '2', '3', '4', '5']) jobs.push(['park med tomlerne ski', 'tommeltur.mjs', '6', fro]);
 jobs.push(['glider med vredet krop ski', 'vridfart.mjs']);
@@ -167,7 +170,7 @@ await Promise.all(
         const m = /^hurtige/.test(k) ? o.match(/: (\d+)\/(\d+)/) : o.match(/(\d+)\/(\d+)\s*$/);
         r.ok += +m[1];
         r.n += +m[2];
-        for (const l of o.split('\n')) if (/STYRT|stoppede aldrig/.test(l)) r.tekst.push(l.slice(0, 90));
+        for (const l of o.split('\n')) if (/STYRT|stoppede aldrig|^NEJ/.test(l)) r.tekst.push(l.slice(0, 160));
       } else
         for (const l of o.trim().split('\n')) {
           if (/styrt  /.test(l)) continue;
@@ -193,6 +196,8 @@ const krav = {
   'park kast ned på rør ski': 0.97,
   'park railnavne ski': 0.95,
   'park ind i siden af rail ski': 1,
+  'park faste rails ski': 0.99,
+  'park fast sne ski': 0.98,
   'park rail nul ski': 0.85,
   'park uden styring ski': 0.95,
   'park hop ski': 0.96,

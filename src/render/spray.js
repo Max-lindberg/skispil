@@ -183,7 +183,8 @@ export class Spray {
         lx = F[k + 4],
         lz = F[k + 5],
         sp = F[2],
-        hit = load > 1500 && this.was[i] < 200 ? Math.min(1, load / 5000) : 0;
+        staal = F[FX.rail] || F[FX.railN] > load * 0.5 ? 0.02 : 1, // et slag mod et rail ryster kun lidt sne af skiene
+        hit = load > 1500 && this.was[i] < 200 ? Math.min(1, load / 5000) * staal : 0;
       this.was[i] = load;
       if (load < 25) continue;
       const kg = Math.min(2.6, load / 500),

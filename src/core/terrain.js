@@ -192,6 +192,32 @@ export const DEFAULT_MAP = {
 const jaevnt = (t) => (t < 0.2 ? (t * t) / 0.32 : t > 0.8 ? 1 - ((1 - t) * (1 - t)) / 0.32 : (t - 0.1) / 0.8);
 const DU = 0.05;
 
+/** Deler punkterne på et rail i lige stykker: [i, j] er første og sidste punkt i hvert stykke. Højst 2 mm ved siden af den rette linje og højst `n` led langt. */
+export function lige(P, n = 1e9) {
+  const ud = [];
+  for (let i = 0, j; i < P.length - 1; i = j) {
+    j = i + 1;
+    while (j < P.length - 1 && j - i < n && ret(P, i, j + 1)) j++;
+    ud.push([i, j]);
+  }
+  return ud;
+}
+function ret(P, i, j) {
+  const a = P[i],
+    x = P[j].x - a.x,
+    y = P[j].y - a.y,
+    z = P[j].z - a.z,
+    l2 = x * x + y * y + z * z;
+  for (let k = i + 1; k < j; k++) {
+    const u = P[k].x - a.x,
+      v = P[k].y - a.y,
+      w = P[k].z - a.z,
+      t = (u * x + v * y + w * z) / l2;
+    if (Math.hypot(u - x * t, v - y * t, w - z * t) > 0.002) return false;
+  }
+  return true;
+}
+
 export class Terrain {
   constructor(map = DEFAULT_MAP) {
     this.load(map);
@@ -224,6 +250,10 @@ export class Terrain {
           (k) => k.s0 + Math.min(0, k.c * k.end) - k.reach < b && k.s0 + k.end + k.reach > a,
         );
       });
+    }
+    for (const r of this.rails) {
+      r.stolper = this.#stolper(r);
+      r.plader = this.#plader(r);
     }
     for (const k of this.kickers) k.vKant = kantfart(this, k);
     this.#plant(map.seed ?? 11);
@@ -819,6 +849,62 @@ export class Terrain {
       };
     }
     return r;
+  }
+
+  /** Stolperne under et rail, fra 25 cm nede i sneen og op til undersiden. Både tegningen og fysikken bruger dem, så det, man ser, er det, man rammer. */
+  #stolper(r) {
+    const P = r.pts,
+      E = P.length - 1,
+      n = Math.max(2, Math.round(r.len / (r.tube ? 3 : 2.2))),
+      ud = [];
+    if (this.linjer) {
+      // i den store park står railene på plader (#plader), og kun gelænderne har også stolper
+      if (r.o.trappe)
+        for (let i = 0; i <= E; i += Math.max(1, Math.round((1.5 * (E + 1)) / r.len))) {
+          const c = P[i],
+            sne = this.height(c.x, c.z, true);
+          ud.push({ x: c.x, y: sne - 0.3, z: c.z, h: c.y + 0.2 - sne, sne, w: 0.07, d: 0.07 });
+        }
+      return ud;
+    }
+    for (let i = 0; i <= n; i++) {
+      const c = P[Math.min(E, Math.round((i / n) * E))],
+        sne = this.height(c.x, c.z, true),
+        y = sne - 0.25,
+        h = c.y - y - (r.tube ? r.hw * 1.2 : 0.14);
+      ud.push({ x: c.x, y, z: c.z, h, sne, w: r.tube ? 0.07 : r.hw * 1.5, d: r.tube ? 0.07 : 0.09 });
+    }
+    return ud;
+  }
+
+  /**
+   * Pladen under et rail i den store park, delt i klodser med otte hjørner: fra railets underside og 30 cm ned i sneen.
+   * `plade` er dens halve tykkelse, og hvor langt under railets top den begynder. Tegningen bruger de samme to tal.
+   */
+  #plader(r) {
+    r.plade = null;
+    if (!this.linjer) return [];
+    const { b, top } = (r.plade = r.o.trappe
+        ? { b: r.tube ? 0.03 : r.hw * 0.7, top: r.tube ? 0.3 : 0.14 }
+        : r.tube
+          ? { b: 0.045, top: r.hw * 1.5 }
+          : { b: r.hw * 0.86, top: 0.1 }),
+      P = r.pts,
+      ende = (i) => {
+        const p = P[i],
+          a = P[Math.max(0, i - 1)],
+          c = P[Math.min(P.length - 1, i + 1)],
+          l = Math.hypot(c.x - a.x, c.z - a.z) / b,
+          x = (a.z - c.z) / l,
+          z = (c.x - a.x) / l,
+          y0 = this.height(p.x, p.z, true) - 0.3,
+          y1 = Math.max(y0 + 0.05, p.y - top);
+        return [y0, y1].flatMap((y) => [
+          [p.x + x, y, p.z + z],
+          [p.x - x, y, p.z - z],
+        ]);
+      };
+    return lige(P, 8).map(([i, j]) => [...ende(i), ...ende(j)]);
   }
 
   /** Hoppets højde over grunden i (x,s). Sætter _fu/_fv (gradient langs/tværs) og _onRamp. */

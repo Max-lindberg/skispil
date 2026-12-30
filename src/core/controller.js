@@ -2233,7 +2233,7 @@ export class Controller {
       mx = (N > 1 ? 95 : 170) * tw.steer * lf * (1 + bk), // i en opbremsning støtter benet mod støvlens skaft
       k = (N > 1 ? 420 : 760) * (1 + 0.6 * bk),
       d = (N > 1 ? 9 : 16) * (1 + 0.6 * bk);
-    if (this.onRail) return;
+    if (this.onRail) return this.#flade(lf);
     for (const s of r.skis) {
       if (s.released) continue;
       const f = r.skiDir(s.i, _t2),
@@ -2242,6 +2242,33 @@ export class Controller {
         w = r.ang[a] * f.x + r.ang[a + 1] * f.y + r.ang[a + 2] * f.z,
         T = clamp(e * k - w * d, -mx, mx);
       r.phys.v.Set(f.x * T, f.y * T, f.z * T);
+      r.bodies[s.mid].AddTorque(r.phys.v);
+    }
+  }
+
+  /**
+   * På et rail holder fødderne skiene fladt mod stålet. Uden det dykker snuderne op til 46 grader ned om siden af et rør, når han står på tværs, og et fast rør skubber ham så af til siden.
+   * I et press er det vægten ude på enden, der bestemmer, hvordan skien hælder.
+   */
+  #flade(lf) {
+    const { r, tw, rail } = this;
+    if (!rail) return;
+    const q = rail.dir,
+      h = Math.hypot(q.dx, q.dz),
+      n = _t.set((-q.dx / h) * q.dy, h, (-q.dz / h) * q.dy),
+      g = lf * (1 - this.butter.s) * (3 - r.skis.length);
+    if (g <= 0) return;
+    for (const s of r.skis) {
+      if (s.released || !s.rail) continue;
+      const a = s.mid * 3,
+        e = _t3.crossVectors(r.skiUp(s.i, _t4), n), // så meget skal den drejes for at ligge fladt
+        w = _t2.set(r.ang[a], r.ang[a + 1], r.ang[a + 2]);
+      w.addScaledVector(n, -w.dot(n)); // drejningen til siden hører til #yaw
+      const T = e.multiplyScalar(1470 * g).addScaledVector(w, -42 * g),
+        l = T.length(),
+        mx = 330 * tw.steer * g;
+      if (l > mx) T.multiplyScalar(mx / l);
+      r.phys.v.Set(T.x, T.y, T.z);
       r.bodies[s.mid].AddTorque(r.phys.v);
     }
   }
@@ -2309,6 +2336,7 @@ export class Controller {
     this.crashT = 0;
     this.why = why;
     for (let i = 0; i < 2; i++) this.r.letGo(i);
+    this.r.fald();
     this.event?.('crash', { why, fart: this.speed });
   }
 }

@@ -257,26 +257,22 @@ export function bygPark(W, hj) {
       z = Q[0].z;
     if (r.o.trappe) {
       // gelænder: orange rør på stolper med en mørk plade imellem
-      const b = r.tube ? 0.03 : r.hw * 0.7;
+      const { b, top } = r.plade;
       if (r.tube) roer(K, r.hw, 16, z, M.orange, r.hw);
       else kassetop(K, r.hw, z);
-      plade(K, b, r.tube ? 0.3 : 0.14, z, M.sort);
-      for (let i = 0; i < Q.length; i += Math.round(1.5 / (r.len / Q.length))) {
-        const c = Q[i],
-          y0 = T.height(c.x, c.z, true) - 0.3;
-        B.put(r.tube ? M.orange : M.sort, kasse(0.07, c.y - y0 - 0.1, 0.07, c.x, (c.y - 0.1 + y0) / 2, c.z), z);
-      }
+      plade(K, b, top, z, M.sort);
+      for (const p of r.stolper) B.put(r.tube ? M.orange : M.sort, kasse(p.w, p.h, p.d, p.x, p.y + p.h / 2, p.z), z);
       maerke(Q, b, 0.3, z);
       continue;
     }
     if (r.tube) {
       roer(K, r.hw, 18, z, M.ror, r.hw);
-      plade(K, 0.045, r.hw * 1.5, z, M.sort);
-      maerke(Q, 0.045, r.hw * 1.6, z);
+      plade(K, r.plade.b, r.plade.top, z, M.sort);
+      maerke(Q, r.plade.b, r.hw * 1.6, z);
     } else {
       kassetop(K, r.hw, z);
-      plade(K, r.hw * 0.86, 0.1, z, r.o.shape === 'hus' ? M.trae : M.sort); // huset er af træ
-      maerke(Q, r.hw * 0.86, 0.12, z);
+      plade(K, r.plade.b, r.plade.top, z, r.o.shape === 'hus' ? M.trae : M.sort); // huset er af træ
+      maerke(Q, r.plade.b, 0.12, z);
     }
   }
   function kassetop(K, w, z) {

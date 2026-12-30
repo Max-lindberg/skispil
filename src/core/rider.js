@@ -1,10 +1,13 @@
 import { Quaternion, Vector3 } from 'three';
 import { LAYER } from './jolt.js';
+import { DYB, ENDE, Kerne, SNE } from './kerne.js';
 import { AX, AY, DEG, clamp, damp, lerp, qAxis, smooth } from './math.js';
 import { NPART, PART, PoseSolver, makeSkeleton } from './pose.js';
 import { grabPose, grabShape } from './reach.js';
 
-const V = (x, y, z) => new Vector3(x, y, z);
+const V = (x, y, z) => new Vector3(x, y, z),
+  LUFT = 0.01, // fjederkraften begynder så højt over stålet, m. Så synker han ikke ned i railet af sin egen vægt, og der er plads til at tage et slag af, før det hårde tager over
+  RAIL_DYB = 0.07; // kommer en ski ind fra siden så langt nede, løfter fjederkraften den ikke op på railet, m
 
 /**
  * Rytteren: 14 kropsdele + skiens/brættets segmenter som stive kroppe i Jolt, holdt sammen af led med motorer.
@@ -35,8 +38,9 @@ export class Rider {
       O = V(0, 0, 0);
     // Filter: naboer støder ikke sammen. Lår/lår og skinneben/skinneben gør, så benene ikke går gennem hinanden.
     const n = NPART + 10,
-      g = (this.group = new J.GroupFilterTable(n));
-    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) g.DisableCollision(a, b);
+      g = (this.group = new J.GroupFilterTable(3 * n)); // de næste n er railets hårde stykker og de sidste n sneens plader, ét af hver til hvert stykke ski (kerne.js)
+    for (let a = 0; a < 3 * n; a++) for (let b = a + 1; b < 3 * n; b++) g.DisableCollision(a, b);
+    for (let a = 10; a < n; a++) for (const k of [1, 2]) g.EnableCollision(a, k * n + a);
     for (const [a, b] of [
       ['thighL', 'thighR'],
       ['shinL', 'shinR'],
@@ -211,6 +215,15 @@ export class Rider {
       this.skis.push(ski);
     }
     this.#bindings(board, stance);
+    this.kerne = new Kerne(
+      this,
+      [
+        [10, 10, 0],
+        [13, 13, 0],
+        ...this.skis.flatMap((s) => s.segs.map((q, j) => [q.idx, NPART + s.i * 5 + j, q.idx === s.mid ? 0 : ENDE])),
+      ],
+      n,
+    );
 
     // --- Tilstand læst fra Jolt ---
     const n2 = this.bodies.length;
@@ -232,11 +245,15 @@ export class Rider {
     this.wb = V(0, 0, 0);
     this.Fc = V(0, 0, 0);
     this.Mc = V(0, 0, 0);
+    // det hårde inde i rails og sne (kerne.js)
+    this.vFoer = null; // tyngdepunktets fart ved sidste skridt
+    this.felt = V(0, 0, 0); // så meget har hjælpen og vinden selv ændret bevægelsesmængden siden da
+    this.Fk = V(0, 0, 0); // de kræfter, vi selv har lagt på
+    this.haard = { N: 0, del: 0, n: 0, x: 0, y: 0, z: 0, F: V(0, 0, 0), M: V(0, 0, 0) };
     this.Iu = new Float64Array(9);
     this.Fn = 0;
     this.railN = 0;
     this.railRef = null;
-    this.ben = [9, 12].map((krop) => ({ krop, t: 0, fri: false }));
     this.feet = V(0, 0, 0);
     this.vfeet = V(0, 0, 0);
     this.maxHit = 0;
@@ -265,6 +282,7 @@ export class Rider {
       group: this.group,
       sub,
       friction,
+      restitution: layer === LAYER.SKI ? 0 : 0.05, // skiene hopper ikke på stål og hård sne
       inertia,
       minI: layer === LAYER.SKI ? 0.005 : 0,
     });
@@ -573,6 +591,53 @@ export class Rider {
   }
 
   // ------------------------------------------------------------------ kræfter
+  /**
+   * Hvor hårdt trykkede det hårde inde i railet eller sneen i sidste skridt? Jolt siger det ikke, men tyngdepunktet røber det: det er den opbremsning, som ingen af de andre kræfter forklarer.
+   * Uden den tror styringen, at han næsten svæver midt i et nedslag, og så slipper både balancen og gnidningen. `del` er det, hvert af de dybe punkter bar.
+   */
+  #haardt(dt, tw) {
+    const h = this.haard,
+      v = this.vcom,
+      M = this.totalNow;
+    let N = 0;
+    if (h.n && this.vFoer) {
+      const l = 1 / (Math.hypot(h.x, h.y, h.z) || 1),
+        k = M / dt,
+        x = (v.x - this.vFoer.x) * k - this.felt.x / dt - this.Fk.x,
+        y = (v.y - this.vFoer.y) * k - this.felt.y / dt - this.Fk.y + M * tw.gravity,
+        z = (v.z - this.vFoer.z) * k - this.felt.z / dt - this.Fk.z;
+      N = clamp((x * h.x + y * h.y + z * h.z) * l, 0, 40 * M * tw.gravity);
+    }
+    h.N += (N - h.N) * 0.5; // løseren fordeler et stød over et par skridt
+    h.del = h.n ? h.N / h.n : 0;
+    h.n = h.x = h.y = h.z = 0;
+    h.F.set(0, 0, 0);
+    h.M.set(0, 0, 0);
+    (this.vFoer ??= V(0, 0, 0)).copy(v);
+    this.felt.set(0, 0, 0);
+  }
+  /** Et punkt af skien, som er nede ved det hårde. Giver det, punktet bar i sidste skridt, og lægger det til det, han mærker. */
+  #dybt(px, py, pz, nx, ny, nz) {
+    const h = this.haard,
+      N = h.del,
+      C = this.com,
+      x = px - C.x,
+      y = py - C.y,
+      z = pz - C.z;
+    h.n++;
+    h.x += nx;
+    h.y += ny;
+    h.z += nz;
+    if (N > 0) {
+      h.F.x += N * nx;
+      h.F.y += N * ny;
+      h.F.z += N * nz;
+      h.M.x += N * (y * nz - z * ny);
+      h.M.y += N * (z * nx - x * nz);
+      h.M.z += N * (x * ny - y * nx);
+    }
+    return N;
+  }
   /** Sne- og rail-kontakt for alle ski. Skriver kræfter til Jolt og kontaktdata til grafik og lyd. */
   contactForces(dt, tw) {
     const { contacts, pos, vel, ang, R, F, T, terrain, tmpS: S } = this;
@@ -583,6 +648,7 @@ export class Rider {
       fz = 0,
       sumN = 0,
       rail = 0;
+    this.#haardt(dt, tw);
     for (const s of this.skis) {
       s.load = 0;
       s.slip = 0;
@@ -604,6 +670,7 @@ export class Rider {
       const kant = smooth(0.08, 0.25, s.edge);
       s.kant = damp(s.kant, kant, kant > s.kant ? 2 : 20, dt);
       s.edge = 0;
+      for (const g of s.segs) g.dyb = 0;
     }
     const eg = tw.edgeGrip,
       inv = 1 / dt;
@@ -666,9 +733,23 @@ export class Rider {
         vl = vx * tx + vy * ty + vz * tz,
         vs = vx * bx + vy * by + vz * bz;
       let N = 0,
+        Nh = 0, // det, den hårde bund bærer i punktet
         fl = 0,
         fb = 0;
       if (dep > 0) {
+        if (dep > SNE - 0.004 && !ski.released) Nh = this.#dybt(px, py, pz, nx, ny, nz);
+        const g = ski.segs[c.j];
+        if (dep > g.dyb) {
+          // her er stykket dybest nede: dér skal den hårde bund ligge
+          g.dyb = dep;
+          g.x = px;
+          g.y = S.h;
+          g.z = pz;
+          g.nx = nx;
+          g.ny = ny;
+          g.nz = nz;
+          g.vn = vn;
+        }
         const d = Math.min(dep, 0.16);
         N = Math.max(0, c.k * tw.snowHard * d * (1 + d * 14) - c.c * vn);
         if (N > 6000) N = 6000;
@@ -678,7 +759,7 @@ export class Rider {
           hold = (0.42 + 1.48 * smooth(0.05, 0.3, e)) * (1 - 0.65 * this.ende), // i en butter ligger skiens ende fladt og bøjet på sneen, så kanterne har næsten intet hold
           skid = 0.13 + 0.72 * smooth(0.06, 0.62, e),
           mu = (skid + (hold - skid) * sl) * eg,
-          cap = mu * N + 2; // kanten holder, når den skærer; skrider skien, skraber den kun
+          cap = mu * (N + Nh) + 2; // kanten holder, når den skærer; skrider skien, skraber den kun
         // Børstemodel: kanten følger sit eget spor (relaksationslængde 1,1 m) og slipper, når grebet er brugt op.
         const kb = c.m * 0.16 * inv * inv,
           cb = c.m * 0.3 * inv;
@@ -694,7 +775,11 @@ export class Rider {
         fb = -f;
         const cl = clamp(vl / 0.25, -1, 1);
         fl =
-          -cl * Math.min(tw.glide * this.glid * this.sne * N + (c.tip ? 0.3 * N : 0), c.m * Math.abs(vl) * inv * 0.5) -
+          -cl *
+            Math.min(
+              tw.glide * this.glid * this.sne * (N + Nh) + (c.tip ? 0.3 * (N + Nh) : 0),
+              c.m * Math.abs(vl) * inv * 0.5,
+            ) -
           Math.abs(fb) * 0.05 * cl;
         c.slip = Math.abs(f) >= cap * 0.999 ? Math.abs(vs) : 0;
       } else {
@@ -714,7 +799,7 @@ export class Rider {
         c.slip = Math.max(c.slip, Math.abs(vs) * 0.6);
         ski.powder = Math.max(ski.powder, dp);
       }
-      c.N = N;
+      c.N = N + Nh;
       c.d = dep;
       const gx = N * nx + fl * tx + fb * bx,
         gy = N * ny + fl * ty + fb * by,
@@ -729,17 +814,18 @@ export class Rider {
         fx += gx;
         fy += gy;
         fz += gz;
-        sumN += N;
+        sumN += N + Nh;
       }
-      ski.load += N;
+      ski.load += N + Nh;
       ski.slip = Math.max(ski.slip, c.slip * Math.min(1, N / 40));
       ski.lat += Math.abs(fb);
     }
-    if (terrain.rails.length) {
-      rail = this.#railForces(dt, tw);
-      this.#benFri(dt);
-    }
-    this.Fc.set(fx, fy, fz).add(this.railF ?? ZERO);
+    if (terrain.rails.length) rail = this.#railForces(dt, tw);
+    this.kerne.flyt();
+    this.kerne.sne();
+    if (this.nede) this.#iPudder(tw);
+    this.Fk.set(fx, fy, fz).add(this.railF ?? ZERO);
+    this.Fc.copy(this.Fk).add(this.haard.F);
     this.Fn = sumN + rail;
     this.railN = rail;
     // kontaktkræfternes moment om tyngdepunktet: det rytteren skal balancere imod
@@ -758,7 +844,7 @@ export class Rider {
           my += T[a + 1] + z * F[a] - x * F[a + 2];
           mz += T[a + 2] + x * F[a + 1] - y * F[a];
         }
-    this.Mc.set(mx, my, mz);
+    this.Mc.set(mx, my, mz).add(this.haard.M);
     const v = this.phys.v,
       v2 = this.phys.v2;
     for (let s = 0; s < this.skis.length; s++)
@@ -773,7 +859,7 @@ export class Rider {
       }
   }
 
-  #push(i, px, py, pz, gx, gy, gz) {
+  #push(i, px, py, pz, gx, gy, gz, loes = false) {
     const a = i * 3,
       rx = px - this.pos[a],
       ry = py - this.pos[a + 1],
@@ -785,28 +871,25 @@ export class Rider {
     T[a] += ry * gz - rz * gy;
     T[a + 1] += rz * gx - rx * gz;
     T[a + 2] += rx * gy - ry * gx;
+    if (loes) return;
     this.railF.x += gx;
     this.railF.y += gy;
     this.railF.z += gz;
   }
 
-  /** I en hård landing synker skien op til 9 cm ned i railet. Så ville skinnebenet slå mod railets hårde form og sparke ham af. Derfor går det fri, mens foden står på railet. */
-  #benFri(dt) {
-    for (let i = 0; i < 2; i++) {
-      const b = this.ben[i];
-      b.t = this.skis[Math.min(i, this.skis.length - 1)].rail > 0 ? 0.15 : b.t - dt;
-      if (b.t > 0 === b.fri) continue;
-      b.fri = b.t > 0;
-      this.phys.lag(this.bodies[b.krop], b.fri ? LAYER.SKINNEBEN : LAYER.BODY);
-    }
-  }
+  /**
+   * Fjederkraften øverst på et rail. Den bærer ham, når han glider, og den er det, styringen mærker. Resten af railet er helt hårdt (kerne.js).
+   */
   #railForces(dt, tw) {
     const { pos, vel, ang, R } = this;
     (this.railF ??= V(0, 0, 0)).set(0, 0, 0);
     let sum = 0;
     this.railTouch = null;
     for (const ski of this.skis) {
-      if (ski.released) continue;
+      for (const g of ski.segs) {
+        g.foer = g.bar; // det rail, stykket stod på i sidste skridt
+        g.bar = null;
+      }
       const m0 = ski.mid * 3,
         X = pos[m0],
         Y = pos[m0 + 1],
@@ -839,8 +922,9 @@ export class Rider {
               hz = ux; // hx,hz = vandret tværs af railet
             const hit = (px, py, pz, t, wgt) => {
               const top = q.ay + q.dy * t,
-                pen = top - py;
-              if (pen <= 0 || pen > 0.16) return;
+                pen = top + LUFT - py;
+              if (pen <= 0 || pen > (g.foer === r || q.run + t < 1 ? 0.16 : RAIL_DYB)) return; // et stykke, der allerede står på railet, slippes ikke. Og ved begyndelsen skal en ski, der kommer lidt for lavt ind, op på det
+              g.bar = r;
               const rx = px - pos[a],
                 ry = py - pos[a + 1],
                 rz = pz - pos[a + 2];
@@ -854,16 +938,29 @@ export class Rider {
                 k = (mid ? 42000 : 9000) * wgt,
                 c = (mid ? 460 : 40) * wgt,
                 N = clamp((k * pen) / (1 + 5 * Math.max(0, vn)) - c * vn, 0, 7000); // stål giver ikke slaget tilbage. Uden det drejer han dobbelt så meget på railet efter en hård landing
-              if (N <= 0) return;
+              const Nh =
+                  pen > LUFT + DYB + (mid ? 0 : ENDE) - 0.004 && !ski.released ? this.#dybt(px, py, pz, nx, ny, nz) : 0,
+                Nt = N + Nh; // fjederen og det hårde under den bærer sammen
+              if (Nt <= 0) return;
               const vd = vx * q.dx + vy * q.dy + vz * q.dz,
-                fr = -clamp(vd / 0.3, -1, 1) * tw.railFriction * N,
+                fr = -clamp(vd / 0.3, -1, 1) * tw.railFriction * Nt,
                 vh = vx * hx + vz * hz,
-                fh = -clamp(vh / 0.25, -1, 1) * Math.min(0.3 * N, 0.4 * 480 * Math.abs(vh));
-              this.#push(i, px, py, pz, N * nx + fr * q.dx + fh * hx, N * ny + fr * q.dy, N * nz + fr * q.dz + fh * hz);
-              sum += N;
-              ski.rail += N;
-              ski.load += N;
-              this.railTouch = { rail: r, s: q.run + t, x: px, y: top, z: pz, v: vd, N, dir: q };
+                fh = -clamp(vh / 0.25, -1, 1) * Math.min(0.3 * Nt, 0.4 * 480 * Math.abs(vh));
+              this.#push(
+                i,
+                px,
+                py,
+                pz,
+                N * nx + fr * q.dx + fh * hx,
+                N * ny + fr * q.dy,
+                N * nz + fr * q.dz + fh * hz,
+                ski.released,
+              );
+              if (ski.released) return; // en løs ski ligger på railet, men den bærer ham ikke
+              sum += Nt;
+              ski.rail += Nt;
+              ski.load += Nt;
+              this.railTouch = { rail: r, s: q.run + t, x: px, y: top, z: pz, v: vd, N: Nt, dir: q };
             };
             if (Math.abs(cr) > 0.35) {
               for (const o of lines) {
@@ -927,12 +1024,18 @@ export class Rider {
       cy += (y / m - cy) * g;
       cz += (z / m - cz) * g;
     }
+    const P = this.felt;
     for (let i = 0; i < this.n; i++) {
       if (!this.#attached(i)) continue;
       const a = i * 3,
         rx = pos[a] - cx,
         ry = pos[a + 1] - cy,
-        rz = pos[a + 2] - cz;
+        rz = pos[a + 2] - cz,
+        m = this.mass[i],
+        k = this.isFoot[i] ? 0 : m;
+      P.x += m * lx + k * (ay * rz - az * ry);
+      P.y += m * ly + k * (az * rx - ax * rz);
+      P.z += m * lz + k * (ax * ry - ay * rx);
       if (this.isFoot[i]) phys.v.Set(vel[a] + lx, vel[a + 1] + ly, vel[a + 2] + lz);
       else
         phys.v.Set(
@@ -1074,6 +1177,10 @@ export class Rider {
         }
       s.released = false;
     }
+    this.nede = false;
+    this.vFoer = null;
+    this.haard.N = this.haard.n = 0;
+    for (const i of [10, 13]) this.stoevle(i, false);
     for (const c of this.contacts) c.b = 0;
     for (const j of Object.values(this.joints)) j.c.ResetWarmStart();
     for (const s of this.skis) {
@@ -1085,6 +1192,33 @@ export class Rider {
     this.momentum();
   }
 
+  /** Støder støvlen selv på sneen og railet? Det skal den, når han er styrtet, eller når skien er af. Ellers er det skien under den, der gør det. */
+  stoevle(i, fri) {
+    this.phys.lag(this.bodies[i], fri ? LAYER.BODY : LAYER.SKI);
+  }
+  /** Han er faldet: nu ligger hele kroppen i sneen. */
+  fald() {
+    this.nede = true;
+    for (const i of [10, 13]) this.stoevle(i, true);
+  }
+  /** Løs sne bærer også en krop, bare blødere: han ligger ca. 20 cm nede i den og falder ikke lige igennem til den hårde bund. Den bremser ham også. */
+  #iPudder(tw) {
+    const { pos, vel, mass, terrain: T } = this,
+      v = this.phys.v;
+    for (let i = 0; i < NPART; i++) {
+      const a = i * 3,
+        x = pos[a],
+        z = pos[a + 2];
+      if (!T.linjer && Math.abs(x) < T.half + 1) continue;
+      const d = T.visible(x, z) - pos[a + 1] + (i < 4 ? 0.1 : 0.05);
+      if (d <= 0) continue;
+      const m = mass[i],
+        w = Math.min(1, d / 0.15) * tw.powderDrag,
+        q = (d / 0.2) ** 2 * tw.gravity * m;
+      v.Set(-vel[a] * 0.5 * w * m, Math.min(q, 60 * m) - vel[a + 1] * 7 * w * m, -vel[a + 2] * 0.5 * w * m);
+      this.bodies[i].AddForce(v);
+    }
+  }
   release(si) {
     const s = this.skis[si];
     if (s.released) return false;
@@ -1093,6 +1227,7 @@ export class Rider {
       f.on = false;
     }
     s.released = true;
+    for (const f of s.fixed) this.stoevle(f.boot, true);
     for (let i = 0; i < 2; i++) if (this.grab[i]?.ski === si) this.letGo(i);
     return true;
   }
@@ -1173,6 +1308,7 @@ export class Rider {
         f.c.Release();
       }
     }
+    this.kerne.destroy();
     for (const b of this.bodies) this.phys.remove(b);
     this.bodies = [];
   }

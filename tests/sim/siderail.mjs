@@ -43,4 +43,4 @@ for (const [i, rl] of sim.terrain.rails.entries())
         }
 console.log(
   `${n} gange ind i siden: styrt ${ramt}, over på den anden side ${gennem}, blev ${n - ramt - gennem}\n${ramt >= 35 ? 1 : 0}/1`,
-); // 41 af 120 før og efter, at skinnebenet går fri, når foden står på railet
+); // 73 af 120, efter at stolperne og railets indre er blevet faste. 38, da skiene gik igennem dem

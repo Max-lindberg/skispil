@@ -1,8 +1,12 @@
 import initJolt from 'jolt-physics/wasm-compat';
 
-/** SKINNEBEN er et skinneben, hvis fod står på et rail. Det støder på alt andet end railet. */
-export const LAYER = { STATIC: 0, BODY: 1, SKI: 2, RAIL: 3, SKINNEBEN: 4 };
-const LAG = 5;
+/**
+ * STATIC er sneen, som kroppen falder på. Skiene mærker den som en kraft (rider.js), så de støder ikke på den her.
+ * RAIL er railets hele form, til kroppen. KERNE er det hårde inde i det, til skiene og støvlerne (kerne.js). PAEL er stolper, master og træer, og dem støder alt på.
+ */
+export const LAYER = { STATIC: 0, BODY: 1, SKI: 2, RAIL: 3, KERNE: 4, PAEL: 5 };
+const LAG = 6,
+  HUL = 3.4028234663852886e38; // sådan skriver Jolt et hul i et højdefelt (FLT_MAX)
 let mod = null;
 export async function loadJolt() {
   return (mod ??= await initJolt());
@@ -21,15 +25,16 @@ export class Physics {
     f.EnableCollision(LAYER.STATIC, LAYER.BODY);
     f.EnableCollision(LAYER.BODY, LAYER.BODY);
     f.EnableCollision(LAYER.RAIL, LAYER.BODY);
-    f.EnableCollision(LAYER.STATIC, LAYER.SKINNEBEN);
-    f.EnableCollision(LAYER.BODY, LAYER.SKINNEBEN);
-    f.EnableCollision(LAYER.SKINNEBEN, LAYER.SKINNEBEN);
+    f.EnableCollision(LAYER.KERNE, LAYER.SKI);
+    f.EnableCollision(LAYER.PAEL, LAYER.BODY);
+    f.EnableCollision(LAYER.PAEL, LAYER.SKI);
     const bp = new J.BroadPhaseLayerInterfaceTable(LAG, 2);
     bp.MapObjectToBroadPhaseLayer(LAYER.STATIC, new J.BroadPhaseLayer(0));
     bp.MapObjectToBroadPhaseLayer(LAYER.BODY, new J.BroadPhaseLayer(1));
     bp.MapObjectToBroadPhaseLayer(LAYER.SKI, new J.BroadPhaseLayer(1));
     bp.MapObjectToBroadPhaseLayer(LAYER.RAIL, new J.BroadPhaseLayer(0));
-    bp.MapObjectToBroadPhaseLayer(LAYER.SKINNEBEN, new J.BroadPhaseLayer(1));
+    bp.MapObjectToBroadPhaseLayer(LAYER.KERNE, new J.BroadPhaseLayer(1)); // den flyttes i hvert skridt
+    bp.MapObjectToBroadPhaseLayer(LAYER.PAEL, new J.BroadPhaseLayer(0));
     s.mObjectLayerPairFilter = f;
     s.mBroadPhaseLayerInterface = bp;
     s.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, f, LAG);
@@ -66,6 +71,10 @@ export class Physics {
   }
   sphere(r) {
     return new this.J.SphereShape(r);
+  }
+  /** Et rør langs y med flade ender. */
+  cylinder(hh, r) {
+    return new this.J.CylinderShape(hh, r, Math.min(0.01, r * 0.2));
   }
 
   dynamic(
@@ -122,17 +131,18 @@ export class Physics {
     J.destroy(s);
     return b;
   }
-  static(shape, p, q = { x: 0, y: 0, z: 0, w: 1 }, friction = 0.3, layer = LAYER.STATIC) {
+  static(shape, p, q = { x: 0, y: 0, z: 0, w: 1 }, friction = 0.3, layer = LAYER.STATIC, group = null, sub = 0) {
+    this.r.Set(p.x, p.y, p.z);
+    this.q.Set(q.x, q.y, q.z, q.w);
     const J = this.J,
-      s = new J.BodyCreationSettings(
-        shape,
-        new J.RVec3(p.x, p.y, p.z),
-        new J.Quat(q.x, q.y, q.z, q.w),
-        J.EMotionType_Static,
-        layer,
-      );
+      s = new J.BodyCreationSettings(shape, this.r, this.q, J.EMotionType_Static, layer);
     s.mFriction = friction;
     s.mRestitution = 0;
+    if (group) {
+      s.mCollisionGroup.SetGroupFilter(group);
+      s.mCollisionGroup.SetGroupID(1);
+      s.mCollisionGroup.SetSubGroupID(sub);
+    }
     const b = this.bi.CreateBody(s);
     this.bi.AddBody(b.GetID(), J.EActivation_DontActivate);
     J.destroy(s);
@@ -140,6 +150,15 @@ export class Physics {
   }
   lag(b, layer) {
     this.bi.SetObjectLayer(b.GetID(), layer);
+  }
+  /** Flytter noget, der står fast. */
+  flyt(b, p, q) {
+    this.r.Set(p.x, p.y, p.z);
+    this.q.Set(q.x, q.y, q.z, q.w);
+    this.bi.SetPositionAndRotation(b.GetID(), this.r, this.q, this.J.EActivation_DontActivate);
+  }
+  form(b, shape) {
+    this.bi.SetShape(b.GetID(), shape, false, this.J.EActivation_DontActivate);
   }
   remove(b) {
     this.bi.RemoveBody(b.GetID());
@@ -228,24 +247,43 @@ export class Physics {
     c.SetLimitsSpringSettings(s);
   }
 
-  /** Højdefelt-flise: n x n prøver med afstand cell, hjørne i (x0, z0). */
-  heightTile(x0, z0, n, cell, fn) {
+  /** Opskriften på et stykke sne: n x n højder i H med afstanden cx og cz, hjørne i (x0, z0). Infinity er et hul. */
+  hoejder(x0, z0, n, cx, cz, H) {
     const J = this.J,
       s = new J.HeightFieldShapeSettings();
     s.mOffset.Set(x0, 0, z0);
-    s.mScale.Set(cell, 1, cell);
+    s.mScale.Set(cx, 1, cz);
     s.mSampleCount = n;
     s.mBlockSize = 4;
     s.mBitsPerSample = 8;
     s.mHeightSamples.resize(n * n);
     const mem = new Float32Array(J.HEAPF32.buffer, J.getPointer(s.mHeightSamples.data()), n * n);
-    const tmp = new Float32Array(n * n);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) tmp[j * n + i] = fn(x0 + i * cell, z0 + j * cell);
-    mem.set(tmp);
+    for (let i = 0; i < n * n; i++) mem[i] = H[i] === Infinity ? HUL : H[i];
+    return s;
+  }
+  /** Opskriften på en klods med hjørnerne P, [x, y, z] hver. */
+  klods(P) {
+    const s = new this.J.ConvexHullShapeSettings();
+    s.mMaxConvexRadius = 0.005;
+    for (const [x, y, z] of P) {
+      this.v.Set(x, y, z);
+      s.mPoints.push_back(this.v);
+    }
+    return s;
+  }
+  /** Mange former i én krop, der står fast: [form eller opskrift, sted, drejning]. Opskrifterne slettes sammen med den store. */
+  samlet(L, friction, layer) {
+    const J = this.J,
+      s = new J.StaticCompoundShapeSettings();
+    for (const [f, p, q] of L) {
+      this.v.Set(p?.x ?? 0, p?.y ?? 0, p?.z ?? 0);
+      this.q.Set(q?.x ?? 0, q?.y ?? 0, q?.z ?? 0, q?.w ?? 1);
+      if (f.Create) s.AddShapeShapeSettings(this.v, this.q, f, 0);
+      else s.AddShapeShape(this.v, this.q, f, 0);
+    }
     const res = s.Create();
-    if (res.HasError()) throw new Error('Højdefelt: ' + res.GetError().c_str());
-    const sh = res.Get();
-    const b = this.static(sh, { x: 0, y: 0, z: 0 }, undefined, 0.28);
+    if (res.HasError()) throw new Error('Fast form: ' + res.GetError().c_str());
+    const b = this.static(res.Get(), { x: 0, y: 0, z: 0 }, undefined, friction, layer);
     J.destroy(s);
     return b;
   }
