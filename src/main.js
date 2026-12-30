@@ -12,7 +12,7 @@ import { LOOKS } from './render/post.js';
 import { FINGRE } from './enhed.js';
 import { FxSound, Replay } from './replay.js';
 import { FX } from './render/spray.js';
-import { OUTFITS, defaultLook, fuld } from './render/looks.js';
+import { OUTFITS, defaultLook, fuld, nyBrille } from './render/looks.js';
 import { h } from './ui/dom.js';
 import { checkMap } from './ui/editor.js';
 import { Maerke } from './ui/maerke.js';
@@ -52,7 +52,10 @@ const store = {
           ny = defaultRider(g).stance[g];
         for (const k in gl) if (S[k] === gl[k]) S[k] = ny[k];
       }
-      if (d.look && JSON.stringify(d.look) === JSON.stringify({ ...OUTFITS.torden, navn: 'Torden' }))
+      if (
+        d.look &&
+        JSON.stringify({ ...d.look, goggles: 0 }) === JSON.stringify({ ...OUTFITS.torden, goggles: 0, navn: 'Torden' })
+      )
         d.look = defaultLook(); // sættet hed Torden dengang
       d.v = 2;
     }
@@ -69,6 +72,8 @@ const store = {
       if (d.look) d.look = fuld(d.look);
       d.v = 4;
     }
+    // Udgave 6: hjelmene er runde og matte og har et stort glas uden stel. Det kommer før udgave 5, som sammenligner med sættet, som det ser ud nu.
+    if (d.v < 6 && d.look?.goggles) d.look.goggles = nyBrille(d.look);
     if (d.v < 5) {
       // Udgave 5: Havregryn er standard for alle. Går man stadig i Steez fra før uden selv at have rettet i det, skifter man med. Huden er ens egen.
       const ens = (a, b) =>
@@ -79,6 +84,7 @@ const store = {
         d.look = { ...defaultLook(), ...(d.look.skin && { skin: d.look.skin }) };
       d.v = 5;
     }
+    if (d.v < 6) d.v = 6;
     d.look = mix(defaultLook(), d.look);
     // gemte navne fra den danske udgave bliver til de engelske
     const EN = {

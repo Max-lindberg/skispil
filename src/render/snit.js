@@ -1,4 +1,4 @@
-import { cone, ellipsoid, len, smin, solid } from './sdf.js';
+import { cone, ellipsoid, len, smaxf, smin, solid, stoej } from './sdf.js';
 
 /**
  * Snit til streetwear: hoodie, T-shirt over langærmet, langærmet og seks slags brede bukser.
@@ -74,8 +74,8 @@ export const TOPPE = {
 
 /** Halsåbningen på en rund hals: midten og de to halve akser. Shaderen tegner ribben efter samme mål. */
 export const HALS = { z: -0.008, a: 0.081, b: 0.085 };
-/** Åbningen på en hoodie er større: hætten sidder på kanten og fylder resten ud. */
-const HAETTEHUL = { z: 0.002, a: 0.1, b: 0.098 };
+/** Åbningen på en hoodie og en jakke er større: hætten eller kraven sidder på kanten og fylder resten ud. */
+export const HAETTEHUL = { z: 0.002, a: 0.1, b: 0.098 };
 
 /** Akse med retning og længde. Arme og ben er helt strakte, når tøjet sys, så ét stykke er nok. */
 const akse = (s, d, l) => ({ s, d, l });
@@ -406,11 +406,32 @@ export function bukser(type, sk, o, P, pt) {
 }
 
 /**
+ * Kraven på en jakke uden hætte: to lag stof på højkant om halsen, lidt højere i nakken end foran. Den dækker hullet i stoffet ligesom hætten
+ * og sidder stift på brystet (egne koordinater).
+ */
+export function krave(sk, o) {
+  const y0 = sk.off.shoulder[1].y,
+    tyk = o.fabric === 'puffer' ? 0.011 : 0.0045,
+    midt = (x, y, z) => {
+      const t = clamp((y - y0) / 0.09, 0, 1); // smallere opad
+      return oval(x, z - lerp(0.002, -0.004, t), lerp(0.106, 0.094, t), lerp(0.105, 0.097, t));
+    },
+    fn = (x, y, z) => {
+      const top = y0 + 0.088 + 0.12 * z - 0.006 * ss(0.012, 0.0, Math.abs(x)) * +(z < 0), // et lille hak ved lynlåsen
+        n = stoej(x * 22 + 5, y * 22, z * 22) - 0.5;
+      return smaxf(Math.abs(midt(x, y, z) + 0.004 * n) - tyk, Math.max(y - top, y0 - 0.035 - y), 0.006);
+    };
+  return solid(fn, [-0.13, y0 - 0.04, -0.13], [0.13, y0 + 0.12, 0.13], 0.0055, (x, y, z) =>
+    clamp(0.5 - midt(x, y, z) / 0.006, 0, 1),
+  );
+}
+
+/**
  * Hætten, når den er slået ned: en rullet kant, der starter ved lynlåsen, går op om halsen og bagud, en skål med foret indad, og en pose ned ad ryggen.
  * Kanten ligger oven på hullet i stoffet hele vejen rundt, så man aldrig ser, hvor trøjen er klippet.
  * Den er stiv og sidder på brystet (egne koordinater), og riderview.js lader den vippe. Så koster den ingenting i tøjets regnekerne.
  */
-export function haette(sk, o) {
+export function haette(sk, o, grov = false) {
   const f = sk.fat,
     fit = o.fit ?? 1,
     y0 = sk.off.shoulder[1].y,
@@ -430,11 +451,13 @@ export function haette(sk, o) {
     ]);
   }
   const G = R.map((p) => [p[0], p[1] / HOEJ, p[2]]);
-  /** Afstand til rullen og nærmeste stykke af den. */
+  /** Afstand til rullen og nærmeste stykke af den. Kun stykkerne ud for punktet regnes: resten er længere væk. */
   const rulle = (x, y, z) => {
+    const v = Math.atan2(x / (0.102 * b), -(z - 0.002) / (z > 0.002 ? 0.128 : 0.099)),
+      m = Math.round(((v - 0.1) / (Math.PI - 0.1)) * 18 - 0.5);
     let d = 1e9,
       n = 0;
-    for (let i = 0; i < 18; i++) {
+    for (let i = clamp(m - 3, 0, 12), til = i + 6; i < til; i++) {
       const q = cone(x, y / HOEJ, z, G[i], G[i + 1], R[i][3], R[i + 1][3]);
       if (q < d) {
         d = q;
@@ -447,7 +470,8 @@ export function haette(sk, o) {
     hul = (x, y, z) => ellipsoid(x, y, z, 0, y0 + 0.127, 0.03, 0.078 * b, 0.11, 0.102);
   const fn = (x, y, z) => {
     const ax = Math.abs(x);
-    let d = rulle(ax, y, z)[0];
+    const [rd, rn] = rulle(ax, y, z);
+    let d = rd;
     // posen: bredest foroven og samlet i en rund spids mellem skulderbladene
     const v = clamp((y0 + 0.05 - y) / 0.24, 0, 1);
     d = smin(d, ellipsoid(ax * (1 + 0.75 * v ** 1.6), y, z, 0, y0 - 0.045, zp, 0.118 * b, 0.135, 0.046), 0.05);
@@ -455,16 +479,37 @@ export function haette(sk, o) {
     d = smin(d, ellipsoid(x, y, z, 0, y0 + 0.045, 0.03, 0.095 * b, 0.055, 0.105), 0.03);
     d = Math.max(d, -hul(x, y, z));
     // folder på tværs af posen, hvor stoffet hænger i sin egen vægt
-    d += 0.0022 * Math.sin((y - y0) * 88 + ax * 24 + 1.2) * ss(0.08, 0.13, z) * ss(0.06, -0.02, y - y0);
+    d +=
+      0.0036 *
+      Math.sin((y - y0) * 92 + ax * 30 + 1.2 + 1.4 * Math.sin(x * 34 + 0.7)) *
+      ss(0.08, 0.13, z) *
+      ss(0.06, -0.02, y - y0);
+    // og folder på tværs af rullen, hvor det dobbelte stof bliver bøjet rundt om halsen. Ikke ens på de to sider
+    const w = Math.atan2(x, -z),
+      n = stoej(x * 16 + 9, y * 16, z * 16),
+      m = stoej(x * 9 + 31, y * 9, z * 9);
+    d +=
+      (0.0042 * (m - 0.15) * Math.sin(w * 11 + 7 * n + (y - y0) * 30) +
+        0.0008 * Math.sin(w * 24 + 9 * m - (y - y0) * 60)) *
+      ss(0.02, 0.05, y - y0) *
+      // øverst sidder snoren i en syet kant, og den er for stiv til at folde
+      (1 - 0.7 * ss(0.2, 0.9, (y - R[rn][1]) / (HOEJ * R[rn][3])));
     return Math.max(d, y0 - 0.2 - y);
   };
   // zone: 1 = foret, 0 = ydersiden. Værdien glider over to centimeter, så grænsen bliver en glat linje lidt inde på rullen
-  return solid(fn, [-0.17, y0 - 0.2, -0.15], [0.17, y0 + 0.17, 0.1 * f + 0.125], 0.0095, (x, y, z) => {
-    const ax = Math.abs(x),
-      n = rulle(ax, y, z)[1],
-      C = R[n],
-      l = len(C[0], C[2] - 0.01) || 1,
-      ind = ((ax - C[0]) * C[0] + (z - C[2]) * (C[2] - 0.01)) / l + 0.35 * C[3];
-    return clamp(0.5 - Math.min(hul(x, y, z) - 0.004, Math.max(ind, C[1] - 0.4 * C[3] - y)) / 0.02, 0, 1);
-  });
+  return solid(
+    fn,
+    [-0.17, y0 - 0.2, -0.15],
+    [0.17, y0 + 0.17, 0.1 * f + 0.125],
+    grov ? 0.0125 : 0.007,
+    (x, y, z) => {
+      const ax = Math.abs(x),
+        n = rulle(ax, y, z)[1],
+        C = R[n],
+        l = len(C[0], C[2] - 0.01) || 1,
+        ind = ((ax - C[0]) * C[0] + (z - C[2]) * (C[2] - 0.01)) / l + 0.35 * C[3];
+      return clamp(0.5 - Math.min(hul(x, y, z) - 0.004, Math.max(ind, C[1] - 0.4 * C[3] - y)) / 0.02, 0, 1);
+    },
+    true,
+  );
 }

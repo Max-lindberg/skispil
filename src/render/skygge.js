@@ -204,14 +204,20 @@ export class Skygger {
     );
     const foer = r.getRenderTarget(),
       env = s.environment;
-    if (lag === LAG.fast) for (const o of this.saer) ((o.userData.lys = o.material), (o.material = o.userData.dybde));
+    const saer = lag === LAG.fast ? this.saer : (s.userData.rytterLod ?? []);
+    for (const o of saer) {
+      const q = o.userData;
+      q.lys = [o.material, o.geometry];
+      if (q.dybde) o.material = q.dybde;
+      if (q.fjern) o.geometry = q.fjern;
+    }
     s.overrideMaterial = this.mat;
     s.environment = null;
     r.setRenderTarget(til);
     r.render(s, c);
     s.overrideMaterial = null;
     s.environment = env;
-    if (lag === LAG.fast) for (const o of this.saer) o.material = o.userData.lys;
+    for (const o of saer) [o.material, o.geometry] = o.userData.lys;
     r.setRenderTarget(foer);
   }
   /** Skyder et punkt hen i hele billedpunkter, så kanterne ikke kravler, når kortet flytter sig. */

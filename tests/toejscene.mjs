@@ -58,7 +58,28 @@ export async function scene(X) {
           return a;
         };
         // Situationen kan have en tid på: «staa@1.4» stopper efter 1,4 sekunder, «grab@0.6» efter 0,6 sekunder i luften og «grab@t3.5» 3,5 sekunder efter starten. Svaret siger altid, hvilket tøj figuren faktisk har på.
-        window.koer = async (look, sit, lys, ret, vis, drej) => {
+        // Ler: samme net i ensfarvet gråt uden sømme, tryk og struktur, så man kun ser formen. fin = andre tal til folderne (STOF i fin.js)
+        window.ler = async () => {
+          const MeshStandardMaterial = g.view.mMetal.constructor, // kun spillets egen kode kender three ved navn
+            { HENT } = await import('/src/render/fin.js'),
+            { luft } = await import('/src/render/himmel.js');
+          for (const [i, o] of g.world.scene.userData.rytterLod.filter((q) => q.userData.nr !== undefined).entries()) {
+            const m = new MeshStandardMaterial({ color: i ? 0xa8a49c : 0x8d8a86, roughness: 0.85, side: 2 }),
+              f = g.view.fin?.felter[i];
+            if (f)
+              m.onBeforeCompile = (s) => {
+                Object.assign(s.uniforms, { tFX: f.tFX, tFN: f.tFN, uTyk: f.uTyk });
+                s.vertexShader = s.vertexShader
+                  .replace('#include <common>', '#include <common>\n' + HENT)
+                  .replace('#include <beginnormal_vertex>', 'hentFin(); vec3 objectNormal = finN;')
+                  .replace('#include <begin_vertex>', 'vec3 transformed = finX;');
+              };
+            m.customProgramCacheKey = () => 'ler' + !!f;
+            o.material = luft(m, true);
+          }
+        };
+        window.koer = async (look, sit, lys, ret, vis, drej, fin) => {
+          if (fin) Object.assign((await import('/src/render/fin.js')).STOF, fin);
           window.S1 = window.F1 = null;
           if (g.time0 !== lys) g.setTime(lys);
           if (sit === 'dukke') return window.dukke(look, ret, vis, drej);
@@ -103,6 +124,8 @@ export async function scene(X) {
             window.hver?.(i, t);
           }
           g.post.render = tegn;
+          g.view.fint?.(); // de fine udgaver laves ellers først lidt efter lidt, når kameraet er tæt på
+          if (X.ler) await window.ler();
           const c = g.sim.ctrl;
           const paa = g.view.garments.map((q) => q.n).join('+');
           return `${g.look.navn} (${g.look.jacket.type ?? 'gammel'}, ${g.look.pants.type ?? 'gammel'}, ${paa} punkter) ${sit} t ${(g.sim.time - t0).toFixed(2)} fart ${c.speed.toFixed(1)} ${c.phase}${c.crashed ? ' styrtet' : ''}${g.sim.rider.grab.some(Boolean) ? ' greb' : ''}`;

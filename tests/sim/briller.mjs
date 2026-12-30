@@ -1,22 +1,28 @@
-// Sidder retro-brillen rigtigt? Skummet skal nå ind til hud, halsedisse, hjelm eller hue hele vejen rundt, og intet må stikke ind i hjelmen.
+// Sidder begge slags store goggles rigtigt? Skummet skal nå ind til hud, halsedisse, hjelm eller hue hele vejen rundt, og intet må stikke ind i hjelmen.
 // node tests/sim/briller.mjs
-import { retro } from '../../src/render/briller.js';
-import { ansigt, helmetShell, hueF } from '../../src/render/riderview.js';
+import { byg } from '../../src/render/briller.js';
+import { helmetShell } from '../../src/render/hjelm.js';
+import { ansigt } from '../../src/render/hoved.js';
+import { hueF } from '../../src/render/riderview.js';
 const f = (x, d = 1) => (x * 1000).toFixed(d).replace('.', ',');
 let ok = 0,
   n = 0;
-for (const [navn, hat] of [
-  ['hjelm', helmetShell],
-  ['hue', hueF],
+for (const [form, navn, hat] of [
+  ['retro', 'hjelm', helmetShell],
+  ['retro', 'hue', hueF],
+  ['vid', 'hjelm', helmetShell],
+  ['vid', 'hue', hueF],
 ])
   for (const mask of [false, true]) {
     const t = performance.now(),
       A = ansigt(mask),
-      B = retro(A, hat),
+      under = form === 'vid' && navn === 'hjelm', // remmen går ind under skallen, og glasset ligger lige inden for dens kant
+      B = byg(form, A, hat, navn === 'hue'),
       ms = performance.now() - t,
       P = B.skum.attributes.position,
       r = 5,
-      hoved = (...p) => Math.min(A(...p), hat(...p));
+      hoved = (...p) => Math.min(A(...p), hat(...p)),
+      paa = under ? A : hat;
     // skummets inderste ring: hvor langt fra hovedet? Under 0 er inde i huden, så der er ingen sprække
     let vaerst = -1;
     for (let i = r - 1; i < P.count; i += r) vaerst = Math.max(vaerst, hoved(P.getX(i), P.getY(i), P.getZ(i)));
@@ -24,14 +30,14 @@ for (const [navn, hat] of [
     let inde = 1;
     for (const g of [B.glas]) {
       const q = g.attributes.position;
-      for (let i = 0; i < q.count; i++) inde = Math.min(inde, hoved(q.getX(i), q.getY(i), q.getZ(i)));
+      for (let i = 0; i < q.count; i++) inde = Math.min(inde, (under ? A : hoved)(q.getX(i), q.getY(i), q.getZ(i)));
     }
     // remmen skal ligge på hjelmen eller spænde frit over den, aldrig gå ind i den
     let rem = 1,
       fri = 0;
     const R = B.rem.attributes.position;
     for (let i = 0; i < R.count; i++) {
-      const d = hat(R.getX(i), R.getY(i), R.getZ(i));
+      const d = paa(R.getX(i), R.getY(i), R.getZ(i));
       rem = Math.min(rem, d);
       if (R.getZ(i) > -0.02) fri = Math.max(fri, d);
     }
@@ -69,7 +75,7 @@ for (const [navn, hat] of [
     n++;
     if (god) ok++;
     console.log(
-      `${navn.padEnd(6)} ${mask ? 'med ' : 'uden'} halsedisse: ${B.huller} sprækker, skummets inderkant ${f(-vaerst)} mm inde i huden (værste sted), dybeste skum ${f(B.dybest)} mm | glas ${f(inde)} mm fra hoved og hjelm | rem ${f(rem)} mm fra hatten, højst ${f(fri)} mm fri bagtil | længst ude ${f(st, 0)} mm | flader udad (glas, rem, skum) ${vend.map((q) => (q * 100).toFixed(0)).join('/')} % | ${B.stel.index.count / 3 + B.glas.index.count / 3 + B.skum.index.count / 3 + B.rem.index.count / 3} trekanter, bygget på ${ms.toFixed(0)} ms`,
+      `${god ? '  ' : '✗ '}${form.padEnd(6)} ${navn.padEnd(6)} ${mask ? 'med ' : 'uden'} halsedisse: ${B.huller} sprækker, skummets inderkant ${f(-vaerst)} mm inde i huden (værste sted), dybeste skum ${f(B.dybest)} mm | glas ${f(inde)} mm fra hoved og hjelm | rem ${f(rem)} mm fra hatten, højst ${f(fri)} mm fri bagtil | længst ude ${f(st, 0)} mm | flader udad (glas, rem, skum) ${vend.map((q) => (q * 100).toFixed(0)).join('/')} % | ${B.stel.index.count / 3 + B.glas.index.count / 3 + B.skum.index.count / 3 + B.rem.index.count / 3} trekanter, bygget på ${ms.toFixed(0)} ms`,
     );
   }
 console.log(`goggles: ${ok}/${n}`);

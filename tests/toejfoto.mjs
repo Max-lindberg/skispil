@@ -25,8 +25,8 @@ for (const l of X.looks)
       const navn = typeof l === 'string' ? l : (l.navn ?? l.fra),
         r = await page
           .evaluate(
-            ([l, s, t, ret, vis, drej]) => window.koer(l, s, t, ret, vis, drej),
-            [l.fra ?? l, s, t, l.ret ?? X.ret, l.vis, l.drej],
+            ([l, s, t, ret, vis, drej, fin]) => window.koer(l, s, t, ret, vis, drej, fin),
+            [l.fra ?? l, s, t, l.ret ?? X.ret, l.vis, l.drej, l.fin],
           )
           .catch((e) => 'FEJL ' + e.message.slice(0, 600));
       for (const [v, o] of Object.entries(l.vinkler ?? X.vinkler)) {

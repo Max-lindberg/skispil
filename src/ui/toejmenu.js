@@ -10,8 +10,10 @@ import {
   OVERDELE,
   PATTERNS,
   REM,
+  STAVE,
   STEL,
   fuld,
+  stave,
   tilfaeldigt,
 } from '../render/looks.js';
 import { h, hex, nf, slider, slug } from './dom.js';
@@ -166,6 +168,7 @@ export function toejmenu(ui) {
       const o = fuld(structuredClone(l));
       o.jacket.under ??= { pattern: 'vaffel', ...MOENSTERFARVER.vaffel };
       o.jacket.foer ??= { pattern: 'grunge', ...MOENSTERFARVER.grunge };
+      o.poles = stave(o);
       return o;
     };
   g.look = klar(g.look);
@@ -177,6 +180,7 @@ export function toejmenu(ui) {
   const J = () => g.look.jacket,
     P = () => g.look.pants,
     B = () => g.look.goggles,
+    T = () => g.look.poles,
     vaelg = (navn, valg, get, set) => {
       const b = vaelger(navn, valg, get, (v) => (set(v), frisk()));
       friske.push(b.tegn);
@@ -269,7 +273,9 @@ export function toejmenu(ui) {
         'button.fit',
         {
           onclick: () => {
-            g.look = { ...klar(o), skin: g.look.skin }; // huden er ens egen og følger ikke med tøjet
+            const { skin, poles } = g.look; // huden er ens egen og følger ikke med tøjet
+            g.look = { ...klar(o), skin };
+            if (!egen) g.look.poles.type = poles.type; // går man med stave, beholder man dem, og de får sættets farver
             luk();
             byg();
             frisk();
@@ -530,7 +536,7 @@ export function toejmenu(ui) {
       (v) => ((B().form = v), byg()),
     ),
     kun(
-      () => B().form === 'retro',
+      () => B().form !== 'gammel',
       vaelg(
         'Frame',
         STEL,
@@ -551,19 +557,19 @@ export function toejmenu(ui) {
       ),
     ),
     farver(
-      kun(() => B().form !== 'retro' || (B().stel ?? 'egen') === 'egen', tung('Frame', B, 'frame')),
-      kun(() => B().form !== 'retro' || (B().glas ?? 'egen') === 'egen', tung('Lens', B, 'lens')),
+      kun(() => B().form === 'gammel' || (B().stel ?? 'egen') === 'egen', tung('Frame', B, 'frame')),
+      kun(() => B().form === 'gammel' || (B().glas ?? 'egen') === 'egen', tung('Lens', B, 'lens')),
       kun(
-        () => B().form === 'retro' && (B().glas ?? 'egen') === 'egen',
+        () => B().form !== 'gammel' && (B().glas ?? 'egen') === 'egen',
         farve(
           'Lens edge',
           () => B().kant ?? B().lens,
           (v) => ((B().kant = v), byg()),
         ),
       ),
-      kun(() => B().form !== 'retro' || (B().rem ?? 'egen') === 'egen', tung('Strap', B, 'strap')),
+      kun(() => B().form === 'gammel' || (B().rem ?? 'egen') === 'egen', tung('Strap', B, 'strap')),
       kun(
-        () => B().form === 'retro' && (B().rem ?? 'egen') === 'egen',
+        () => B().form !== 'gammel' && (B().rem ?? 'egen') === 'egen',
         farve(
           'Strap stripes',
           () => B().strap2 ?? '#f3f1ea',
@@ -597,6 +603,17 @@ export function toejmenu(ui) {
       tung('Boots', () => g.look.boots, 'c1'),
       tung('Sole and cuff', () => g.look.boots, 'c2'),
     ),
+
+    g.gear === 'ski' && h('h3', null, 'Poles'),
+    g.gear === 'ski' &&
+      vaelg(
+        'Poles',
+        STAVE,
+        () => T().type,
+        (v) => ((T().type = v), byg()),
+      ),
+    g.gear === 'ski' &&
+      kun(() => T().type !== 'ingen', farver(f('Shaft', T, 'c1'), f('Grip', T, 'c2'), f('Print and basket', T, 'c3'))),
   ];
   frisk();
   return ud;

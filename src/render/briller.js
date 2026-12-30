@@ -9,12 +9,14 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { maerker } from './hjelm.js';
 import { krabbe } from './logo.js';
 import { brugMoenster, moenstre } from './moenster.js';
 
 /**
- * Store retro-goggles fra halvfemserne. Stellet er en profil, der føres rundt om et omrids på en buet flade, så kanterne er skarpe og tykkelsen kan ses.
- * Skummet bagtil søger selv ind til ansigtet, hjelmen eller huen, så der aldrig er en sprække. Remmen spændes som en rigtig elastik om hjelmen.
+ * To slags store goggles: retro fra halvfemserne med tykt stel, og en uden stel, hvor det store glas går helt ud til kanten og lige op under hjelmen.
+ * Stellet er en profil, der føres rundt om et omrids på en buet flade, så kanterne er skarpe og tykkelsen kan ses.
+ * Skummet bagtil søger selv ind til ansigtet, hjelmen eller huen, så der aldrig er en sprække. Remmen spændes som en rigtig elastik om hoved, hjelm eller hue.
  * Alle mål er i meter i hovedets egne koordinater: y er op, og ansigtet vender mod -z.
  */
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -41,6 +43,8 @@ export const GLAS = {
   soelv: { navn: 'Silver mirror', midt: '#f3f6fa', kant: '#b9c2ce', spejl: 1 },
   blaa: { navn: 'Sun blue', midt: '#ffebbd', kant: '#2f6bff', spejl: 1 },
   pink: { navn: 'Pink glow', midt: '#ffb3bd', kant: '#ffab55', spejl: 1 },
+  nat: { navn: 'Midnight', midt: '#2b3446', kant: '#0d1015', spejl: 1 },
+  is: { navn: 'Ice blue', midt: '#8ccaff', kant: '#2f74e8', spejl: 1 },
   egen: { navn: 'Custom color', spejl: 1 },
 };
 export const REM = {
@@ -48,72 +52,166 @@ export const REM = {
   marine: { navn: 'Navy', c1: '#2b3158', c2: '#f3f3ef' },
   sten: { navn: 'Stone camo', c1: '#93918d', c2: '#17181a', sten: true },
   ren: { navn: 'All black', c1: '#121316', c2: '#3a3d43' },
+  ord: { navn: 'Big logo', c1: '#121316', c2: '#eceae4' },
   egen: { navn: 'Custom color' },
 };
 
 // ------------------------------------------------------------------ formen
-/** Halvdelen af omridset: x = meter ud ad glassets bue, y = højde. Næsten flad foroven, bredest på midten og et spidst hak til næsen. */
-const OMRIDS = [
-  [0, 0.063],
-  [0.022, 0.0628],
-  [0.044, 0.0608],
-  [0.0625, 0.0553],
-  [0.0765, 0.0448],
-  [0.0858, 0.029],
-  [0.0893, 0.0115],
-  [0.088, -0.0065],
-  [0.0822, -0.0225],
-  [0.0715, -0.0363],
-  [0.057, -0.0452],
-  [0.042, -0.0468],
-  [0.03, -0.0412],
-  [0.0212, -0.0295],
-  [0.0145, -0.0168],
-  [0.0078, -0.0068],
-  [0, -0.0032],
-];
-const HA = 0.0965, // glasfladen set ovenfra er en ellipse: bredde og dybde
-  HB = 0.074,
-  HZ = -0.0655,
-  MIDT = 0.009;
-/** Vinklen på ellipsen, når man har gået u meter ud ad den. */
-const BUE = (() => {
+/**
+ * omrids: halvdelen af kanten: x = meter ud ad glassets bue, y = højde. Spejles i den anden side.
+ * ha, hb, hz: glasfladen set ovenfra er en ellipse: halv bredde, dybde og midtens plads. krum og haeld: hvor meget den buer og hælder op og ned.
+ * profil: stellets tværsnit: [ud fra omridset i stellets bredde, frem fra glasfladen], fra læben ved glasset, over forkanten og ned ad siden.
+ * glas: hvor glasset ender, talt som i profilen. bul: ekstra krumning i spejlingen ud ad og op ad. rem: hvor remmen sidder på omridset, og hvor langt bag glasset. beslag: om den holdes af et beslag.
+ */
+const FORM = {
+  // næsten flad foroven, bredest på midten og et spidst hak til næsen
+  retro: {
+    omrids: [
+      [0, 0.063],
+      [0.022, 0.0628],
+      [0.044, 0.0608],
+      [0.0625, 0.0553],
+      [0.0765, 0.0448],
+      [0.0858, 0.029],
+      [0.0893, 0.0115],
+      [0.088, -0.0065],
+      [0.0822, -0.0225],
+      [0.0715, -0.0363],
+      [0.057, -0.0452],
+      [0.042, -0.0468],
+      [0.03, -0.0412],
+      [0.0212, -0.0295],
+      [0.0145, -0.0168],
+      [0.0078, -0.0068],
+      [0, -0.0032],
+    ],
+    ha: 0.0965,
+    hb: 0.074,
+    hz: -0.0655,
+    midt: 0.009,
+    krum: 1.9,
+    haeld: 0.12,
+    profil: [
+      [-1, -0.004],
+      [-1, 0.0022],
+      [-0.86, 0.0044],
+      [-0.55, 0.0058],
+      [-0.22, 0.0052],
+      [-0.03, 0.003],
+      [0.03, -0.001],
+      [0.05, -0.0075],
+      [-0.06, -0.0088],
+      [-0.06, -0.0108],
+      [0.05, -0.0122],
+      [0.02, -0.0195],
+    ],
+    glas: -0.97,
+    bule: 0.0032,
+    bul: [2.08, 5.2],
+    rem: [0.0885, 0.0135],
+    beslag: true,
+  },
+  // Glasset er et stykke af et rør. Overkanten følger hjelmens kant og ligger lige inden for den, og det næstyderste i profilen er glassets egen tykkelse
+  vid: {
+    omrids: [
+      [0, 0.0608],
+      [0.025, 0.0604],
+      [0.05, 0.0588],
+      [0.072, 0.0556],
+      [0.088, 0.0502],
+      [0.0995, 0.0402],
+      [0.1055, 0.026],
+      [0.1075, 0.0095],
+      [0.1062, -0.006],
+      [0.0995, -0.019],
+      [0.086, -0.0288],
+      [0.069, -0.0366],
+      [0.053, -0.0418],
+      [0.0385, -0.0416],
+      [0.0275, -0.0345],
+      [0.0195, -0.0235],
+      [0.0115, -0.0145],
+      [0, -0.0105],
+    ],
+    ha: 0.094,
+    hb: 0.088,
+    hz: -0.0385,
+    midt: 0.009,
+    krum: 0.5,
+    haeld: 0.07,
+    profil: [
+      [-0.02, 0.0013],
+      [0.02, 0.0009],
+      [0.02, -0.0006],
+      [-0.03, -0.0011],
+      [-0.26, -0.0013],
+      [-0.3, -0.003],
+      [-0.2, -0.0042],
+      [-0.18, -0.0105],
+      [-0.26, -0.0118],
+      [-0.26, -0.0135],
+      [-0.18, -0.0146],
+      [-0.24, -0.0175],
+    ],
+    glas: -0.02,
+    bule: 0,
+    bul: [0.6, 2.2],
+    rem: [0.1045, 0.0095],
+  },
+};
+const BRED = 0.0098,
+  former = {};
+/** Regner formen ud én gang: fladen, punkterne rundt om kanten og stellet. Over en hue sidder glasset lidt længere ude, for huen fylder. */
+function lav(navn, hue) {
+  const F = FORM[navn],
+    k = navn === 'vid' && hue,
+    ha = F.ha + (k ? 0.006 : 0),
+    hb = F.hb + (k ? 0.004 : 0),
+    hz = F.hz - (k ? 0.004 : 0);
+  /** Vinklen på ellipsen, når man har gået u meter ud ad den. */
   const T = [0];
   for (let i = 1; i <= 400; i++) {
     const a = ((i - 0.5) / 400) * 1.5708;
-    T.push(T[i - 1] + len(HA * Math.cos(a), HB * Math.sin(a)) * (1.5708 / 400));
+    T.push(T[i - 1] + len(ha * Math.cos(a), hb * Math.sin(a)) * (1.5708 / 400));
   }
-  return (u) => {
+  const bue = (u) => {
     const s = Math.abs(u);
     let i = 1;
     while (i < 400 && T[i] < s) i++;
     return Math.sign(u) * ((i - 1 + (s - T[i - 1]) / (T[i] - T[i - 1])) / 400) * 1.5708;
   };
-})();
-/** Stedet på glasfladen og dens retninger: ud ad buen, op og fremad. */
-function flade(u, v) {
-  const at = (p, q) => {
-    const a = BUE(p),
-      r = 1 - (q - MIDT) ** 2 * 1.9;
-    return [HA * r * Math.sin(a), q, HZ - HB * r * Math.cos(a) - (q - MIDT) * 0.12];
+  /** Stedet på glasfladen og dens retninger: ud ad buen, op og fremad. */
+  const flade = (u, v) => {
+    const at = (p, q) => {
+      const a = bue(p),
+        r = 1 - (q - F.midt) ** 2 * F.krum;
+      return [ha * r * Math.sin(a), q, hz - hb * r * Math.cos(a) - (q - F.midt) * F.haeld];
+    };
+    const P = at(u, v),
+      e = 0.0004,
+      d = (A, B) => {
+        const D = [A[0] - B[0], A[1] - B[1], A[2] - B[2]],
+          l = len(...D);
+        return D.map((x) => x / l);
+      },
+      U = d(at(u + e, v), at(u - e, v)),
+      W = d(at(u, v + e), at(u, v - e)),
+      N = [W[1] * U[2] - W[2] * U[1], W[2] * U[0] - W[0] * U[2], W[0] * U[1] - W[1] * U[0]];
+    return { P, U, W, N };
   };
-  const P = at(u, v),
-    e = 0.0004,
-    d = (A, B) => {
-      const D = [A[0] - B[0], A[1] - B[1], A[2] - B[2]],
-        l = len(...D);
-      return D.map((x) => x / l);
-    },
-    U = d(at(u + e, v), at(u - e, v)),
-    W = d(at(u, v + e), at(u, v - e)),
-    N = [W[1] * U[2] - W[2] * U[1], W[2] * U[0] - W[0] * U[2], W[0] * U[1] - W[1] * U[0]];
-  return { P, U, W, N };
+  /** Et punkt a gange stellets bredde ud fra omridset og d meter frem. */
+  const uden = (p, a, d) => {
+    const q = flade(p.u + p.nu * a * BRED, p.v + p.nv * a * BRED);
+    return q.P.map((x, i) => x + q.N[i] * d);
+  };
+  return { ...F, flade, uden, rundt: rundt(F.omrids) };
 }
 /** Punkter hele vejen rundt med lige stor afstand og retningen væk fra glasset. */
-const RUNDT = (() => {
+function rundt(omrids) {
   const H = [
-      ...OMRIDS,
-      ...OMRIDS.slice(1, -1)
+      ...omrids,
+      ...omrids
+        .slice(1, -1)
         .reverse()
         .map(([x, y]) => [-x, y]),
     ],
@@ -158,23 +256,7 @@ const RUNDT = (() => {
   // med uret set forfra: normalen skal pege udad
   if (ud[0].nv < 0) for (const p of ud) [p.nu, p.nv] = [-p.nu, -p.nv];
   return ud;
-})();
-const BRED = 0.0098;
-/** Stellets tværsnit: [ud fra omridset, frem fra glasfladen]. Fra læben ved glasset, over forkanten og ned ad siden. */
-const PROFIL = [
-  [-1, -0.004],
-  [-1, 0.0022],
-  [-0.86, 0.0044],
-  [-0.55, 0.0058],
-  [-0.22, 0.0052],
-  [-0.03, 0.003],
-  [0.03, -0.001],
-  [0.05, -0.0075],
-  [-0.06, -0.0088],
-  [-0.06, -0.0108],
-  [0.05, -0.0122],
-  [0.02, -0.0195],
-];
+}
 
 const net = (P, uv, idx, ekstra) => {
   const g = new BufferGeometry();
@@ -185,28 +267,24 @@ const net = (P, uv, idx, ekstra) => {
   g.computeVertexNormals();
   return g;
 };
-/** Et punkt a meter ud fra omridset og d meter frem. */
-const uden = (p, a, d) => {
-  const F = flade(p.u + p.nu * a, p.v + p.nv * a);
-  return F.P.map((x, i) => x + F.N[i] * d);
-};
-
 /**
- * Bygger brillen til et bestemt hoved. ansigt og hat er afstandsfunktioner (hat = hjelmens eller huens yderside).
+ * Bygger brillen til et bestemt hoved. ansigt og hat er afstandsfunktioner (hat = hjelmens eller huens yderside), og hue siger, om det er en hue.
  * Svarer med {stel, skum, glas, rem} og mål til prøven: huller = steder, hvor skummet ikke når ind.
  */
-export function retro(ansigt, hat) {
-  const M = RUNDT.length,
+export function byg(form, ansigt, hat, hue = false) {
+  const F = (former[form + hue] ??= lav(form, hue)),
+    { flade, uden, rundt: RUNDT, profil } = F,
+    M = RUNDT.length,
     hoved = (x, y, z) => Math.min(ansigt(x, y, z), hat(x, y, z)),
     P = [],
     uv = [],
     idx = [],
-    n = PROFIL.length;
+    n = profil.length;
   // --- stel
   for (let j = 0; j <= M; j++) {
     const p = RUNDT[j % M];
-    PROFIL.forEach(([a, d], i) => {
-      P.push(...uden(p, a * BRED, d));
+    profil.forEach(([a, d], i) => {
+      P.push(...uden(p, a, d));
       uv.push(j === M ? RUNDT[M - 1].s + 0.002 : p.s, i * 0.0035);
     });
   }
@@ -226,19 +304,19 @@ export function retro(ansigt, hat) {
     dybest = 0;
   for (let j = 0; j <= M; j++) {
     const p = RUNDT[j % M],
-      A = uden(p, PROFIL.at(-1)[0] * BRED - 0.0008, PROFIL.at(-1)[1] + 0.001),
+      A = uden(p, profil.at(-1)[0] - 0.08, profil.at(-1)[1] + 0.001),
       mod = [-A[0] * 0.92, (0.012 - A[1]) * 0.35, 0.03 - A[2]],
       l = len(...mod),
       D = mod.map((x) => x / l);
     let t = 0,
       ramt = false;
-    for (let k = 0; k < 60 && t < 0.09; k++) {
+    for (let k = 0; k < 90 && t < 0.09; k++) {
       const d = hoved(A[0] + D[0] * t, A[1] + D[1] * t, A[2] + D[2] * t);
-      if (d < 0.0004) {
-        ramt = true;
+      if (d < -0.0015) {
+        ramt = true; // strejfer den kun hjelmens kant, fortsætter den ind til panden
         break;
       }
-      t += Math.max(0.0004, d * 0.8);
+      t += Math.max(0.0006, d * 0.8);
     }
     if (!ramt && j < M) huller++;
     dybest = Math.max(dybest, t);
@@ -249,7 +327,7 @@ export function retro(ansigt, hat) {
       const q = i / (ringe - 1),
         ud = 0.0028 * Math.sin(q * Math.PI); // skummet buler lidt ud
       S.push(A[0] + D[0] * t * q + p.nu * ud, A[1] + D[1] * t * q + p.nv * ud, A[2] + D[2] * t * q);
-      suv.push(p.s, q * t);
+      suv.push(p.s, q);
     }
   }
   for (let j = 0; j < M; j++)
@@ -267,7 +345,7 @@ export function retro(ansigt, hat) {
     gidx = [],
     C = [0, 0.017],
     R = 16,
-    I = RUNDT.map((p) => [p.u - p.nu * BRED * 0.97, p.v - p.nv * BRED * 0.97]),
+    I = RUNDT.map((p) => [p.u + p.nu * BRED * F.glas, p.v + p.nv * BRED * F.glas]),
     // glassets overkant over et bestemt sted: hullerne hænger ned fra den
     top = (u) => {
       let b = 0.05;
@@ -284,12 +362,12 @@ export function retro(ansigt, hat) {
         [u1, v1] = I[j % M],
         u = lerp(C[0], u1, q),
         v = lerp(C[1], v1, q),
-        F = flade(u, v),
-        d = 0.0012 + 0.0032 * (1 - q * q);
-      G.push(...F.P.map((x, i) => x + F.N[i] * d));
+        S = flade(u, v),
+        d = 0.0012 + F.bule * (1 - q * q);
+      G.push(...S.P.map((x, i) => x + S.N[i] * d));
       guv.push(u, v);
       ned.push(top(u) - v);
-      kant.push((1 - q) * len(u1 - C[0], v1 - C[1]));
+      kant.push(F.bule ? (1 - q) * len(u1 - C[0], v1 - C[1]) : tilKant(I, u, v));
     }
   for (let r = 0; r < R; r++)
     for (let j = 0; j < M; j++) {
@@ -302,15 +380,27 @@ export function retro(ansigt, hat) {
   // glasset er en glat flade: brug fladens egen retning og ikke trekanternes
   const nn = glas.attributes.normal;
   for (let i = 0; i < nn.count; i++) {
-    const F = flade(guv[i * 2], guv[i * 2 + 1]),
-      bul = 5.2; // ekstra krumning i spejlingen, så himlen ikke ligger fladt
-    const v = [0, 1, 2].map((q) => F.N[q] + F.U[q] * guv[i * 2] * bul * 0.4 + F.W[q] * (guv[i * 2 + 1] - MIDT) * bul),
+    const S = flade(guv[i * 2], guv[i * 2 + 1]),
+      // ekstra krumning i spejlingen, så himlen ikke ligger fladt
+      v = [0, 1, 2].map((q) => S.N[q] + S.U[q] * guv[i * 2] * F.bul[0] + S.W[q] * (guv[i * 2 + 1] - F.midt) * F.bul[1]),
       l = len(...v);
     nn.setXYZ(i, v[0] / l, v[1] / l, v[2] / l);
   }
-  const { rem, beslag } = remForm(hat);
-  stel = mergeGeometries([stel, beslag]);
+  // til en hjelm går remmen på glasset uden stel ind under skallen og rundt om hovedet
+  const { rem, beslag } = remForm(F, form === 'vid' && !hue ? (x, y, z) => ansigt(x, y, z) - 0.002 : hat);
+  if (beslag) stel = mergeGeometries([stel, beslag]);
   return { stel, skum, glas, rem, huller, dybest };
+}
+/** Afstanden fra et sted på glasset ind til kanten. */
+function tilKant(I, u, v) {
+  let b = 1;
+  for (let j = 0; j < I.length; j++) {
+    const [x, y] = I[j],
+      [p, q] = I[(j + 1) % I.length],
+      t = clamp(((u - x) * (p - x) + (v - y) * (q - y)) / ((p - x) ** 2 + (q - y) ** 2), 0, 1);
+    b = Math.min(b, len(x + (p - x) * t - u, y + (q - y) * t - v));
+  }
+  return b;
 }
 /** Første og sidste række er samme sted: giv dem samme retning, så der ikke er en streg. */
 function soemloes(g, n, M) {
@@ -325,12 +415,12 @@ function soemloes(g, n, M) {
   }
 }
 
-/** Remmen: den strammeste vej fra stellets ene side, bag om hjelmen eller huen og frem til den anden. */
-function remForm(hat) {
+/** Remmen: den strammeste vej fra stellets ene side, bag om det, den ligger på, og frem til den anden. */
+function remForm({ flade, rem: [ru, rd], beslag }, hat) {
   const H = 0.0205, // halv højde
     raekker = [-1, -0.94, 0, 0.94, 1],
-    ende = [1, 0.9].map((q) => flade(0.0885 * q, 0.009)),
-    e = ende[0].P.map((x, i) => x - ende[0].N[i] * 0.0135),
+    ende = flade(ru, 0.009),
+    e = ende.P.map((x, i) => x - ende.N[i] * rd),
     v0 = Math.atan2(e[0], e[2]),
     n = 108,
     r0 = len(e[0], e[2]);
@@ -416,10 +506,13 @@ function remForm(hat) {
       return net(P, uv, idx);
     };
   const kort = Math.max(3, Math.round(n * 0.05)),
-    rem = lav(1, n - 1, 0.0024, 1, false),
-    // beslaget, som holder remmen fast på stellet
-    beslag = mergeGeometries([lav(0, kort, 0.0046, 1.07, true), lav(n - kort, n, 0.0046, 1.07, true)]);
-  return { rem, beslag, L };
+    rem = lav(beslag ? 1 : 0, beslag ? n - 1 : n, 0.0024, 1, false);
+  return {
+    rem,
+    // beslaget, som holder remmen fast på stellet. Uden stel er den syet fast bag glasset
+    beslag: beslag && mergeGeometries([lav(0, kort, 0.0046, 1.07, true), lav(n - kort, n, 0.0046, 1.07, true)]),
+    L,
+  };
 }
 
 // ------------------------------------------------------------------ materialer
@@ -445,11 +538,24 @@ export function stelMateriale(g) {
     m = new MeshStandardMaterial({ color: s.c ?? g.frame, roughness: s.ru ?? 0.45, metalness: s.me ?? 0 });
   return s.moenster ? stenPaa(m, s.moenster, 4.6) : m;
 }
-export const skumMateriale = () => new MeshStandardMaterial({ color: '#1a1b1e', roughness: 1 });
+/** Skummet i tre lag: tæt og sort mod stellet, lyst i midten og blødt og sort mod huden. */
+export function skumMateriale() {
+  const m = new MeshStandardMaterial({ color: '#1a1b1e', roughness: 1 });
+  m.defines = { USE_UV: '' };
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.175, 0.155), smoothstep(0.30, 0.33, vUv.y) * smoothstep(0.60, 0.57, vUv.y)) * (0.86 + 0.28 * fract(sin(dot(floor(vUv * vec2(2200.0, 60.0)), vec2(12.9898, 78.233))) * 43758.5453));',
+    );
+  };
+  m.customProgramCacheKey = () => 'skum';
+  return m;
+}
 
 /**
  * Spejlglasset: én farve på midten og en anden i kanten, og en spejling af himmel, fjelde og sne. Lufthullerne foroven er skåret med shaderen,
  * så de er lige skarpe på alle afstande: mørkt indeni og en lys kant forneden, hvor glassets tykkelse fanger lyset.
+ * Glasset uden stel har ingen huller, men en smal sort kant trykt på bagsiden og et lille mærke i hjørnet.
  */
 export function glasMateriale(g) {
   const q = GLAS[g.glas] ?? GLAS.egen,
@@ -462,8 +568,14 @@ export function glasMateriale(g) {
       clearcoat: 1,
       clearcoatRoughness: 0.03,
     }),
+    vid = g.form === 'vid',
     u = { uMidt: { value: midt }, uKantF: { value: kant }, uSpejl: { value: q.spejl } };
   m.envMapIntensity = 1.1;
+  m.defines = { ...m.defines, SNE: vid ? '0.95' : '0.80' };
+  if (vid) {
+    m.defines.VID = '';
+    u.uMk = { value: maerker() };
+  }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
@@ -475,33 +587,50 @@ export function glasMateriale(g) {
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vG; varying float vK; uniform vec3 uMidt, uKantF; uniform float uSpejl; float hul, laebe;',
+        '#include <common>\nvarying vec3 vG; varying float vK; uniform vec3 uMidt, uKantF; uniform float uSpejl; float hul, laebe, mrk = 0.0;\n#ifdef VID\nuniform sampler2D uMk;\n#endif',
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         { float k = smoothstep(0.024, 0.0015, vK + 0.004 * sin(vG.x * 90.0)); diffuseColor.rgb = mix(uMidt, uKantF, k);
+          #ifdef VID
+            float a = max(fwidth(vK), 0.00015); vec2 e = vec2(0.0715 - vG.x, vG.y - 0.0462) / 0.0165;
+            hul = smoothstep(0.0017 + a, 0.0017 - a, vK); laebe = 0.0; mrk = texture2D(uMk, vec2(0.5, 0.75) + e).a * step(abs(e.x), 0.5) * step(abs(e.y), 0.2); }
+          #else
           // ti halvrunde huller på række lige under stellet
           float x = vG.x / 0.0136, c = abs(x) < 5.0 ? (fract(x) - 0.5) * 0.0136 : 1.0, d = length(vec2(c, max(vG.z - 0.0010, 0.0))) - 0.0054, a = max(fwidth(d), 0.00015);
-          hul = 1.0 - smoothstep(-a, a, d); laebe = (1.0 - smoothstep(0.0, 0.0011, abs(d - 0.0004))) * smoothstep(0.0015, 0.004, vG.z); }`,
+          hul = 1.0 - smoothstep(-a, a, d); laebe = (1.0 - smoothstep(0.0, 0.0011, abs(d - 0.0004))) * smoothstep(0.0015, 0.004, vG.z); }
+          #endif`,
       )
       .replace(
         '#include <opaque_fragment>',
         `{ vec3 r = (vec4(reflect(-normalize(vViewPosition), normal), 0.0) * viewMatrix).xyz; float y = r.y, az = atan(r.x, -r.z);
-          vec3 b = diffuseColor.rgb;
-          float fjeld = 0.05 + 0.055 * abs(sin(az * 2.3 + 0.6)) + 0.03 * abs(sin(az * 5.9 + 1.0));
-          // sneen er lige så lys som himlen, så glasset er lyst, også når han kigger ned. Kun fjeldene ligger som et mørkt bånd imellem
-          vec3 himmel = mix(b * 1.10, b * 0.50, smoothstep(0.05, 0.85, y)), sne = mix(b * 1.04, b * 0.66, smoothstep(0.0, -0.80, y));
-          vec3 g = mix(sne, himmel, smoothstep(-0.015, 0.015, y)); g = mix(g, b * 0.40, smoothstep(-0.012, 0.004, y) * smoothstep(0.012, -0.004, y - fjeld));
-          g += vec3(1.0, 0.95, 0.85) * exp(-pow((y - 0.01) * 26.0, 2.0)) * 0.22 * uSpejl;
-          // spejlingen følger lyset på stedet, så glasset ikke gløder om natten
-          float lys = clamp(dot(irradiance, vec3(0.3, 0.6, 0.1)) * 0.3183 * 1.6, 0.05, 1.15);
-          outgoingLight = outgoingLight * 0.34 * uSpejl + g * mix(0.75, 0.92, uSpejl) * lys;
-          outgoingLight = mix(outgoingLight, vec3(0.006), hul) + laebe * b * 0.5; }
+          vec3 b = diffuseColor.rgb, bund = outgoingLight; // himlen, skyerne og sneens farve kommer fra lyset i scenen
+          // fjelde og skov ligger som et mørkt bånd i horisonten
+          float fjeld = 0.05 + 0.055 * abs(sin(az * 2.3 + 0.6)) + 0.03 * abs(sin(az * 5.9 + 1.0)), skov = 0.022 + 0.012 * abs(sin(az * 61.0)) * abs(sin(az * 23.0 + 2.0));
+          bund *= 1.0 - 0.52 * smoothstep(-0.012, 0.004, y) * smoothstep(0.012, -0.004, y - fjeld) - 0.25 * smoothstep(-0.012, 0.0, y) * smoothstep(0.006, -0.002, y - skov);
+          if (y < -0.02) {
+            // jorden foran ham, set fra øjnene 1,6 m oppe: riller efter pistemaskinen, hans egen skygge, skiene og kroppen lige nedenunder
+            vec2 q = r.xz / -y * 1.6; float f = length(q), w = fwidth(q.x) * 22.0, m = 1.0;
+            m -= 0.10 * (0.5 + 0.5 * sin(q.x * 70.0)) * smoothstep(1.4, 0.4, w) + 0.10 * sin(q.x * 1.7 + sin(q.y * 0.6)) * sin(q.y * 0.9 + 1.3);
+            vec2 e = -uLSol.xz / max(uLSol.y, 0.2) * 1.7; float t = clamp(dot(q, e) / max(dot(e, e), 0.01), 0.0, 1.0), sk = length(q - e * t);
+            m -= 0.55 * smoothstep(0.34, 0.16, sk) * step(0.02, uLSol.y);
+            m -= 0.5 * smoothstep(0.62, 0.3, f);
+            for (int i = -1; i < 2; i += 2) m = min(m, 1.0 - 0.72 * smoothstep(0.075, 0.045, abs(q.x - float(i) * 0.16)) * smoothstep(1.05, 0.95, abs(q.y)));
+            bund *= max(m, 0.1);
+          }
+          outgoingLight = bund * mix(0.7, 1.05, uSpejl) + b * dot(irradiance, vec3(0.3, 0.6, 0.1)) * 0.3183 * mix(0.3, 0.12, uSpejl);
+          // små snefnug, der er smeltet fast, mest oppe ved stellet
+          { vec2 c = vG.xy / 0.0042, i = floor(c); vec3 h = fract(sin(vec3(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)), dot(i, vec2(419.2, 371.9)))) * 43758.5453); float d = length(fract(c) - 0.25 - 0.5 * h.xy), a = smoothstep(0.16, 0.08, d / (0.4 + h.x)) * step(SNE + 0.17 * smoothstep(0.0, 0.03, vK), h.z); outgoingLight = mix(outgoingLight, vec3(dot(irradiance, vec3(0.3, 0.6, 0.1)) * 0.3), a * 0.85); }
+          #ifdef VID
+            outgoingLight = mix(outgoingLight * (1.0 - 0.86 * hul), vec3(dot(irradiance, vec3(0.3, 0.6, 0.1)) * 0.24), mrk * 0.9); }
+          #else
+            outgoingLight = mix(outgoingLight, vec3(0.006), hul) + laebe * b * 0.5; }
+          #endif
         #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'retroglas';
+  m.customProgramCacheKey = () => 'retroglas3';
   return m;
 }
 
@@ -534,7 +663,7 @@ function remTegning(g) {
       k.fill();
     }
   }
-  if (g.rem !== 'ren')
+  if (g.rem !== 'ren' && g.rem !== 'ord')
     for (const s of [0, 1]) {
       // skarpe skrå striber, som bliver tyndere bagud. De spejles, så de peger samme vej på begge sider
       k.save();
@@ -565,6 +694,8 @@ function remTegning(g) {
     }
   for (const x of [W * 0.5]) krabbe(k, x, H * 0.5, 440, c2, 'ord');
   for (const x of [W * 0.355, W * 0.645]) krabbe(k, x, H * 0.5, 118, c2, 'lille');
+  // ordet helt fremme ved glasset, så det løber ind under hjelmen
+  if (g.rem === 'ord') for (const x of [282, W - 282]) krabbe(k, x, H * 0.5, 520, c2, 'ord');
   // vævede kanter
   k.fillStyle = 'rgba(0,0,0,.28)';
   k.fillRect(0, 0, W, 7);

@@ -1,5 +1,6 @@
 import { CanvasTexture, NoColorSpace, SRGBColorSpace } from 'three';
 import { krabbe as maerke } from './logo.js';
+import { relief } from './vaev.js';
 
 /**
  * Trykkene på bryst og ryg. Alt er parkens egne tegninger: krabben, bogstaverne, tuschen og lyset.
@@ -841,9 +842,9 @@ export class Tryk {
     }
     this.nu = ['', ''];
   }
-  saet(o, u) {
+  saet(o, u, r) {
     u.uTrykF.value = this.tF;
-    u.uTrykM.value = this.tM;
+    let ny = !this.rel;
     const f = trykFarver(o);
     [
       ['bryst', u.uBryst],
@@ -857,8 +858,10 @@ export class Tryk {
       if (this.nu[i] === noegle) return;
       this.nu[i] = noegle;
       m.tegn(new Flade(this.F, this.M, i * N, h / b), f, !i, o.type === 'hoodie' && !i);
-      this.tF.needsUpdate = this.tM.needsUpdate = true;
+      this.tF.needsUpdate = this.tM.needsUpdate = ny = true;
     });
+    if (ny) this.rel = relief(r, this.tM, 1, 0.0046, this.rel, true);
+    u.uTrykN.value = this.rel.texture;
   }
 }
 

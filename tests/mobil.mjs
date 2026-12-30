@@ -416,7 +416,7 @@ for (const hjemme of [false, true]) {
       px: window.game.maxPixels,
       q: window.game.quality,
       spor: window.game.tracks.tex?.image?.width,
-      skygge: window.game.world.sun?.shadow.mapSize.x,
+      skygge: window.game.world.skygger.naer.width,
       lag: document.querySelector('.lag').hidden,
       vend: getComputedStyle(document.querySelector('.vend')).display,
       zoom: document.getElementById('ui').style.zoom,
@@ -430,7 +430,7 @@ for (const hjemme of [false, true]) {
       r.px === 2560 * 1440 &&
       r.q === 'høj' &&
       (r.spor ?? 3840) === 3840 &&
-      (r.skygge ?? 4096) === 4096 &&
+      r.skygge === 4096 &&
       r.lag &&
       r.vend === 'none' &&
       +r.zoom > 0.7 &&

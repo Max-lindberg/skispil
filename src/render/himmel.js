@@ -22,6 +22,7 @@ import {
   WebGL3DRenderTarget,
   WebGLRenderTarget,
 } from 'three';
+import { BEV_SKRIV } from './krop.js';
 import { SKYGGE, SKYGGE_GLSL } from './skygge.js';
 
 /**
@@ -393,6 +394,7 @@ if (!LYS.includes('gSol'))
 /**
  * Alt, hvad materialerne i scenen har til fælles: solens skygger, luften foran og et ekstra billede til filmen (post.js):
  * gAux.r = hvor stor en del af lyset der kommer fra himlen (kun den del dæmpes i kroge), g = er det rytteren?, b = glimt i sneen, a = hvor lys er fladen?
+ * På tøjet er g 0,55-0,95 og fortæller, hvor lyst stoffet er. b og a er så, hvor langt det har flyttet sig på skærmen siden forrige billede (krop.js).
  */
 export function luft(m, rytter = false) {
   if (!m || m.userData.luft || !m.isMeshStandardMaterial) return m;
@@ -436,7 +438,7 @@ ${SKYGGE_GLSL}`,
       )
       .replace(
         '#include <dithering_fragment>',
-        `gAux = vec4(clamp(gAmb / max(dot(gl_FragColor.rgb, vec3(0.3, 0.6, 0.1)), 1e-4), 0.0, 1.0), ${rytter ? '1.0' : '0.0'}, clamp(GLIMT, 0.0, 1.0), ${m.transparent ? 'gl_FragColor.a' : 'dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))'});`,
+        `gAux = vec4(clamp(gAmb / max(dot(gl_FragColor.rgb, vec3(0.3, 0.6, 0.1)), 1e-4), 0.0, 1.0), ${rytter ? '1.0' : '0.0'}, clamp(GLIMT, 0.0, 1.0), ${m.transparent ? 'gl_FragColor.a' : 'dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))'});${BEV_SKRIV}`,
       );
   };
   m.customProgramCacheKey = () => key;

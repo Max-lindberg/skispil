@@ -24,7 +24,7 @@ const XI = new Int32Array(M),
 const tilfaeldig = (s) => () => ((s = (s * 16807) % 2147483647) & 0xffffff) / 16777216;
 
 /** Støj, der passer sammen med sig selv i alle kanter. fx, fy = antal bølger på tværs og på langs. */
-function stoej(fx, fy, froe, okt = 4, tab = 0.5) {
+export function stoej(fx, fy, froe, okt = 4, tab = 0.5) {
   const ud = new Float32Array(M * M),
     R = tilfaeldig(froe * 7919 + 13);
   let amp = 1,

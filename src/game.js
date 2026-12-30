@@ -52,8 +52,8 @@ export class Game {
     this.tracks = new Tracks();
     this.snow = new SnowLook(this.tracks, r, mobil);
     this.world = new World(r, this.sim.terrain, this.snow, mobil ? 2048 : 4096);
-    this.view = new RiderView(this.world.scene, this.cfg[this.gear], this.look);
-    this.spray = new Spray(this.world.scene, this.snow.uniforms.uSnow.value);
+    this.view = new RiderView(this.world.scene, this.cfg[this.gear], this.look, r);
+    this.spray = new Spray(this.snow.uniforms.uSnow.value);
     this.flakes = new Snowfall(this.world.scene);
     this.cam = new FollowCam(this.camera);
     this.cam.view = save.view ?? 'follow';
@@ -404,6 +404,8 @@ export class Game {
       t: this.clothDt ? this.time : F[0],
       grab: [F[FX.grabL], F[FX.grabR]],
       sub: this.#subs(dt),
+      jord: vis,
+      styrt: F[FX.phase] === 5,
     });
     if (sdt > 0) {
       this.spray.emit(S, F, sdt, 1.7, this.gear === 'board', this.gear === 'board' ? 0.13 : 0.05);
@@ -454,6 +456,10 @@ export class Game {
       t: this.time,
       lamper: this.world.T.night ? this.world.lamper(this.camera.position) : null,
       rytter: this.com,
+      krop: S,
+      stave: this.view.stave?.led,
+      former: this.view.former,
+      roeg: this.spray,
     });
   }
 }

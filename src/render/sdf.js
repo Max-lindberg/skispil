@@ -37,16 +37,29 @@ export const box = (x, y, z, cx, cy, cz, hx, hy, hz, r = 0) => {
   return len(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
 };
 
-/** Surface nets. fn(x,y,z) < 0 er indeni. Returnerer {pos, tri, quad}. */
-export function surfaceNets(fn, min, max, h) {
+/** Surface nets. fn(x,y,z) < 0 er indeni. Returnerer {pos, tri, quad}. hurtig: fn er en ægte afstand, så blokke langt fra fladen springes over (5-10 gange hurtigere på et fint net). */
+export function surfaceNets(fn, min, max, h, hurtig = false) {
   const nx = Math.ceil((max[0] - min[0]) / h) + 1,
     ny = Math.ceil((max[1] - min[1]) / h) + 1,
     nz = Math.ceil((max[2] - min[2]) / h) + 1,
     F = new Float32Array(nx * ny * nz),
     at = (i, j, k) => (k * ny + j) * nx + i;
-  for (let k = 0; k < nz; k++)
-    for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++) F[at(i, j, k)] = fn(min[0] + i * h, min[1] + j * h, min[2] + k * h);
+  const B = hurtig ? 3 : 1e9; // blokke på 3 x 3 x 3 punkter
+  for (let K = 0; K < nz; K += B)
+    for (let J = 0; J < ny; J += B)
+      for (let I = 0; I < nx; I += B) {
+        const i1 = Math.min(nx, I + B),
+          j1 = Math.min(ny, J + B),
+          k1 = Math.min(nz, K + B);
+        let fjern = 0;
+        if (hurtig) {
+          const d = fn(min[0] + (I + 1) * h, min[1] + (J + 1) * h, min[2] + (K + 1) * h);
+          if (Math.abs(d) > 2.7 * h) fjern = d; // blokkens halve diagonal er 1,7 h. Resten er luft til former, der er trykket sammen
+        }
+        for (let k = K; k < k1; k++)
+          for (let j = J; j < j1; j++)
+            for (let i = I; i < i1; i++) F[at(i, j, k)] = fjern || fn(min[0] + i * h, min[1] + j * h, min[2] + k * h);
+      }
   const vid = new Int32Array(F.length).fill(-1),
     pos = [],
     corner = [
@@ -118,44 +131,42 @@ export function surfaceNets(fn, min, max, h) {
   return { pos: Float32Array.from(pos), quad: Uint32Array.from(quad) };
 }
 
-/** Skubber punkterne helt ind på overfladen langs gradienten og returnerer normaler. */
+/** Skubber punkterne helt ind på overfladen langs gradienten og returnerer normaler. Undervejs er en skæv forskel nok (fire opslag); den sidste, som bliver til normalen, er den nøjagtige (seks). */
 export function project(fn, pos, steps = 3, e = 0.0015) {
   const nrm = new Float32Array(pos.length);
   for (let i = 0; i < pos.length; i += 3) {
     let x = pos[i],
       y = pos[i + 1],
-      z = pos[i + 2],
-      gx = 0,
-      gy = 1,
-      gz = 0;
-    for (let s = 0; s <= steps; s++) {
-      gx = fn(x + e, y, z) - fn(x - e, y, z);
-      gy = fn(x, y + e, z) - fn(x, y - e, z);
-      gz = fn(x, y, z + e) - fn(x, y, z - e);
-      const l = len(gx, gy, gz) || 1,
-        d = fn(x, y, z),
-        g = Math.max(0.35, l / (2 * e));
-      gx /= l;
-      gy /= l;
-      gz /= l;
-      if (s === steps) break;
-      x -= (gx * d) / g;
-      y -= (gy * d) / g;
-      z -= (gz * d) / g;
+      z = pos[i + 2];
+    for (let s = 0; s < steps; s++) {
+      const d = fn(x, y, z);
+      if (Math.abs(d) < e * 0.15) break; // allerede fremme
+      const gx = (fn(x + e, y, z) - d) / e,
+        gy = (fn(x, y + e, z) - d) / e,
+        gz = (fn(x, y, z + e) - d) / e,
+        l = len(gx, gy, gz) || 1,
+        g = d / (l * Math.max(0.35, l));
+      x -= gx * g;
+      y -= gy * g;
+      z -= gz * g;
     }
+    const gx = fn(x + e, y, z) - fn(x - e, y, z),
+      gy = fn(x, y + e, z) - fn(x, y - e, z),
+      gz = fn(x, y, z + e) - fn(x, y, z - e),
+      l = len(gx, gy, gz) || 1;
     pos[i] = x;
     pos[i + 1] = y;
     pos[i + 2] = z;
-    nrm[i] = gx;
-    nrm[i + 1] = gy;
-    nrm[i + 2] = gz;
+    nrm[i] = gx / l;
+    nrm[i + 1] = gy / l;
+    nrm[i + 2] = gz / l;
   }
   return nrm;
 }
 
 /** Færdig fast form med normaler og farvezone pr. punkt (zone(x,y,z) -> [r,g,b] eller tal). */
-export function solid(fn, min, max, h, zone) {
-  const { pos, quad } = surfaceNets(fn, min, max, h),
+export function solid(fn, min, max, h, zone, hurtig = false) {
+  const { pos, quad } = surfaceNets(fn, min, max, h, hurtig),
     nrm = project(fn, pos, 3, h * 0.12),
     idx = new Uint32Array((quad.length / 4) * 6);
   for (let i = 0, k = 0; i < quad.length; i += 4) {
@@ -178,3 +189,22 @@ export function solid(fn, min, max, h, zone) {
   return g;
 }
 export const v3 = (x, y, z) => new Vector3(x, y, z);
+
+const hs = (x, y, z) => {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440662683);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/** Bløde tilfældige tal i rummet, 0-1. */
+export function stoej(x, y, z) {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = Math.floor(z),
+    b = (t) => t * t * (3 - 2 * t),
+    u = b(x - i),
+    v = b(y - j),
+    w = b(z - k),
+    l = (a, c, t) => a + (c - a) * t,
+    f = (d) => l(l(hs(i, j, k + d), hs(i + 1, j, k + d), u), l(hs(i, j + 1, k + d), hs(i + 1, j + 1, k + d), u), v);
+  return l(f(0), f(1), w);
+}

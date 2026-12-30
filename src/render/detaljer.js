@@ -45,6 +45,8 @@ class Ark {
     this.g.fillStyle = 'rgb(128,0,128)';
     this.g.fillRect(0, 0, w, h);
     this.g.lineJoin = 'round';
+    this.folder = true; // tegnede folder. Slås fra, når det fine net (fin.js) laver rigtige
+    this.stram = 1; // hvor meget syningen trækker stoffet sammen
     let s = 97;
     this.R = () => ((s = (s * 16807) % 2147483647) & 0xffff) / 65536;
   }
@@ -87,6 +89,33 @@ class Ark {
   }
   /** En blød fold: l lang, b bred, h mm høj, med en fure ved siden af. Den lægges oven i det, der er der. */
   fold(x, y, a, l, b, h) {
+    if (this.folder) this.#klat(x, y, a, l, b, h);
+  }
+  /** Tråden trækker stoffet sammen, så der står små rynker på tværs af en syning. Det ses på alt rigtigt tøj og næsten aldrig i spil. */
+  rynk(P, h = 0.45, l = 0.015) {
+    if (!P || !this.stram) return;
+    let rest = 0.004;
+    for (let i = 1; i < P.length; i++) {
+      const [x, y] = P[i - 1],
+        dx = P[i][0] - x,
+        dy = P[i][1] - y,
+        L = Math.hypot(dx, dy),
+        a = Math.atan2(dy, dx) + PI / 2;
+      for (; rest < L; rest += 0.0055 + this.R() * 0.007) {
+        const s = (this.R() - 0.5) * l * 0.5;
+        this.#klat(
+          x + (dx * rest) / L + Math.cos(a) * s,
+          y + (dy * rest) / L + Math.sin(a) * s,
+          a + (this.R() - 0.5) * 0.7,
+          l * (0.6 + 0.8 * this.R()),
+          0.0055,
+          h * this.stram * (0.4 + 0.9 * this.R()),
+        );
+      }
+      rest -= L;
+    }
+  }
+  #klat(x, y, a, l, b, h) {
     const g = this.g;
     g.save();
     g.translate(x, y);
@@ -100,18 +129,20 @@ class Ark {
     g.restore();
   }
   /** En dobbelt stikning: to rækker små sting med en lille rende i stoffet. */
-  stik(sti, { to = 0, tone = 0.25, h = -0.5 } = {}) {
+  stik(sti, { to = 0, tone = 0.25, h = -0.5, rynk = true } = {}) {
+    if (rynk) this.rynk(sti.P);
     this.tegn(sti, { h }, 0.0026);
     this.tegn(sti, { tone }, 0.0011, [0.0034, 0.0016]);
     if (to) {
       this.g.save();
       this.g.translate(...(Array.isArray(to) ? to : [to, 0]));
-      this.stik(sti, { tone, h });
+      this.stik(sti, { tone, h, rynk: false });
       this.g.restore();
     }
   }
   /** En søm: to stykker stof mødes. */
   soem(sti, b = 0.0032, h = -1.6) {
+    this.rynk(sti.P, 0.6, 0.02);
     this.tegn(sti, { h: h * 0.45 }, b * 2.2);
     this.tegn(sti, { h, tone: -0.35 }, b * 0.5);
   }
@@ -119,11 +150,13 @@ class Ark {
 const sti = (...p) => {
   const q = new Path2D();
   p.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y)));
+  q.P = p; // punkterne skal bruges til rynkerne langs sømmen
   return q;
 };
 const form = (...p) => {
   const q = sti(...p);
   q.closePath();
+  q.P = [...p, p[0]];
   return q;
 };
 /** Blød kurve gennem punkterne. */
@@ -132,6 +165,7 @@ const kurve = (P, luk = false) => {
     n = P.length,
     p = (i) => (luk ? P[(i + n) % n] : P[Math.max(0, Math.min(n - 1, i))]);
   q.moveTo(...P[0]);
+  q.P = [P[0]];
   for (let i = 0; i < (luk ? n : n - 1); i++) {
     const a = p(i - 1),
       b = p(i),
@@ -145,6 +179,16 @@ const kurve = (P, luk = false) => {
       c[0],
       c[1],
     );
+    for (const t of [0.25, 0.5, 0.75, 1])
+      q.P.push(
+        [0, 1].map(
+          (k) =>
+            b[k] +
+            0.5 *
+              t *
+              (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k]))),
+        ),
+      );
   }
   if (luk) q.closePath();
   return q;
@@ -306,8 +350,8 @@ const OVER = {
       tone: -0.8,
       kant: 0,
     });
-    // snore fra hætten
-    for (const s of [-1, 1]) {
+    // snore fra hætten. Med det fine net er de rigtige (snore.js)
+    for (const s of A.folder ? [-1, 1] : []) {
       const K = kurve([
         [s * 0.043, 0.5],
         [s * 0.05, 0.45],
@@ -835,11 +879,14 @@ export function maal(kind, o, sk) {
 }
 
 /** Tegner et stykke tøjs detaljer. Giver ét eller to lærreder: {krop, arm} eller {ben}. gl = lærreder, der kan bruges igen. */
-export function tegnDetaljer(kind, o, sk, gl = {}) {
-  const m = maal(kind, o, sk);
+export function tegnDetaljer(kind, o, sk, gl = {}, folder = true) {
+  const m = maal(kind, o, sk),
+    stil = { folder, stram: { denim: 0.9, bomuld: 0.45, fleece: 0.2, puffer: 1.5 }[o.fabric] ?? 1 };
   if (kind === 'jacket') {
     const A = new Ark(KROP.w, KROP.h, gl.krop),
       B = new Ark(ARM.w, ARM.h, gl.arm);
+    Object.assign(A, stil);
+    Object.assign(B, stil);
     A.g.save();
     A.rum(-PI * m.W, KROP.w / (2 * PI * m.W), KROP.y0, -KROP.h / KROP.l);
     OVER[o.type](A, m);
@@ -853,6 +900,7 @@ export function tegnDetaljer(kind, o, sk, gl = {}) {
     return { krop: A.c, arm: B.c };
   }
   const A = new Ark(BEN.w, BEN.h, gl.ben);
+  Object.assign(A, stil);
   A.g.save();
   for (const i of [0, 1]) {
     A.rum(-m.om, BEN.w / 2 / (2 * m.om), BEN.t0, BEN.h / BEN.l, (i * BEN.w) / 2, BEN.w / 2);

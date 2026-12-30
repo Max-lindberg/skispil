@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Quaternion, Sphere, Vector3 } from 'three';
 import { FELT, KERNE } from './cloth-kernel.js';
-import { cone, ellipsoid, len, smin, surfaceNets, project } from './sdf.js';
-import { BUKSER, TOPPE, bukser, kant, overdel, skoed } from './snit.js';
+import { cone, len, smin, surfaceNets, project } from './sdf.js';
+import { BUKSER, HAETTEHUL, TOPPE, bukser, kant, overdel, skoed } from './snit.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
   lerp = (a, b, t) => a + (b - a) * t,
@@ -114,9 +114,10 @@ export function cut(kind, sk, o) {
       re = 0.047 * f + 0.02 + 0.036 * fit,
       rw = 0.042 + 0.012 + 0.016 * fit,
       hem = -0.11 * k - (o.length ?? 0.06),
-      neck = shY + 0.075,
       cinch = o.hem ?? 0.5, // elastik i kanten: 0 = hænger løst, 1 = samlet om hofterne
-      hood = o.hood ?? 1,
+      tynd = Math.min(D, 0.1 * f + 0.034), // under hætten ligger ryggen tæt, så hætten hviler uden på stoffet
+      H = HAETTEHUL,
+      iHals = (x, z) => len(x / H.a, (z - H.z) / H.b),
       arms = [0, 1].map((i) => {
         const a = 4 + i * 2,
           s = pt(a, off.upTop),
@@ -136,7 +137,7 @@ export function cut(kind, sk, o) {
     const fn = (x, y, z) => {
       const t = clamp((y - hem) / (shY - hem), 0, 1),
         flare = 1 + 0.1 * fit * (1 - t) - 0.1 * ss(0.72, 1.05, t) - cinch * (0.07 + 0.1 * fit) * ss(0.17, 0.02, t);
-      let d = ELL(x, z - 0.004, W * flare, D * flare);
+      let d = ELL(x, z - 0.004, W * flare, (z > 0 ? lerp(D, tynd, ss(shY - 0.34, shY - 0.14, y)) : D) * flare);
       d = Math.max(d, y - shY - 0.012, hem - 0.05 - y);
       d = smin(
         d,
@@ -153,13 +154,11 @@ export function cut(kind, sk, o) {
       );
       d = smin(d, sleeve(x, y, z, arms[0]), 0.05);
       d = smin(d, sleeve(x, y, z, arms[1]), 0.05);
-      d = smin(d, cone(x, y, z, [0, shY - 0.02, 0.006], [0, neck + 0.06, -0.012], 0.092, 0.084), 0.05);
-      if (hood) d = smin(d, ellipsoid(x, y, z, 0, shY + 0.052, 0.112, 0.125, 0.082, 0.078), 0.055);
-      return d;
+      return smin(d, cone(x, y, z, [0, shY - 0.03, 0.012], [0, shY + 0.03, 0.01], 0.09, 0.062), 0.06);
     };
     const cutF = (x, y, z) => {
       if (y < hem) return true;
-      if (y > neck - z * 0.42 && len(x, z + 0.008) < 0.15 && !(hood && z > 0.075)) return true;
+      if (y > shY - 0.06 && iHals(x, z) < 1) return true; // hætten eller kraven dækker hullet (snit.js)
       for (const A of arms)
         if (
           (x - A.w[0]) * A.d[0] + (y - A.w[1]) * A.d[1] + (z - A.w[2]) * A.d[2] > 0 &&
@@ -175,7 +174,12 @@ export function cut(kind, sk, o) {
           return [x - A.d[0] * s, y - A.d[1] * s, z - A.d[2] * s];
       }
       if (Math.abs(y - hem) < 0.05) return [x, hem, z];
-      return [x, Math.min(y, neck - z * 0.42), z];
+      const q = iHals(x, z) || 1,
+        X = x / q,
+        Z = H.z + (z - H.z) / q;
+      let Y = y;
+      for (let i = 0; i < 6; i++) Y -= clamp(fn(X, Y, Z), -0.01, 0.01);
+      return [X, Y, Z];
     };
     const info = (x, y, z) => {
       const dl = sleeve(x, y, z, arms[0]),
@@ -189,7 +193,11 @@ export function cut(kind, sk, o) {
         arm = ss(-0.03, 0.02, torso - s) * ss(0.02, 0.12, al),
         up = ss(shY - 0.1, shY + 0.035, y) * ss(0.2, 0.1, Math.abs(x)),
         low = clamp((shY - 0.16 - y) / (shY - 0.16 - hem), 0, 1),
-        hd = hood && z > 0.05 && y > shY - 0.02 ? 1 : 0;
+        // halsen er syet til kraven, og ryggen ligger tæt under hætten
+        hals = Math.max(
+          ss(1.5, 1.12, iHals(x, z)) * ss(shY - 0.08, shY - 0.02, y),
+          0.85 * ss(0.02, 0.07, z) * ss(0.19, 0.12, Math.abs(x)) * ss(shY - 0.3, shY - 0.2, y),
+        );
       const body = lerp(
           0.026 + 0.05 * fit * ss(0, 0.6, low) + (0.05 + 0.07 * fit) * low * low * (1 - 0.72 * cinch),
           0.007,
@@ -197,9 +205,9 @@ export function cut(kind, sk, o) {
         ),
         sl = lerp(0.02 + 0.045 * fit * Math.sin(Math.PI * clamp(al, 0, 1)) + 0.015, 0.005, ss(0.9, 0.99, al));
       return {
-        zone: hd ? 3 : arm > 0.5 ? 1 + i : 0,
+        zone: arm > 0.5 ? 1 + i : 0,
         along: arm > 0.5 ? al : 1 - low,
-        d: hd ? 0.022 : lerp(body, sl, arm),
+        d: lerp(lerp(body, sl, arm), 0.004, hals),
         arm,
         i,
       };
@@ -212,7 +220,7 @@ export function cut(kind, sk, o) {
       info,
       P,
       min: [arms[0].x[0] - ext * 0.6, hem - 0.05, -0.32],
-      max: [arms[1].x[0] + ext * 0.6, neck + 0.12, 0.32],
+      max: [arms[1].x[0] + ext * 0.6, shY + 0.13, 0.32],
       bones: [0, 1, 2, 4, 5, 6, 7],
       slack: 1.02 + 0.045 * fit,
       gap: 0.012,
@@ -342,6 +350,13 @@ export class Garment {
     const C = cut(kind, sk, o);
     this.kind = kind;
     this.sk = sk;
+    // til det fine net (fin.js): hvor løst det er, hvor kanten sidder, og om den er samlet i en rib eller manchet
+    this.slack = C.slack;
+    this.type = o.type;
+    this.tryk = [o.bryst, o.ryg].map((q) => !!q && q !== 'ingen');
+    this.fit = o.fit ?? 0.7;
+    this.hem = (-0.11 * sk.k - (o.length ?? 0.06)) / sk.k;
+    this.manchet = kind === 'jacket' ? (TOPPE[o.type] ? TOPPE[o.type].rib > 0 : true) : !!BUKSER[o.type]?.elastik;
     // Et stykke tøj kan have flere lag (T-shirten har trøjens ærmer indenunder). De regnes som ét stykke stof, så et lag koster kun sine egne punkter.
     const keep = [],
       rest = [],
@@ -391,7 +406,7 @@ export class Garment {
     this.quads = Uint32Array.from(keep);
     this.dm = new Float32Array(n);
     this.w = new Float32Array(n);
-    const info = new Float32Array(n * 2),
+    const info = (this.info = new Float32Array(n * 2)),
       edgeN = new Uint8Array(n);
     // --- vægte mod knoglerne
     const segs = C.bones.map((b) => {
@@ -468,16 +483,25 @@ export class Garment {
         if (!nb[a].includes(b)) nb[a].push(b);
         if (!nb[b].includes(a)) nb[b].push(a);
       }
-    // Jævn overgang mellem knoglerne (skridt og armhuler), så nabopunkter aldrig rives fra hinanden
-    for (let it = 0; it < 10; it++) {
-      const N = new Float32Array(W0.length);
+    // Jævn overgang mellem knoglerne (skridt og armhuler), så nabopunkter aldrig rives fra hinanden.
+    // Om skulderen er overgangen bredere: når armen svinger frem, skar bryst og ærme ellers ind i hinanden, og der stod en bule foran på skulderen
+    const shY = sk.off.shoulder[1].y + sk.toSpine1 + sk.abd + sk.chest / 2,
+      bred = Float32Array.from({ length: n }, (_, v) =>
+        kind === 'jacket'
+          ? ss(0.26, 0.15, len(Math.abs(this.rest[v * 3]) - sk.off.shoulder[1].x, this.rest[v * 3 + 1] - shY) / sk.k)
+          : 0,
+      );
+    for (let it = 0; it < (kind === 'jacket' ? 50 : 10); it++) {
+      const N = W0.slice();
       for (let v = 0; v < n; v++) {
-        const l = nb[v];
-        for (let b = 0; b < 14; b++) {
-          let s = 0;
-          for (const u of l) s += W0[u * 14 + b];
-          N[v * 14 + b] = 0.5 * W0[v * 14 + b] + (0.5 * s) / (l.length || 1);
-        }
+        const l = nb[v],
+          f = it < 10 ? 0.5 : 0.5 * bred[v];
+        if (f)
+          for (let b = 0; b < 14; b++) {
+            let s = 0;
+            for (const u of l) s += W0[u * 14 + b];
+            N[v * 14 + b] = (1 - f) * W0[v * 14 + b] + (f * s) / (l.length || 1);
+          }
       }
       W0 = N;
     }
@@ -513,26 +537,42 @@ export class Garment {
         }
     // tyngde: kanten (søm og elastik) vejer mere og hænger pænt. 0 sidder fast på kroppen.
     for (let i = 0; i < n; i++) this.w[i] = this.dm[i] < 0.0075 ? 0 : edgeN[i] ? 0.6 : 1;
+    // 1 i syningen om ærmegabet og 0 et stykke derfra (fin.js). x, y = stedet, når tøjet sys, delt med kroppens størrelse
+    this.armhule = (x, y) => ss(0.16, 0.09, len(Math.abs(x) - sk.off.shoulder[1].x / sk.k, y - (shY - 0.07) / sk.k));
+    // Et stort tryk er en hinde af plast oven på stoffet, så dér bøjer det næsten ikke. Uden det lagde brystet sig i en fold hen over mærket
+    const tryk = Float32Array.from({ length: n }, (_, v) => {
+        const [x, y, z] = [0, 1, 2].map((q) => this.rest[v * 3 + q] / sk.k);
+        return kind === 'jacket' && this.tryk[z < 0 ? 0 : 1]
+          ? ss(0.19, 0.13, Math.abs(x)) * ss(0.06, 0.1, y) * ss(0.39, 0.34, y)
+          : 0;
+      }),
+      haeng = kind === 'jacket' ? this.#haengende(C.P[2].p) : this.rest,
+      krymp = (this.krymp = new Float32Array(n)),
+      antal = new Uint8Array(n);
     // Blandet rækkefølge i faste portioner, så trækket ikke altid løber samme vej
     const stiff = o.stiff ?? 0.5,
       T = [];
     for (let step = 0; step < 7; step++)
       for (let i = step; i < E.length; i += 7) {
-        const [a, b, t] = E[i];
+        const [a, b, t] = E[i],
+          laengde = (r) => len(r[a * 3] - r[b * 3], r[a * 3 + 1] - r[b * 3 + 1], r[a * 3 + 2] - r[b * 3 + 2]),
+          L0 = laengde(this.rest),
+          L = Math.min(L0, laengde(haeng));
+        if (t === 0)
+          for (const v of [a, b]) {
+            krymp[v] += L / L0;
+            antal[v]++;
+          }
         if (!(this.w[a] + this.w[b])) continue;
-        const L = len(
-            this.rest[a * 3] - this.rest[b * 3],
-            this.rest[a * 3 + 1] - this.rest[b * 3 + 1],
-            this.rest[a * 3 + 2] - this.rest[b * 3 + 2],
-          ),
-          loose = Math.min(1, Math.min(this.dm[a], this.dm[b]) / 0.03);
+        const loose = Math.min(1, Math.min(this.dm[a], this.dm[b]) / 0.03);
         T.push([
           a,
           b,
           Math.max(0.3 * h * sk.k, L * lerp(1, C.slack, loose)),
-          t === 0 ? 0.92 : t === 1 ? 0.3 : 0.035 + 0.16 * stiff,
+          t === 0 ? 0.92 : t === 1 ? 0.3 : lerp(0.035 + 0.16 * stiff, 0.8, (tryk[a] + tryk[b]) / 2),
         ]);
       }
+    for (let v = 0; v < n; v++) krymp[v] = antal[v] ? krymp[v] / antal[v] : 1;
     [this.ea, this.eb, this.el, this.ek] = [Uint32Array, Uint32Array, Float32Array, Float32Array].map((A, j) =>
       A.from(T, (e) => e[j]),
     );
@@ -649,6 +689,33 @@ export class Garment {
     // omvendt hvilestilling pr. knogle
     this.inv = C.P.map((P) => ({ q: P.q.clone().conjugate(), p: P.p.clone() }));
     this.fresh = true;
+  }
+
+  /**
+   * Punkterne, som de ligger, når armene hænger ned foran kroppen, som de gør næsten hele tiden. Tøjet er syet med armene ud til siden, og foran skulderen skubbes stoffet
+   * så meget sammen, at det krøllede i en skarp kant. Derfor klippes trådene dér til den længde, de har i den her stilling. c = brystets plads, når tøjet sys.
+   */
+  #haengende(c) {
+    const ud = this.rest.slice(),
+      p = new Vector3(),
+      s = new Vector3(),
+      q = new Quaternion();
+    for (let arm = 0; arm < 2; arm++) {
+      s.copy(this.sk.off.shoulder[arm]).add(c);
+      const side = Math.sign(s.x);
+      q.setFromUnitVectors(new Vector3(0.757 * side, -0.652, 0), new Vector3(0.15 * side, -0.72, -0.67).normalize()); // målt, mens han kører
+      for (let i = 0; i < this.n; i++) {
+        let w = 0;
+        for (let j = i * 4; j < i * 4 + 4; j++) if (this.bi[j] >> 1 === arm + 2) w += this.bw[j];
+        if (!w) continue;
+        p.fromArray(this.rest, i * 3)
+          .sub(s)
+          .applyQuaternion(q)
+          .add(s);
+        for (let k = 0; k < 3; k++) ud[i * 3 + k] += (p.getComponent(k) - this.rest[i * 3 + k]) * w;
+      }
+    }
+    return ud;
   }
 
   /** Hver knogles drejning og flytning siden hvilestillingen, som fire søjler. S = [x,y,z,qx,qy,qz,qw] pr. del, c = tyngdepunkt. */

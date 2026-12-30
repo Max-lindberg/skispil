@@ -33,7 +33,7 @@ export const PATTERNS = {
 };
 export const FABRICS = { skal: 'Shell', bomuld: 'Cotton', fleece: 'Fleece', denim: 'Denim', puffer: 'Puffer' };
 export const HEADS = { helmet: 'Helmet', beanie: 'Beanie', pom: 'Bobble beanie' };
-export const BRILLER = { retro: 'Retro', gammel: 'Slim' };
+export const BRILLER = { vid: 'Frameless', retro: 'Retro', gammel: 'Slim' };
 export const TOPSHEETS = {
   fade: 'Fade',
   lyn: 'Lightning',
@@ -80,6 +80,18 @@ const O = (navn, j, p, rest) => ({
   gear: { c1: '#0f1319', c2: '#ff5a1f', c3: '#f4f1ea', style: 'lyn', bind: '#15181d' },
   skin: '#d9a07a',
   ...rest,
+});
+/** Brillen uden stel til hjelmene: glas og rem fra listerne i briller.js, eller egne farver til glasset, dets kant og remmen. */
+const vid = (glas, rem, lens = '#8ccaff', kant = lens, strap = '#17181b') => ({
+  form: 'vid',
+  stel: 'sort',
+  glas,
+  rem,
+  frame: '#17181b',
+  lens,
+  kant,
+  strap,
+  strap2: '#f3f1ea',
 });
 /** Et nyt sæt: brede bukser, retro-goggles og ingen gamle mærker. */
 const P = (navn, j, p, g, rest) =>
@@ -144,7 +156,7 @@ export const OUTFITS = {
       length: 0.02,
     },
     { type: 'linje', pattern: 'grunge', ...M.grunge, traad: '#b9b8ae', fit: 1.1 },
-    { stel: 'sort', glas: 'obsidian', rem: 'skraa' },
+    { form: 'vid', stel: 'sort', glas: 'nat', rem: 'ord' },
     {
       head: { type: 'helmet', c1: '#17181b', c2: '#2a2c30' },
       boots: { c1: '#1c1d20', c2: '#646b42' },
@@ -190,7 +202,7 @@ export const OUTFITS = {
       hem: 0.2,
     },
     { type: 'linje', c1: '#36373a', c2: '#414347', c3: '#28292c', traad: '#d5d7d6', fit: 1.1 },
-    { stel: 'sort', glas: 'pink', rem: 'ren' },
+    { form: 'vid', stel: 'sort', glas: 'pink', rem: 'ren' },
     {
       head: { type: 'helmet', c1: '#25261f', c2: '#3b3d30' },
       gear: { c1: '#25261f', c2: '#b7d433', c3: '#ece8de', style: 'topo', bind: '#17181b' },
@@ -254,7 +266,7 @@ export const OUTFITS = {
       fit: 1.15,
       length: 0.07,
     },
-    { stel: 'sort', glas: 'blaa', rem: 'marine' },
+    { form: 'vid', stel: 'sort', glas: 'is', rem: 'marine' },
     {
       head: { type: 'helmet', c1: '#121316', c2: '#1b2b6b' },
       boots: { c1: '#17181b', c2: '#2a55d8' },
@@ -312,7 +324,7 @@ export const OUTFITS = {
       fit: 1.1,
       length: 0.06,
     },
-    { stel: 'hvid', glas: 'pink', rem: 'egen', strap: '#c4262c', strap2: '#f3f1ea' },
+    { form: 'vid', stel: 'hvid', glas: 'pink', rem: 'egen', strap: '#c4262c', strap2: '#f3f1ea' },
     {
       head: { type: 'helmet', c1: '#ece9e2', c2: '#c4262c' },
       gear: { c1: '#f0eee8', c2: '#c4262c', c3: '#243a74', style: 'striber', bind: '#c4262c' },
@@ -333,7 +345,7 @@ export const OUTFITS = {
       length: 0.02,
     },
     { type: 'panel', c1: '#6a5e55', c2: '#544a42', c3: '#39312b', traad: '#d9d3c3', fit: 1.05 },
-    { stel: 'sten', glas: 'pink', rem: 'sten' },
+    { form: 'vid', stel: 'sten', glas: 'pink', rem: 'sten' },
     {
       head: { type: 'helmet', c1: '#463629', c2: '#6f6858' },
       gear: { c1: '#463629', c2: '#8b8780', c3: '#ece8de', style: 'topo', bind: '#2a2018' },
@@ -371,7 +383,7 @@ export const OUTFITS = {
     { c1: '#3b3c43', c2: '#2c2d33', c3: '#55565f', fit: 1.45, length: 0.08 },
     {
       head: { type: 'helmet', c1: '#17191d', c2: '#2f8fe8' },
-      goggles: { frame: '#101215', lens: '#5aa9ff', strap: '#2b3038' },
+      goggles: vid('is', 'ord'),
       mask: { on: false, c1: '#17191d' },
       gloves: { c1: '#17191d', c2: '#2c3038' },
       boots: { c1: '#e5412f', c2: '#17191d' },
@@ -396,7 +408,7 @@ export const OUTFITS = {
     'Boiled crab',
     { pattern: 'blok', c1: '#ff5a1f', c2: '#14171c', c3: '#f1ede4', fit: 0.95, length: 0.12 },
     { c1: '#cbbf9f', c2: '#14171c', c3: '#8d8264', fit: 1 },
-    { head: { type: 'helmet', c1: '#101317', c2: '#ff5a1f' } },
+    { head: { type: 'helmet', c1: '#101317', c2: '#ff5a1f' }, goggles: vid('egen', 'ord', '#ff7a1a', '#8f2a10') },
   ),
   halvfems: O(
     'Nineties',
@@ -448,7 +460,7 @@ export const OUTFITS = {
     { c1: '#17191b', c2: '#5a6245', c3: '#2c3324', fit: 1 },
     {
       head: { type: 'helmet', c1: '#2c3324', c2: '#a59f7c' },
-      goggles: { frame: '#17191b', lens: '#30d28b', strap: '#5a6245' },
+      goggles: vid('egen', 'ren', '#30d28b', '#12513a'),
       gear: { c1: '#17191b', c2: '#5a6245', c3: '#ff7a1a', style: 'splat', bind: '#17191b' },
     },
   ),
@@ -468,7 +480,7 @@ export const OUTFITS = {
     { c1: '#16181b', c2: '#16181b', c3: '#0b0c0e', fit: 0.95, length: 0.1 },
     { c1: '#1c1f23', c2: '#16181b', c3: '#0b0c0e', fit: 0.95 },
     {
-      goggles: { frame: '#0b0c0e', lens: '#e5231b', strap: '#0b0c0e' },
+      goggles: vid('egen', 'ren', '#e5231b', '#4d0d0b'),
       boots: { c1: '#1c1f23', c2: '#0b0c0e' },
       gear: { c1: '#0b0c0e', c2: '#e5231b', c3: '#d9dde2', style: 'striber', bind: '#0b0c0e' },
     },
@@ -479,12 +491,63 @@ export const OUTFITS = {
     { c1: '#e5412f', c2: '#f4f1ea', c3: '#3f7fe0', fit: 0.95 },
     {
       head: { type: 'helmet', c1: '#f4f1ea', c2: '#e5412f' },
-      goggles: { frame: '#f4f1ea', lens: '#3f9bff', strap: '#e5412f' },
+      goggles: vid('is', 'egen', '#3f9bff', '#1f5fd0', '#e5412f'),
       gloves: { c1: '#f4f1ea', c2: '#3f7fe0' },
       gear: { c1: '#f4f1ea', c2: '#e5412f', c3: '#3f7fe0', style: 'tern', bind: '#f4f1ea' },
     },
   ),
 };
+/** Brillerne, som sættene med hjelm havde før udgave 6: stel, glas og rem, eller de tre farver til den smalle. */
+const FOER = {
+  natskift: ['sort', 'obsidian', 'skraa'],
+  skovbund: ['sort', 'pink', 'ren'],
+  projektoer: ['sort', 'blaa', 'marine'],
+  postkort: ['hvid', 'pink', 'egen'],
+  stenbrud: ['sten', 'pink', 'sten'],
+  steez: ['#101215', '#5aa9ff', '#2b3038'],
+  torden: ['#0d0f12', '#ff7a1a', '#e8ecf1'],
+  camo: ['#17191b', '#30d28b', '#5a6245'],
+  sort: ['#0b0c0e', '#e5231b', '#0b0c0e'],
+  skolefoto: ['#f4f1ea', '#3f9bff', '#e5412f'],
+};
+/** Et gemt sæt med hjelm får den nye brille, hvis man ikke selv har rettet i den gamle. */
+export function nyBrille(l) {
+  const g = l.goggles,
+    nu = g && (g.form === 'retro' ? [g.stel, g.glas, g.rem] : [g.frame, g.lens, g.strap]).join(),
+    k =
+      l.head?.type === 'helmet' &&
+      Object.keys(FOER).find((q) => FOER[q].join() === nu && OUTFITS[q].head.c1 === l.head.c1);
+  return k ? structuredClone(OUTFITS[k].goggles) : g;
+}
+/** Stave: længden, og farverne til hvert sæt: [skaft, greb, tryk og trinse]. Et eget sæt får skiens farver. */
+export const STAVE = { ingen: 'None', kort: 'Short', barn: 'Kid size' };
+const STAVFARVER = {
+  Oatmeal: ['#17181b', '#3c332e', '#e0a63c'],
+  'Night shift': ['#646b42', '#17181b', '#ece8de'],
+  Schoolyard: ['#756a57', '#1b1b1d', '#ece8de'],
+  'Forest floor': ['#25261f', '#17181b', '#b7d433'],
+  Whitewash: ['#eceae4', '#26326e', '#d5402f'],
+  Spotlight: ['#121316', '#1b2b6b', '#2a6cf0'],
+  'Pencil case': ['#efede7', '#472526', '#2536a8'],
+  Postcard: ['#c4262c', '#f0eee8', '#f0eee8'],
+  Quarry: ['#8b8780', '#2a2018', '#ece8de'],
+  Driftwood: ['#d8cfbd', '#23241c', '#472526'],
+  Steez: ['#17191d', '#e5412f', '#f4f1ea'],
+  'Tall tee': ['#1f6f54', '#17191d', '#efe9dc'],
+  'Boiled crab': ['#14171c', '#ff5a1f', '#ff5a1f'],
+  Nineties: ['#ffd23f', '#7a2ea0', '#ff3d8b'],
+  'The puffer': ['#cfe04a', '#1a1d22', '#1a1d22'],
+  'The lumberjack': ['#6d4a22', '#1a1512', '#e8dcc6'],
+  Hidden: ['#5a6245', '#17191b', '#ff7a1a'],
+  'Northern lights': ['#0c2340', '#e9edf2', '#23c99a'],
+  'Black on black': ['#0b0c0e', '#16181b', '#e5231b'],
+  'School photo': ['#3f7fe0', '#f4f1ea', '#f4f1ea'],
+};
+/** Stavene i et sæt. Gamle sæt siger intet om dem: de har ingen, men farverne er klar, når man slår dem til. */
+export function stave(l) {
+  const [c1, c2, c3] = STAVFARVER[l.navn] ?? [l.gear.c1, l.gear.bind ?? '#17181b', l.gear.c2];
+  return { type: 'ingen', c1, c2, c3, ...l.poles };
+}
 export const SKINS = ['#f3cfb3', '#e3b08a', '#d9a07a', '#b9794f', '#8a5433', '#57341f'];
 export const defaultLook = () => structuredClone(OUTFITS.havregryn);
 
@@ -513,6 +576,7 @@ export function tilfaeldigt(R = Math.random) {
     et = (o) => pluk(Object.keys(o)),
     odds = (p) => R() < p,
     tal = (a, b) => Math.round((a + R() * (b - a)) * 100) / 100,
+    hat = et(HEADS),
     STORE = ['woodland', 'grunge', 'oak', 'sten'],
     FEST = ['blok', 'striber', 'flannel', 'camo', 'batik', 'halv', 'side', 'zigzag'],
     top = pluk(odds(0.55) ? LYSE : DYBE),
@@ -578,9 +642,9 @@ export function tilfaeldigt(R = Math.random) {
       traad: ben === 'jeans' ? '#b08a5a' : '#e9e4d8',
       ben: odds(0.1) ? 'nr' : 'ingen',
     },
-    head: { type: et(HEADS), c1: pluk([ned[0], top[1], '#17181b']), c2: pluk([ned[1], '#2a2c30', raab]) },
+    head: { type: hat, c1: pluk([ned[0], top[1], '#17181b']), c2: pluk([ned[1], '#2a2c30', raab]) },
     goggles: {
-      form: odds(0.92) ? 'retro' : 'gammel',
+      form: hat === 'helmet' ? (odds(0.85) ? 'vid' : 'retro') : odds(0.92) ? 'retro' : 'gammel',
       stel: egen() ?? et(STEL),
       glas: egen() ?? et(GLAS),
       rem: egen() ?? et(REM),
@@ -595,5 +659,6 @@ export function tilfaeldigt(R = Math.random) {
     boots: { c1: pluk(['#ebe8e0', '#1c1d20', ned[0]]), c2: '#17181b' },
     gear: { c1: pluk([ned[0], '#17181b', '#eceae4']), c2: raab, c3: top[0], style: et(TOPSHEETS), bind: '#17181b' },
     skin: pluk(SKINS),
+    poles: odds(0.25) ? { type: pluk(['kort', 'barn']) } : {}, // en gang imellem med stave
   };
 }

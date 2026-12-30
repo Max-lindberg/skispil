@@ -30,6 +30,7 @@ import {
   ZeroFactor,
 } from 'three';
 import { AO, AO_DYB, AO_PAA, AO_RENS } from './ao.js';
+import { BEV, BEV_LAES, KROP_GLSL, Krop } from './krop.js';
 
 /**
  * Filmen: scenen tegnes i HDR på et skjult billede, og så går den gennem spillets egne shaders:
@@ -222,7 +223,7 @@ void main(){ vec2 s = (uSun - uv) * uL / 12.0, p = uv; vec3 c = vec3(0.0); float
 const STED = `uniform highp sampler2D tD; uniform sampler2D tA; uniform mat4 uInv, uPrev;
 vec3 sted(vec2 p, float z){ vec4 w = uInv * vec4(vec3(p, min(z, 0.999999)) * 2.0 - 1.0, 1.0); return w.xyz / w.w; } // stedet i verden set fra kameraet, i meter
 vec3 sted(vec2 p){ return sted(p, texture(tD, p).r); }
-float erRytter(vec2 p){ return texture(tA, p).g; }
+float erRytter(vec2 p){ return min(1.0, 2.0 * texture(tA, p).g); }
 `;
 
 /**
@@ -231,7 +232,8 @@ float erRytter(vec2 p){ return texture(tA, p).g; }
  */
 const TID =
   STED +
-  `uniform sampler2D tS, tH; uniform vec2 uJ, uSz, uOz; uniform float uNul; uniform vec3 uRytV;
+  `uniform sampler2D tS, tH; uniform vec2 uJ, uSz, uOz; uniform float uNul;
+${KROP_GLSL}${BEV_LAES}
 vec3 tm(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b))); }
 vec3 itm(vec3 c){ return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.004); }
 vec3 ycc(vec3 c){ return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
@@ -249,9 +251,11 @@ void main(){
     s += c * w; W += w; m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); float e = texelFetch(tD, q, 0).r; if (e < z) { z = e; dp = vec2(q) + 0.5; }
   }
   s /= W; m1 /= 9.0; vec3 sg = sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) * 1.3; lo = max(lo, m1 - sg); hi = min(hi, m1 + sg);
-  vec2 p0 = (dp - uJ) / uSz; vec3 w = sted(p0, z); float ry = texelFetch(tA, ivec2(dp), 0).g; vec4 q = uPrev * vec4(w - uRytV * ry, 1.0); vec2 v = uv - p0 + q.xy / q.w * 0.5 + 0.5;
+  vec2 p0 = (dp - uJ) / uSz, v; vec4 ax = texelFetch(tA, ivec2(dp), 0); float ry = step(0.5, ax.g);
+  if (erStof(ax)) v = uv - stofBev(ax) / uSz; // stoffet har selv skrevet, hvor langt det har flyttet sig
+  else { vec3 w = sted(p0, z); vec4 q = uPrev * vec4(ry > 0.5 ? foerPaaRytter(w) : w, 1.0); v = q.w > 0.0 ? uv - p0 + q.xy / q.w * 0.5 + 0.5 : vec2(-1.0); }
   float n = 0.0, conf = exp(-2.3 * dot(d0, d0)); vec3 h = s;
-  if (uNul < 0.5 && q.w > 0.0 && v.x > 0.0 && v.y > 0.0 && v.x < 1.0 && v.y < 1.0) {
+  if (uNul < 0.5 && v.x > 0.0 && v.y > 0.0 && v.x < 1.0 && v.y < 1.0) {
     vec4 f = foer(v); h = ycc(tm(f.rgb)); n = f.a; vec3 ce = 0.5 * (lo + hi), a = abs((h - ce) / (0.5 * (hi - lo) + 2e-4)); float k = max(a.x, max(a.y, a.z)); if (k > 1.0) { h = ce + (h - ce) / k; n /= 1.0 + 0.6 * (k - 1.0); }
   }
   float a = max(conf / (n + conf), mix(0.05, 0.11, ry)); ud = vec4(max(itm(rgb(mix(h, s, a))), 0.0), min(n + conf, 14.0));
@@ -265,25 +269,28 @@ uniform float uSkarp, uMB, uExp, uSat, uKon, uKorn, uVig, uCA, uHalo, uGlow, uRa
 uniform vec3 uRytS; uniform vec4 uLamp[8]; uniform float uLampN; uniform vec3 uCam;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float hs(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// Rytteren med et punkts margen. Punkterne lige uden om ham er blandet af ham og sneen, og blev de sløret som resten af sneen, stod hans omrids takket.
+float omRytter(vec2 p){ vec2 d = 0.75 / uRes, e = vec2(d.x, -d.y); return min(1.0, 3.0 * max(max(erRytter(p + d), erRytter(p - d)), max(erRytter(p + e), erRytter(p - e)))); }
 vec3 scene(vec2 p, float j){
   vec3 a = texture(tS, p).rgb;
 #ifdef SLOER
   if (uMB > 0.0) {
     // Hvor var dette punkt i forrige billede? Rytteren selv er altid skarp, for kameraet følger ham.
     vec3 w = sted(p); vec4 q = uPrev * vec4(w, 1.0); bool naer = length((p - uRytS.xy) * vec2(uAsp, 1.0)) < uRytS.z;
-    vec2 v = q.w > 0.0 ? (p - (q.xy / q.w * 0.5 + 0.5)) * uMB : vec2(0.0); if (naer) v *= 1.0 - erRytter(p);
+    vec2 v = q.w > 0.0 ? (p - (q.xy / q.w * 0.5 + 0.5)) * uMB : vec2(0.0); if (naer) v *= 1.0 - omRytter(p);
     float l = length(v * uRes);
     if (l > 1.5) {
       v *= min(1.0, 0.05 * uRes.x / l);
       vec3 s = a; float W = 1.0; int n = l > 8.0 ? 8 : 4;
-      for (int i = 0; i < n; i++) { vec2 z = clamp(p + v * ((float(i) + j) / float(n) - 0.5), vec2(0.0), vec2(1.0)); float k = naer ? 1.0 - erRytter(z) : 1.0; s += min(texture(tS, z).rgb, vec3(12.0)) * k; W += k; }
+      for (int i = 0; i < n; i++) { vec2 z = clamp(p + v * ((float(i) + j) / float(n) - 0.5), vec2(0.0), vec2(1.0)); float k = naer ? 1.0 - min(1.0, 2.5 * erRytter(z)) : 1.0; s += min(texture(tS, z).rgb, vec3(12.0)) * k; W += k; }
       return s / W;
     }
   }
 #endif
-  // lidt skarpere, uden at kanterne lyser
-  vec2 x = 1.0 / uRes; vec3 b = texture(tS, p + vec2(x.x, 0.0)).rgb, c = texture(tS, p - vec2(x.x, 0.0)).rgb, d = texture(tS, p + vec2(0.0, x.y)).rgb, e = texture(tS, p - vec2(0.0, x.y)).rgb;
-  return clamp(a + (a * 4.0 - b - c - d - e) * uSkarp, min(a, min(min(b, c), min(d, e))), max(a, max(max(b, c), max(d, e))));
+  // lidt skarpere, uden at kanterne lyser. Mellem mørkt og lyst, som en sort handske mod sneen, skærpes der ikke: dér ville den bløde kant blive til en trappe igen
+  vec2 x = 1.0 / uRes; vec3 b = texture(tS, p + vec2(x.x, 0.0)).rgb, c = texture(tS, p - vec2(x.x, 0.0)).rgb, d = texture(tS, p + vec2(0.0, x.y)).rgb, e = texture(tS, p - vec2(0.0, x.y)).rgb, lo = min(a, min(min(b, c), min(d, e))), hi = max(a, max(max(b, c), max(d, e)));
+  float l0 = dot(lo, vec3(0.3, 0.6, 0.1)), l1 = dot(hi, vec3(0.3, 0.6, 0.1));
+  return clamp(a + (a * 4.0 - b - c - d - e) * uSkarp * (1.0 - smoothstep(0.18, 0.55, (l1 - l0) / (l1 + l0 + 1e-3))), lo, hi);
 }
 // Filmkurven (AgX): lyset ruller blødt af i toppen, som på en rigtig film. Sneen beholder sin form i solen i stedet for at blive et hvidt felt.
 const mat3 AG1 = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0113, 0.8956), AG2 = mat3(0.856627153315983, 0.137318972929847, 0.11189821299995, 0.0951212405381588, 0.761241990602591, 0.0767994186031903, 0.0482516061458583, 0.101439036467562, 0.811302368396859),
@@ -312,7 +319,7 @@ void main(){
   vec3 c = scene(p, j);
   vec2 ca = m * (uCA * (1.0 + 5.0 * r2) * 2.0);
   if (uCA > 0.0) { c.r = mix(c.r, texture(tS, p + ca).r, 0.85); c.b = mix(c.b, texture(tS, p - ca).b, 0.85); }
-  c += texture(tA, p).b * uSunC * uGlimt;
+  { vec4 g = texture(tA, p); if (g.g < 0.01) c += g.b * uSunC * uGlimt; } // på tøjet betyder b noget andet
   // projektører i den kolde luft: lyset spreder sig i tågen mellem kameraet og det, man ser
   if (uLampN > 0.0) {
     vec3 ray = sted(p); float L = min(length(ray), 260.0); ray = normalize(ray); float s = 0.0;
@@ -375,9 +382,9 @@ export class Post {
     this.mNed = pas(NED, U({ tS: null, uPx: new Vector2(), uTr: 0 }));
     this.mOp = pas(OP, U({ tS: null, tL: null, uPx: new Vector2(), uK: 1 }));
     this.mMaske = pas(MASKE, U({ tS: null, tD: null, uSun: new Vector2(), uA: 1 }));
-    this.mTid = pas(
-      TID,
-      U({
+    this.krop = new Krop();
+    this.mTid = pas(TID, {
+      ...U({
         tS: null,
         tD: null,
         tH: null,
@@ -388,9 +395,9 @@ export class Post {
         uOz: new Vector2(),
         uNul: 1,
         tA: null,
-        uRytV: new Vector3(),
       }),
-    );
+      ...this.krop.uniforms,
+    });
     // skygge i kroge
     this.ao = 1; // 0 = fra
     const P = { value: new Vector4(1, 1, 0.08, 14000) };
@@ -407,7 +414,6 @@ export class Post {
     // lysmåleren: ét punkt, som blandes lidt op for hvert billede
     this.mMaaler = pas(MAALER, U({ tS: null, uK: 1, uFase: 0 }));
     Object.assign(this.mMaaler, { blending: NormalBlending, transparent: true });
-    this.ryt = new Vector3();
     this.mStr = pas(STRAALE, U({ tS: null, uSun: new Vector2(), uL: 1 }));
     this.u = U({
       tS: null,
@@ -455,6 +461,7 @@ export class Post {
     this.mFilm = pas(FILM, this.u, { SLOER: 1 });
     this.prev = new Matrix4();
     this.prevPos = new Vector3(1e9, 0, 0);
+    this.kamV = new Vector3(); // kameraets fart, til kornene i spray.js
     this.flare = 0;
   }
 
@@ -564,8 +571,8 @@ export class Post {
     this.r.render(this.s, this.cam);
   }
 
-  /** Tegner scenen gennem filmen. T = lysstemningen, sol = retning mod solen, dt = tid siden sidste billede (0 = stille). */
-  render(scene, camera, { T, sol, dt, t, lamper, rytter }) {
+  /** Tegner scenen gennem filmen. T = lysstemningen, sol = retning mod solen, dt = tid siden sidste billede (0 = stille), rytter = hans midte, krop, stave og former = hans dele (krop.js), roeg = snestænket (spray.js). */
+  render(scene, camera, { T, sol, dt, t, lamper, rytter, krop, stave, former, roeg }) {
     const r = this.r,
       gl = r.getContext(),
       w = gl.drawingBufferWidth,
@@ -589,6 +596,8 @@ export class Post {
     u.uInv.value.copy(vp).invert();
     u.uPrev.value.copy(this.prev).multiply(_o.makeTranslation(_p.copy(camera.position).sub(this.prevPos)));
     this.prev.copy(vp);
+    if (hop) this.kamV.set(0, 0, 0);
+    else if (dt > 0) this.kamV.copy(camera.position).sub(this.prevPos).divideScalar(dt);
     this.prevPos.copy(camera.position);
     const q = this.mTid.uniforms;
     if (rytter) {
@@ -602,9 +611,7 @@ export class Post {
         0.06 + 0.8 / Math.max(0.5, dist * Math.tan((camera.fov * Math.PI) / 360)),
       );
       if (dist < 1.3) u.uRytS.value.set(0.5, 0.5, 9); // kameraet sidder på ham selv
-      q.uRytV.value.copy(c).sub(this.ryt);
-      if (q.uRytV.value.length() > 4) q.uRytV.value.set(0, 0, 0);
-      this.ryt.copy(c);
+      this.krop.nyt(krop, stave ?? null, former, camera.position);
     }
     // ---- scenen, forskudt en brøkdel af et punkt
     const a0 = this.hdr.width,
@@ -614,12 +621,13 @@ export class Post {
       e8 = E[8],
       e9 = E[9];
     q.uJ.value.set(halton(j, 2) - 0.5, halton(j, 3) - 0.5);
+    BEV.uBevP.value.copy(u.uPrev.value);
+    BEV.uBevJ.value.copy(q.uJ.value);
+    BEV.uBevSz.value.set(a0, b0);
     E[8] -= (2 * q.uJ.value.x) / a0;
     E[9] -= (2 * q.uJ.value.y) / b0;
     r.setRenderTarget(this.hdr);
     r.render(scene, camera);
-    E[8] = e8;
-    E[9] = e9;
     const aux = this.hdr.textures[1];
     if (this.ao > 0) {
       // ---- skygge i kroge
@@ -644,6 +652,23 @@ export class Post {
       this.#koer(this.mAoPaa, this.lag);
       r.autoClear = auto;
     }
+    // Det allerførste billede tegnes under indlæsningen. Dér køres alle pas, også dem, der ikke skal bruges endnu. Ellers oversættes de midt i det første hop
+    const foerste = !this.varm;
+    this.varm = true;
+    if (roeg && (roeg.alive || foerste)) {
+      // ---- snerøg og stænk oven på den færdige scene, så de kan læse dybden og tone ud, hvor de møder noget
+      const auto = r.autoClear;
+      roeg.u.tD.value = this.hdr.depthTexture;
+      roeg.u.uNF.value.set(camera.near, camera.far);
+      roeg.u.uFri.value = rytter ? rytter.distanceTo(camera.position) : 0;
+      roeg.u.uKV.value.copy(this.kamV);
+      r.autoClear = false;
+      r.setRenderTarget(this.lag);
+      r.render(roeg.scene, camera);
+      r.autoClear = auto;
+    }
+    E[8] = e8;
+    E[9] = e9;
     // ---- udjævning over tid
     const [ny, gl0] = (this.tid = [this.tid[1], this.tid[0]]);
     q.tS.value = this.hdr.texture;
@@ -700,7 +725,7 @@ export class Post {
       ude = Math.max(Math.abs(p.x), Math.abs(p.y)),
       straal = bag || T.night || T.snow ? 0 : Math.max(0, Math.min(1, (1.7 - ude) / 0.8));
     u.uRay.value = straal * (T.straal ?? 0.5);
-    if (straal > 0) {
+    if (straal > 0 || foerste) {
       this.mMaske.uniforms.tS.value = ny.texture;
       this.mMaske.uniforms.tD.value = this.hdr.depthTexture;
       this.mMaske.uniforms.uSun.value.set(x, y);

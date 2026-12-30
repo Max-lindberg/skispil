@@ -15,16 +15,16 @@ const r = await page.evaluate(async () => {
         f();
       }),
     tal = () => [g.renderer.info.memory.geometries, g.renderer.info.memory.textures, g.renderer.info.programs.length];
+  // Han stilles tilbage på toppen før hvert skift. Ellers ruller han, og hvert hop, der kommer i syne for første gang, tæller som noget, der er efterladt.
+  const skift = async (fn, i) => {
+    g.respawn(g.map.spawns[0]);
+    await fn(i);
+    await vent(5);
+  };
   const prøv = async (navn, fn) => {
-    for (let i = 0; i < 4; i++) {
-      await fn(i);
-      await vent(5);
-    }
+    for (let i = 0; i < 8; i++) await skift(fn, i);
     const a = tal();
-    for (let i = 0; i < 8; i++) {
-      await fn(i);
-      await vent(5);
-    }
+    for (let i = 0; i < 8; i++) await skift(fn, i);
     const b = tal();
     O.push({ navn, d: b.map((x, i) => (x - a[i]) / 8) });
   };

@@ -164,6 +164,8 @@ export class World {
     this.scene = new Scene();
     this.scene.fog = new FogExp2(0xffffff, 0.00024);
     this.sun = new DirectionalLight(0xffffff, 3);
+    // Lamperne skal være med i alle lag. Manglede solen, når skyggekortet tegnes, troede three, at lyset var ændret, og slog alle materialer op igen to gange pr. billede
+    this.sun.layers.enableAll();
     this.scene.add(this.sun, this.sun.target);
     this.skygger = new Skygger(renderer, this.scene, skygge);
     this.himmel = new Himmel(renderer, skygge < 4096);
@@ -173,6 +175,7 @@ export class World {
     this.spots = [0, 1].map(() => {
       const s = new SpotLight(0xfff6ea, 0, 95, 1.05, 0.9, 1.6);
       s.visible = false;
+      s.layers.enableAll();
       this.scene.add(s, s.target);
       return s;
     });

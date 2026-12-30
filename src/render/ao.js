@@ -48,6 +48,6 @@ void main(){
   vec4 a = texelFetch(tA, ivec2(gl_FragCoord.xy), 0); if (a.r < 0.004) discard;
   float z = lin(texelFetch(tD, ivec2(gl_FragCoord.xy), 0).r), s = 0.0, w = 0.0; ivec2 mx = textureSize(tO, 0) - 1; vec2 h = uv * vec2(textureSize(tO, 0)) - 0.5, f = fract(h); ivec2 i = ivec2(floor(h));
   for (int k = 0; k < 4; k++) { ivec2 o = ivec2(k & 1, k >> 1); vec2 q = texelFetch(tO, clamp(i + o, ivec2(0), mx), 0).rg, g = mix(1.0 - f, f, vec2(o)); float v = (g.x * g.y + 0.02) / (0.004 + abs(q.g - z) / z); s += q.r * v; w += v; }
-  float o = mix(1.0, s / w, uK), b = a.a * 0.92, m = max(o, ((o * (2.0404 * b - 0.3324) + (-4.7951 * b + 0.6417)) * o + (2.7552 * b + 0.6903)) * o);
+  float o = mix(1.0, s / w, uK), b = (a.g > 0.5 && a.g < 0.97 ? (a.g - 0.55) * 2.5 : a.a) * 0.92, m = max(o, ((o * (2.0404 * b - 0.3324) + (-4.7951 * b + 0.6417)) * o + (2.7552 * b + 0.6903)) * o);
   ud = vec4(1.0 - a.r * (1.0 - pow(vec3(m), vec3(1.12, 1.03, 0.9))), 1.0);
 }`;

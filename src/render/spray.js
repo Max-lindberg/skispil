@@ -4,7 +4,9 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
+  Scene,
   ShaderMaterial,
+  Vector2,
   Vector3,
 } from 'three';
 
@@ -77,10 +79,16 @@ export function readFx(sim, o = new Float32Array(FX.N)) {
 }
 
 const MAX = 7000;
-/** Snestænk: lette korn med luftmodstand, der falder ned og lægger sig. */
+/**
+ * Snestænk: lette korn med luftmodstand, der falder ned og lægger sig, og snerøg, der bliver hængende.
+ * De tegnes for sig, når scenen er færdig (`roeg` i post.js). Så kan hver sky se, hvor langt der er til det, den møder, og tone ud dér. Tegnes de sammen
+ * med scenen, er en sky et fladt billede, der skærer en hård kant gennem ben, ski og sne.
+ */
 export class Spray {
   /** stoej = det fælles støjbillede fra snow.js. Det river puffene op, så de bliver til snerøg i stedet for kugler. */
-  constructor(scene, stoej) {
+  constructor(stoej) {
+    this.scene = new Scene();
+    this.scene.matrixWorldAutoUpdate = false;
     this.n = 0;
     this.i = 0;
     this.p = new Float32Array(MAX * 3);
@@ -102,31 +110,41 @@ export class Spray {
       uA: { value: new Vector3(0.6, 0.7, 0.85) },
       uS: { value: new Vector3(1, 1, 1) },
       uN: { value: stoej },
+      tD: { value: null }, // scenens dybde
+      uNF: { value: new Vector2(0.1, 1000) }, // kameraets nærmeste og fjerneste afstand
+      uFri: { value: 0 }, // hvor langt kameraet er fra rytteren
+      uKV: { value: new Vector3() }, // kameraets fart
     };
     const m = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      depthTest: false, // dybden læses i stedet
       uniforms: this.u,
-      vertexShader: `attribute vec3 ip, iv; attribute vec4 ia; uniform vec3 uSun; varying vec2 q; varying float al, sz; varying float sd, ph, ko;
+      vertexShader: `attribute vec3 ip, iv; attribute vec4 ia; uniform vec3 uSun, uKV; uniform float uFri; varying vec2 q; varying float al, sz; varying float sd, ph, ko, vz, vh;
         void main(){ float k = ia.x / max(ia.y, 1e-3); q = position.xy; sz = ia.z; ko = k;
           if (ia.y <= 0.0 || k >= 1.0) { gl_Position = vec4(0., 0., 2., 1.); al = 0.; return; }
-          al = ia.w * smoothstep(0.0, 0.06, k) * pow(1.0 - k, 1.4) * mix(1.0, smoothstep(0.7, 2.6, distance(ip, cameraPosition)), step(0.05, ia.z)); sd = fract(ia.y * 91.7); float mod = max(dot(normalize(ip - cameraPosition), uSun), 0.0); ph = 0.9 * pow(mod, 8.0) + 0.35 * mod * mod; // modlys: sneen lyser op, når solen står bag den
-          float s = ia.z * (1.0 + 2.6 * k);
-          vec4 c = viewMatrix * vec4(ip, 1.0); vec3 vv = mat3(viewMatrix) * iv; float sp = length(vv.xy);
-          vec2 d = sp > 0.01 ? vv.xy / sp : vec2(0., 1.); float st = 1.0 + min(sp * 0.10, 1.6) * step(s, 0.10);
+          al = ia.w * smoothstep(0.0, 0.06, k) * pow(1.0 - k, 1.4); float afst = distance(ip, cameraPosition), sky = step(0.05, ia.z);
+          al *= mix(smoothstep(max(0.4, uFri * 0.12), max(1.4, uFri * 0.5), afst), smoothstep(max(0.7, uFri * 0.35), max(2.6, uFri * 0.95), afst), sky); // røgen tynder ud på vej mod kameraet, så landingen kan ses
+          sd = fract(ia.y * 91.7); float mod = max(dot(normalize(ip - cameraPosition), uSun), 0.0); ph = 0.9 * pow(mod, 8.0) + 0.35 * mod * mod; // modlys: sneen lyser op, når solen står bag den
+          float s = ia.z * (1.0 + mix(0.5, 2.6, sky) * k); vec4 c = viewMatrix * vec4(ip, 1.0); vz = -c.z; s = mix(min(s, max(vz, 0.0) * 0.0032), s, sky); vh = s; // et korn fylder højst fire punkter til hver side, også helt tæt på kameraet. Ellers ligner det en kugle
+          // Et korn bliver til en streg i den retning, det farer hen over billedet, mens lukkeren er åben (1/125 sekund). Kameraet kører lige så stærkt som rytteren, så kornene kommer imod det
+          vec3 vv = mat3(viewMatrix) * (iv - uKV * (1.0 - sky)); vec2 w = vv.xy + (1.0 - sky) * c.xy * vv.z / max(0.3, vz); float sp = length(w);
+          vec2 d = sp > 0.01 ? w / sp : vec2(0., 1.); float st = 1.0 + mix(min(sp * 0.004 / s, 6.0), min(sp * 0.10, 1.6) * step(s, 0.10), sky); al /= mix(sqrt(st), 1.0, sky);
           vec2 o = d * position.y * s * st + vec2(d.y, -d.x) * position.x * s; c.xy += o; gl_Position = projectionMatrix * c; }`,
-      fragmentShader: `layout(location = 1) out highp vec4 gAux; varying vec2 q; varying float al, sz, sd, ph, ko; uniform vec3 uC, uA, uS; uniform sampler2D uN;
-        void main(){ float r = dot(q, q); if (r > 1.0) discard; float a = exp(-r * 2.6) - 0.074;
+      fragmentShader: `varying vec2 q; varying float al, sz, sd, ph, ko, vz, vh; uniform vec3 uC, uA, uS; uniform sampler2D uN; uniform highp sampler2D tD; uniform vec2 uNF;
+        void main(){ float r = dot(q, q); if (r > 1.0) discard; float a = exp(-r * 2.6) - 0.074, z = texelFetch(tD, ivec2(gl_FragCoord.xy), 0).r;
+          if (sz > 0.05) { // en sky er en kugle: så stor en del af den, som ligger foran det, man ser, dækker
+            z = uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)); float h = vh * sqrt(1.0 - r), f = clamp((z - vz + h) / (2.0 * h + 1e-3), 0.0, 1.0); a *= f * f * (3.0 - 2.0 * f); if (a < 0.002) discard;
+          } else if (gl_FragCoord.z > z) discard;
           float g = 1.0; if (sz > 0.05) { float d = sd * 6.28 + ko * 0.6; vec2 w = mat2(cos(d), sin(d), -sin(d), cos(d)) * q; float n = texture2D(uN, w * 0.17 + sd * 7.3).b * 0.62 + texture2D(uN, w * 0.43 + sd * 3.1 + ko * 0.05).b * 0.38; g = 0.75 + 0.9 * (n - 0.35); a *= smoothstep(0.22 + 0.30 * ko, 0.62 + 0.25 * ko, n + 0.42 * (1.0 - r)) * 1.5; }
-          vec3 c = sz > 0.05 ? mix(uA * 0.80, uC * 1.10, smoothstep(-0.95, 0.65, q.y + 0.35 * (g - 1.0))) : mix(uA, uC, 0.62 + 0.28 * q.y); c += uS * ph * (1.0 - 0.45 * r); gl_FragColor = vec4(c, clamp(a * al, 0.0, 1.0)); gAux = vec4(0.0, 0.0, 0.0, gl_FragColor.a);
+          vec3 c = sz > 0.05 ? mix(uA * 0.80, uC * 1.10, smoothstep(-0.95, 0.65, q.y + 0.35 * (g - 1.0))) : mix(uA, uC, 0.62 + 0.28 * q.y); c += uS * ph * (1.0 - 0.45 * r); gl_FragColor = vec4(c, clamp(a * al, 0.0, 1.0));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 5;
-    scene.add(this.mesh);
+    this.scene.add(this.mesh);
     this.carry = [0, 0];
     this.was = [0, 0];
     this.air = 1;
@@ -285,7 +303,7 @@ export class Snowfall {
           vec3 p = mod(s.xyz * B + w - uP, B) - B * .5 + uP; vec4 c = viewMatrix * vec4(p, 1.); float d = -c.z; al = step(s.w, uK) * smoothstep(.4, 1.6, d) * smoothstep(13., 8., d);
           c.xy += position.xy * (0.007 + 0.017 * fract(s.w * 17.)); gl_Position = al > 0. ? projectionMatrix * c : vec4(0., 0., 2., 1.); }`,
       fragmentShader:
-        'layout(location = 1) out highp vec4 gAux; varying vec2 q; varying float al; uniform vec3 uC; void main(){ float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(uC, al * (1. - r) * .85); gAux = vec4(0., 0., 0., gl_FragColor.a); }',
+        'layout(location = 1) out highp vec4 gAux; varying vec2 q; varying float al; uniform vec3 uC; void main(){ float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(uC, al * (1. - r) * .85); gAux = vec4(0.); }', // et fnug lader hjælpebilledet stå: stoffet under det gemmer sin bevægelse dér
     });
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;
