@@ -4,7 +4,7 @@ import { Sim, defaultRider } from '../../src/core/sim.js';
 import { loadJolt } from '../../src/core/jolt.js';
 import { PARK } from '../../src/core/baner.js';
 import { OUTFITS, fuld, tilfaeldigt } from '../../src/render/looks.js';
-import { baneNr, laesKort, mellem, mitKort, pak, pakUd } from '../../src/pakke.js';
+import { baneNr, laesBesked, laesKort, mellem, mitKort, pak, pakUd } from '../../src/pakke.js';
 
 let fejl = 0;
 const say = (ok, navn, txt = '') => {
@@ -130,5 +130,35 @@ for (let i = 0; i < 20000; i++)
     if (kast < 3) console.log(e.message);
   }
 say(!slap && !kast && {}.a === undefined, 'forkerte kort', `${slap} slap igennem, ${kast} væltede`);
+
+// ---- beskeder i chatten
+const B = (t, n = 'Bo') => laesBesked({ n, t });
+say(
+  B('Hej æøå 👨‍👩‍👧 🎿')?.t === 'Hej æøå 👨‍👩‍👧 🎿' &&
+    B('  a\n\n b\u202e\u200b\0c ')?.t === 'a bc' &&
+    B('x', ' \u200b ').n === 'Rider' &&
+    [...B('x'.repeat(5000), 'y'.repeat(99)).t].length === 140 &&
+    B('x', 'y'.repeat(99)).n.length === 16 &&
+    B('e' + '\u0301'.repeat(500)).t.length === 3,
+  'beskeder bliver renset',
+);
+slap = kast = 0;
+for (const x of [
+  ...SKRALD,
+  ...SKRALD.map((t) => ({ t })),
+  ...SKRALD.map((n) => ({ n, t: 'x' })),
+  { t: '\u200b\u3164 ' },
+])
+  try {
+    const b = laesBesked(x);
+    if (b && !(typeof b.n === 'string' && b.n && typeof b.t === 'string' && b.t && b.t.length <= 140)) slap++;
+  } catch {
+    kast++;
+  }
+say(
+  !slap && !kast && !laesBesked({ t: '\u200b\u3164 ' }),
+  'forkerte beskeder',
+  `${slap} slap igennem, ${kast} væltede`,
+);
 console.log(fejl ? `${fejl} fejlede` : 'alt i orden');
 process.exitCode = fejl ? 1 : 0;

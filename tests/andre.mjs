@@ -128,6 +128,13 @@ try {
   console.log('     ' + net.map((q, i) => `${'ABCDEF'[i]}: vist ${f(q.vent * 1000, 0)} ms bagud, ${f(q.fps, 0)} billeder/s`).join(' | ')); // prettier-ignore
   const L = await a.evaluate(() => window.lang.sort((x, y) => x - y));
   console.log(`     a's billeder: ${f(L[L.length >> 1] * 1000)} ms i midten, længste ${f(L.at(-1) * 1000)} ms`);
+  // ---- chatten, skrevet med rigtige taster
+  await b.keyboard.press('Enter');
+  await b.keyboard.type('Bo');
+  await b.keyboard.press('Enter');
+  await b.keyboard.type('hej fra b');
+  await b.keyboard.press('Enter');
+  say(await vent(a, () => [...document.querySelectorAll('.chat p')].some((p) => /^Bo hej fra b/.test(p.textContent)), null, 15000), 'en besked når frem'); // prettier-ignore
   // ---- den ene går, og skifter bane
   await b.evaluate(() => window.game.setMap({ ...structuredClone(window.game.map), name: 'Another' }));
   say(await vent(a, () => [...window.game.andre.L.values()].some((r) => !r.oensket && !r.fig)), 'på en anden bane ses han ikke'); // prettier-ignore

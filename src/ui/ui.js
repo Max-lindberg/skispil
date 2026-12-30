@@ -9,6 +9,7 @@ import { EGEN, EGNE, LOOKS } from '../render/post.js';
 import { outline } from '../render/riderview.js';
 import { FX } from '../render/spray.js';
 import { TIMES } from '../render/world.js';
+import { Chat } from './chat.js';
 import { choice, color, download, h, hex, nf, pickFile, slider, slug, toggle } from './dom.js';
 import { Editor, checkMap } from './editor.js';
 import { toejmenu } from './toejmenu.js';
@@ -33,7 +34,8 @@ export class UI {
     this.menu = null;
     this.hud = this.#hud();
     this.antalEl = h('div.antal', { hidden: true }); // ved siden af HUD'en, for den ses også, når menuen er åben
-    el.append(this.hud, this.antalEl);
+    this.chat = new Chat(this);
+    el.append(this.hud, this.antalEl, this.chat.el);
     this.best = 0;
     // samme størrelse på alle skærme: 900 punkter høj er udgangspunktet
     const fit = () =>
@@ -82,6 +84,7 @@ export class UI {
     );
   }
   showHint() {
+    const chat = this.chat?.til && this.chat.antal !== null ? ' &nbsp;<kbd>Enter</kbd> chat' : '';
     const pad = this.g.input?.last === 'pad',
       N = this.g.input?.navne,
       navn = this.g.map.name ?? 'Map',
@@ -97,8 +100,8 @@ export class UI {
       ),
       h('span', {
         html: pad
-          ? `<kbd>${N.touch}</kbd> map &nbsp;<kbd>${N.triangle}</kbd> retry &nbsp;<kbd>${N.create}</kbd> replay &nbsp;<kbd>${N.options}</kbd> menu`
-          : '<kbd>Tab</kbd> map &nbsp;<kbd>R</kbd> retry &nbsp;<kbd>T</kbd> replay &nbsp;<kbd>Esc</kbd> menu',
+          ? `<kbd>${N.touch}</kbd> map &nbsp;<kbd>${N.triangle}</kbd> retry &nbsp;<kbd>${N.create}</kbd> replay &nbsp;<kbd>${N.options}</kbd> menu${chat}`
+          : `<kbd>Tab</kbd> map &nbsp;<kbd>R</kbd> retry &nbsp;<kbd>T</kbd> replay &nbsp;<kbd>Esc</kbd> menu${chat}`,
       }),
     );
     this.hint.style.opacity = 1;
@@ -108,8 +111,12 @@ export class UI {
   }
   /** Hvor mange der spiller lige nu, en selv talt med. null = ikke på nettet. */
   antal(n) {
+    const foer = this.chat.antal;
     this.antalEl.hidden = n === null;
     if (n !== null) this.antalEl.textContent = `${n} online`;
+    this.chat.online(n);
+    this.chat.vis();
+    if ((foer === null) !== (n === null) && this.g.mode === 'play') this.showHint(); // chatten er kommet til eller væk
   }
   toast(t, ms = 2600) {
     this.toastEl.textContent = t;
@@ -1033,6 +1040,7 @@ export class UI {
         ...r('Change camera', [N.r3], ['C']),
         ...r('Switch skis and board', [N.l3], ['G']),
         ...r('Change look', ['Menu'], ['F']),
+        ...r('Chat with everyone online', ['Keyboard'], ['Enter']),
         ...r('Replay', [N.create], ['T']),
         ...r('Menu', [N.options], ['Esc']),
       ),
@@ -1195,6 +1203,7 @@ export class UI {
           (v) => ((this.store.data.alene = !v), v ? g.andre.start() : g.andre.stop(), this.store.save()),
         ),
       ),
+      ...this.chat.menu(),
       h('h3', null, 'Start over'),
       h(
         'div.row',

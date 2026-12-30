@@ -35,12 +35,13 @@ const ind = async (i) => {
   await p.evaluate(
     async ({ rum, i }) => {
       const { Net } = await import('/src/net.js'),
-        T = (window.T = { kort: new Map(), st: new Map(), ny: 0, vaek: 0 });
+        T = (window.T = { kort: new Map(), st: new Map(), ny: 0, vaek: 0, besked: new Set() });
       window.ind = () => {
         window.net = new Net(rum, {
           ny: (id) => (T.ny++, window.net.sendKort({ i }, id)),
           vaek: () => T.vaek++,
           kort: (id, d) => T.kort.set(id, d.i),
+          besked: (id, d) => T.besked.add(d.t),
           stilling: (id) => T.st.set(id, (T.st.get(id) ?? 0) + 1),
         });
       };
@@ -82,7 +83,10 @@ try {
   [s, t] = await vent((s) => s.every((q) => q.kort === N - 1), 30000);
   // over 17 går nogle af beskederne gennem andre og kan gå tabt. Spillet beder selv om et kort, det mangler (pakke.js)
   say(N > 17 || s.every((q) => q.kort === N - 1), 'alle kender alles tøj', `${f(t)} s mere: ${s.map((q) => q.kort).join(' ')}`); // prettier-ignore
+  await Promise.all(P.map((p, i) => p.evaluate((i) => window.net.sendBesked({ n: 'x', t: `hej ${i}` }), i)));
   await new Promise((r) => setTimeout(r, 3000));
+  const B = await Promise.all(P.map((p) => p.evaluate(() => window.T.besked.size)));
+  say(N > 17 || B.every((q) => q === N - 1), 'alle får alles beskeder', B.join(' '));
   s = await status();
   say(s.every((q) => q.st >= Math.min(N - 1, 4)), 'stillinger når frem', `fra ${s.map((q) => q.st).join(' ')} andre`); // prettier-ignore
   console.log(`     direkte forbindelser: ${s.map((q) => q.direkte).join(' ')}`);

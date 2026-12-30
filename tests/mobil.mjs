@@ -73,7 +73,7 @@ const telefon = (init) =>
   await page.tap('.menu section .hot');
   say('et tryk på Ride starter spillet', await til(() => window.game.mode === 'play' && window.ui.touch.vist));
   say('og går i fuld skærm', await til(() => !!document.fullscreenElement, 6000));
-  await ev(() => ((window.testing = true), (window.store.data.coach = 0)));
+  await ev(() => ((window.testing = true), (window.store.data.coach = 0), window.ui.antal(12)));
 
   // ---- plads: ingen knap over en anden, alt inden for kanterne, og alt stort nok til en finger
   for (const [navn, w, h, side, bund] of SKAERME) {

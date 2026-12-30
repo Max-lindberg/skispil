@@ -181,7 +181,8 @@ const store = {
     }
   },
   reset() {
-    localStorage.setItem(KEY, JSON.stringify({ maps: this.data.maps, alene: this.data.alene })); // har man sagt nej til de andre, bliver det ved det
+    const { maps, alene, snak, kaldenavn } = this.data;
+    localStorage.setItem(KEY, JSON.stringify({ maps, alene, snak, kaldenavn })); // har man sagt nej til de andre eller chatten, bliver det ved det
     this.write = () => {};
   },
 };
@@ -299,8 +300,12 @@ async function start() {
         store.save();
       },
     };
-  const fingre = (ui.touch = new Touch(game, ui, store, { menu: () => ui.open(), igen: A.igen }));
-  I.on.any = (n) => {
+  const fingre = (ui.touch = new Touch(game, ui, store, {
+    menu: () => ui.open(),
+    igen: A.igen,
+    chat: () => ui.chat.aabn(),
+  }));
+  I.on.any = (n, e) => {
     const [src, k] = n.split(':');
     if (n === 'klar' || n === 'væk') {
       // en controller blev tændt eller slukket
@@ -335,6 +340,10 @@ async function start() {
     if (k === 'Tab' && !ui.editor) return K.aabn();
     if (k === 'Escape') return ui.menu ? ui.editor || ui.close() : ui.open();
     if (ui.menu) return;
+    if (k === 'Enter' || k === 'NumpadEnter') {
+      e.preventDefault();
+      return ui.chat.aabn();
+    }
     if (/^Digit[1-9]$/.test(k)) {
       const s = K.paaLinjen()[+k[5] - 1];
       if (s) {
@@ -385,6 +394,7 @@ async function start() {
     rum: new URLSearchParams(location.search).get('rum') ?? (navigator.webdriver ? '' : RUM),
     mobil: FINGRE,
     vedAntal: (n) => ui.antal(n),
+    vedBesked: (b) => ui.chat.ind(b),
   }));
 
   // ---- billeder i sekundet
@@ -414,6 +424,7 @@ async function start() {
     last = t;
     if (window.manual) return;
     if (!rp.busy) game.tilpas(dt); // ikke under videoeksport
+    if (game.mode !== 'play') ui.chat.luk(); // fx menuen, kortet eller et replay fra controlleren
     fingre.tick();
     step(dt);
     n++;
@@ -424,7 +435,10 @@ async function start() {
       n = 0;
       t0 = t;
     }
-    ui.hud.style.visibility = ui.antalEl.style.visibility = store.data.nohud ? 'hidden' : '';
+    ui.hud.style.visibility =
+      ui.antalEl.style.visibility =
+      ui.chat.el.style.visibility =
+        store.data.nohud ? 'hidden' : '';
   };
   if (!store.data.alene) andre.opvarm();
   if (!location.search.includes('kold')) await game.warmup();

@@ -10,6 +10,7 @@ const ikon = (d) =>
     menu: ikon('<path d="M4 6.500h16M4 12h16M4 17.500h16"/>'),
     igen: ikon('<path d="M19.600 12.500A7.600 7.600 0 1 1 17.300 6.600"/><path d="M19.300 2.800V7.600H14.500"/>'),
     ind: ikon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
+    chat: ikon('<path d="M4.500 5h15v11H11l-4.500 4v-4h-2Z"/>'),
     ud: ikon('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>'),
   },
   /** En skiluffe set fra oversiden. Tommelfingeren peger ind mod kroppen, så man kan se, hvilken hånd det er. */
@@ -21,7 +22,7 @@ const ikon = (d) =>
  * Alt bliver til de samme felter som fra controlleren, så fysikken ikke ved, hvad man sidder med.
  */
 export class Touch {
-  /** goer: { menu, igen } er det, ikonerne øverst gør. */
+  /** goer: { menu, igen, chat } er det, ikonerne øverst gør. */
   constructor(game, ui, store, goer) {
     const I = game.input;
     Object.assign(this, {
@@ -56,6 +57,8 @@ export class Touch {
     this.ring = h('div.pind.v', null, (this.prik = h('i')), h('span', null, 'Turn'));
     this.ringH = h('div.pind.h', null, h('span', null, 'Wind up and throw'));
     this.fuldKn = KAN_FULD && k('fuld', IKON.ind, 'Full screen');
+    this.chatKn = k('chat', IKON.chat + '<em></em>', 'Chat');
+    this.chatKn.hidden = true;
     this.lag = h(
       'div.lag',
       { hidden: true },
@@ -64,7 +67,7 @@ export class Touch {
       h('div.klynge.v', null, this.kn.pop, this.kn.brake),
       h('div.klynge.h', null, this.kn.handL, this.kn.handR),
       h('div.top.v', null, k('menu', IKON.menu, 'Menu')),
-      h('div.top.h', null, this.fuldKn, k('igen', IKON.igen, 'Try again')),
+      h('div.top.h', null, this.chatKn, this.fuldKn, k('igen', IKON.igen, 'Try again')),
     );
     this.vend = h(
       'div.vend',
@@ -239,10 +242,15 @@ export class Touch {
   }
 
   // ---------------- skærmen
+  /** Knappen til chatten viser også, hvor mange der er på. null = væk. */
+  chat(n) {
+    this.chatKn.hidden = n === null;
+    this.chatKn.lastChild.textContent = n ?? '';
+  }
   /** Hvert billede: er styringen fremme, og hvor er pindene? */
   tick() {
     const g = this.g,
-      vis = this.I.last === 'touch' && g.mode === 'play' && !(FINGRE && this.hoejkant.matches),
+      vis = this.I.last === 'touch' && g.mode === 'play' && !this.ui.chat.aaben && !(FINGRE && this.hoejkant.matches),
       spiller = g.mode === 'play' || g.mode === 'replay';
     if (vis !== this.vist) this.#vis(vis);
     if (spiller !== this.spiller) {

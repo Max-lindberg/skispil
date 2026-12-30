@@ -22,7 +22,7 @@ export class Net {
       // en browser uden WebRTC. Så er man alene
     }
   }
-  /** ved = {kort(id, data), stilling(id, lager), ny(id), vaek(id)}. */
+  /** ved = {kort(id, data), besked(id, data), stilling(id, lager), ny(id), vaek(id)}. */
   constructor(rum, ved) {
     this.ved = ved;
     this.L = new Map(); // id → {pc, ch}
@@ -42,6 +42,8 @@ export class Net {
     this.rum.onError(() => {}); // én forbindelse, der ikke lykkes, er ikke en fejl i spillet
     this.kort = this.rum.makeAction('kort');
     this.kort.onMessage((d, { peerId }) => ved.kort(peerId, d));
+    this.besked = this.rum.makeAction('besked');
+    this.besked.onMessage((d, { peerId }) => ved.besked(peerId, d));
     this.rum.onPeerJoin(({ peerId }) => (this.#kanal(peerId), ved.ny(peerId)), { replay: true });
     this.rum.onPeerLeave(({ peerId }) => {
       this.L.get(peerId)?.ch.close();
@@ -87,6 +89,10 @@ export class Net {
   /** Sender kortet, og det bliver sendt igen, til det når frem. Uden id går det til alle. */
   sendKort(d, id) {
     this.kort.send(d, id ? { target: id } : undefined).catch(() => {});
+  }
+  /** En linje i chatten, til alle. */
+  sendBesked(d) {
+    this.besked.send(d).catch(() => {});
   }
   luk() {
     clearInterval(this.ur);

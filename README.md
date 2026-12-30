@@ -40,6 +40,7 @@ A whole mountain: 1.5 km from the top to the lodge, with five lines side by side
 - **Tuck to flip faster, stretch out to spin faster.** You change your shape, and the rotation follows.
 - **Film it afterwards.** Every run can be replayed with your own camera moves and saved as a video.
 - **You are not alone.** Everyone who plays is on the same hill, and you can see each other ride. There is no server: the browsers find each other and talk directly, so other players could find your IP address. You can turn it off in the menu.
+- **Write together.** Press Enter, or tap the speech bubble on a phone, and everyone online can read it. You can mute people or turn the chat off.
 - **Make it yours.** Build a map, put together an outfit, tune the physics or write your own shader inside the game.
 
 | | |
@@ -68,6 +69,7 @@ It plays best with a PS4, PS5 or Xbox controller, but a keyboard or a phone work
 | Map: pick where to drop in | Touchpad | <kbd>Tab</kbd> |
 | Next / previous start on the line | ← → | <kbd>1</kbd>–<kbd>9</kbd> |
 | Camera / look | R3 / in the menu | <kbd>C</kbd> / <kbd>F</kbd> |
+| Chat with everyone online | Keyboard | <kbd>Enter</kbd> |
 | Replay / menu | Share / Options | <kbd>T</kbd> / <kbd>Esc</kbd> |
 
 **Your first trick:** on the way up the jump, hold the right stick to one side. Just before the lip, throw it to the other side, and you spin. Forward and then back gives a backflip, back and then forward gives a frontflip, and diagonally gives a cork. A small throw gives a small trick.

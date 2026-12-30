@@ -1,5 +1,5 @@
 import { Net } from './net.js';
-import { baneNr, hilsen, laesKort, mellem, mitKort, pak, pakUd } from './pakke.js';
+import { baneNr, hilsen, laesBesked, laesKort, mellem, mitKort, pak, pakUd } from './pakke.js';
 import AndenTraad from './render/anden-traad.js?worker&inline';
 import { Anden } from './render/anden.js';
 import { ANDSKYGGE, ANDSKYGGE_PAA, AndenSkygge } from './render/andenskygge.js';
@@ -23,6 +23,7 @@ const HZ = 30, // stillinger i sekundet til dem, der tegner mig
   VENT = 0.1, // så meget bagud vises de andre, så en sen pakke kan nå frem
   STILLE = 4, // sekunder uden nyt, før han bliver skjult
   VAEK = 60, // sekunder med fanen gemt væk, før man går ud af rummet
+  SNAK = { max: 5, sek: 2 }, // fem beskeder i træk, og derefter én hvert andet sekund
   klem = (x, a, b) => Math.max(a, Math.min(b, x)),
   blød = (a, b, x) => {
     const t = klem((x - a) / (b - a), 0, 1);
@@ -31,6 +32,16 @@ const HZ = 30, // stillinger i sekundet til dem, der tegner mig
   nu = () => performance.now() / 1000,
   /** Skærmens ur: det samme gennem hele billedet, og det går i takt med det, man ser. */
   billedtid = () => (document.timeline?.currentTime ?? performance.now()) / 1000;
+
+/** Er der plads til én besked mere? q = {n, t} huskes pr. spiller. Den samme grænse gælder for mig selv, så ingen af mine bliver smidt væk hos de andre. */
+const plads = (q) => {
+  const t = nu();
+  q.n = Math.min(SNAK.max, q.n + (t - q.t) / SNAK.sek);
+  q.t = t;
+  if (q.n < 1) return false;
+  q.n--;
+  return true;
+};
 
 /** Én spiller, som han er på vej til at blive tegnet: hans tråd, hans figur og hans tøj i de seneste stillinger. */
 class Figur {
@@ -90,11 +101,14 @@ class Figur {
 }
 
 export class Andre {
-  /** rum = navnet på rummet, tomt = alene. vedAntal(n) kaldes, når antallet af spillere ændrer sig, mig selv talt med. null = ikke på nettet. */
-  constructor(game, { rum, mobil = false, vedAntal = () => {} }) {
+  /** rum = navnet på rummet, tomt = alene. vedAntal(n) kaldes, når antallet af spillere ændrer sig, mig selv talt med. null = ikke på nettet. vedBesked({id, n, t}) kaldes, når en anden skriver. */
+  constructor(game, { rum, mobil = false, vedAntal = () => {}, vedBesked = () => {} }) {
     this.g = game;
     this.rum = rum;
     this.vedAntal = vedAntal;
+    this.vedBesked = vedBesked;
+    this.tavse = new Set(); // dem, jeg ikke vil høre fra
+    this.snak = { n: SNAK.max, t: 0 };
     this.Net = Net; // prøverne sætter en anden ind, så de kan køre uden net
     this.max = mobil ? 3 : klem((navigator.hardwareConcurrency ?? 4) - 2, 2, ANDRE);
     this.loft = this.max; // så mange tegnes der lige nu
@@ -135,6 +149,7 @@ export class Andre {
           if (r) r.gaaet = true; // han toner ud, før han bliver fjernet
         },
         kort: (id, d) => this.#kort(id, d),
+        besked: (id, d) => this.#besked(id, d),
         stilling: (id, b) => this.#stilling(id, b),
       });
     } catch (e) {
@@ -197,6 +212,7 @@ export class Andre {
       vent: VENT,
       hoert: nu(),
       kvote: 30,
+      snak: { n: SNAK.max, t: nu() },
       sendt: 0,
       kortSendt: -9,
       bygget: -9,
@@ -211,6 +227,19 @@ export class Andre {
       j = JSON.stringify(k);
     if (j === r.j) return;
     Object.assign(r, { j, kort: k, daarlig: false });
+  }
+  #besked(id, d) {
+    const r = this.L.get(id);
+    if (!r || this.tavse.has(id) || !plads(r.snak)) return;
+    const b = laesBesked(d);
+    if (b) this.vedBesked({ id, ...b });
+  }
+  /** Skriver til alle. Giver beskeden, som de andre ser den, eller null, hvis man ikke er på nettet eller skriver for hurtigt. */
+  sig(n, t) {
+    const b = laesBesked({ n, t });
+    if (!b || !this.net || !plads(this.snak)) return null;
+    this.net.sendBesked(b);
+    return b;
   }
   #stilling(id, b) {
     const r = this.L.get(id),

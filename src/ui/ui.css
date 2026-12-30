@@ -468,6 +468,74 @@ kbd {
   border-radius: 50%;
   background: #3ddc84;
 }
+/* Chatten: til venstre under navnet på banen. Er den lukket, ses kun de nyeste, og så går klik igennem den */
+#ui > .chat {
+  position: absolute;
+  left: 34px;
+  top: 128px;
+  width: 340px;
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+#ui > .chat.aaben {
+  pointer-events: auto;
+}
+.hud.off ~ .chat,
+.chat:has(~ .ed) {
+  opacity: 0;
+}
+.chat .linjer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-height: 208px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.chat.aaben .linjer {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chat p {
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  overflow-wrap: anywhere;
+  transition: opacity 0.5s;
+}
+.chat:not(.aaben) p.gammel {
+  opacity: 0;
+}
+.chat b {
+  color: var(--ice);
+}
+.chat .mig b {
+  color: var(--hot);
+}
+.chat .info {
+  color: var(--dim);
+}
+.chat p button {
+  display: none;
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 12px;
+}
+.chat.aaben p button {
+  display: inline-block;
+}
+.chat input[type='text'] {
+  display: none;
+  background: var(--ink);
+}
+.chat.aaben input {
+  display: block;
+}
 .toast {
   color: var(--paper);
   position: absolute;

@@ -129,6 +129,7 @@ export class Input {
     this.invertY = false;
     this.ryst = 1;
     this.enabled = true;
+    this.skriver = false; // chatten er åben (ui/chat.js)
     addEventListener('keydown', (e) => {
       if (e.target.closest?.('input,select,textarea')) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && this.enabled)
@@ -191,6 +192,7 @@ export class Input {
     o.handR = d('KeyE') ? 1 : 0;
     o.brake = d('ShiftLeft', 'ShiftRight') ? 1 : 0;
     if (this.last === 'touch' && this.touch) Object.assign(o, this.touch(dt));
+    if (this.skriver) o.brake = 1; // hænderne er optaget, så han holder ind. En controller styrer videre herunder
     if (!p) return o;
     const b = (i) => p.buttons[i]?.value ?? p.buttons[i] ?? 0,
       [lx, ly] = pind(p.axes[0], p.axes[1], 1.3),

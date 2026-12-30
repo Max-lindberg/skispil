@@ -20,6 +20,7 @@ import {
  * Det, spillerne sender til hinanden:
  *   stillingen   hvor alle kroppens dele er lige nu, 262 byte, 30 gange i sekundet. Aldrig taster: hver spiller regner sin egen fysik
  *   kortet       krop, ski og tøj, én gang og når noget bliver ændret
+ *   beskeden     et navn og en linje tekst i chatten
  * Alt, der kommer ind, er fra fremmede. Derfor bliver hvert tal holdt inden for det, menuerne tillader, og hvert ord skal være et, spillet selv kender.
  */
 
@@ -108,6 +109,30 @@ export function mellem(A, B, k, S) {
     for (let q = 3; q < 7; q++) S[j + q] *= l;
   }
   return k;
+}
+
+// ---------------- beskeden
+export const NAVN = 16, // tegn
+  BESKED = 140;
+/** Én linje synlig tekst: ingen linjeskift, usynlige tegn eller tegn, der vender skriften om, og højst to accenter oven på hinanden. */
+export const rensTekst = (s, max) =>
+  typeof s !== 'string'
+    ? ''
+    : [
+        ...s
+          .slice(0, 1000)
+          .replace(/[\s\u115f\u1160\u2800\u3164\uffa0]+/gu, ' ')
+          .replace(/(?!\u200d)[\p{Cc}\p{Cf}\p{Cs}\p{Co}]/gu, '') // \u200d holder sammensatte emojier sammen
+          .replace(/(\p{M}{2})\p{M}+/gu, '$1'),
+      ]
+        .slice(0, max)
+        .join('')
+        .replace(/^[\s\u200d]+|[\s\u200d]+$/gu, '');
+/** En besked fra en anden: {n, t}, eller null, hvis der ikke står noget. */
+export function laesBesked(d) {
+  const o = d !== null && typeof d === 'object' ? d : {},
+    t = rensTekst(o.t, BESKED);
+  return t ? { n: rensTekst(o.n, NAVN) || 'Rider', t } : null;
 }
 
 // ---------------- kortet
