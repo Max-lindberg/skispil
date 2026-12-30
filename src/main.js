@@ -181,8 +181,8 @@ const store = {
     }
   },
   reset() {
-    const { maps, alene, snak, kaldenavn } = this.data;
-    localStorage.setItem(KEY, JSON.stringify({ maps, alene, snak, kaldenavn })); // har man sagt nej til de andre eller chatten, bliver det ved det
+    const { maps, alene, snak } = this.data;
+    localStorage.setItem(KEY, JSON.stringify({ maps, alene, snak })); // har man sagt nej til de andre eller chatten, bliver det ved det
     this.write = () => {};
   },
 };
@@ -395,6 +395,7 @@ async function start() {
     mobil: FINGRE,
     vedAntal: (n) => ui.antal(n),
     vedBesked: (b) => ui.chat.ind(b),
+    vedNummer: (id, p) => ui.chat.nummer(id, p),
   }));
 
   // ---- billeder i sekundet

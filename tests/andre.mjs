@@ -130,11 +130,14 @@ try {
   console.log(`     a's billeder: ${f(L[L.length >> 1] * 1000)} ms i midten, længste ${f(L.at(-1) * 1000)} ms`);
   // ---- chatten, skrevet med rigtige taster
   await b.keyboard.press('Enter');
-  await b.keyboard.type('Bo');
-  await b.keyboard.press('Enter');
   await b.keyboard.type('hej fra b');
   await b.keyboard.press('Enter');
-  say(await vent(a, () => [...document.querySelectorAll('.chat p')].some((p) => /^Bo hej fra b/.test(p.textContent)), null, 15000), 'en besked når frem'); // prettier-ignore
+  say(await vent(a, () => [...document.querySelectorAll('.chat p')].some((p) => /^Player [12]: hej fra b/.test(p.textContent)), null, 15000), 'en besked når frem'); // prettier-ignore
+  const numre = () =>
+    Promise.all([a, b].map((p) => p.evaluate(() => [window.game.andre.p, [...window.game.andre.L.values()][0]?.p])));
+  await vent(a, () => window.game.andre.p && [...window.game.andre.L.values()][0]?.p, null, 15000);
+  const [A, B2] = await numre();
+  say(A[0] !== B2[0] && A[0] === B2[1] && A[1] === B2[0], 'begge er enige om numrene', `${A} / ${B2}`);
   // ---- den ene går, og skifter bane
   await b.evaluate(() => window.game.setMap({ ...structuredClone(window.game.map), name: 'Another' }));
   say(await vent(a, () => [...window.game.andre.L.values()].some((r) => !r.oensket && !r.fig)), 'på en anden bane ses han ikke'); // prettier-ignore

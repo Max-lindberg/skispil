@@ -56,7 +56,8 @@ export async function falskNet({ start = 'The Wall', sek = 9, styr = () => ({}) 
     }
     sendKort() {}
     sendBesked(d) {
-      (N.beskeder ??= []).push(d);
+      if (d.t) (N.beskeder ??= []).push(d);
+      else (N.numre ??= []).push(d);
     }
     luk() {
       clearInterval(N.ur);

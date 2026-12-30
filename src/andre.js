@@ -101,12 +101,14 @@ class Figur {
 }
 
 export class Andre {
-  /** rum = navnet på rummet, tomt = alene. vedAntal(n) kaldes, når antallet af spillere ændrer sig, mig selv talt med. null = ikke på nettet. vedBesked({id, n, t}) kaldes, når en anden skriver. */
-  constructor(game, { rum, mobil = false, vedAntal = () => {}, vedBesked = () => {} }) {
+  /** rum = navnet på rummet, tomt = alene. vedAntal(n) kaldes, når antallet af spillere ændrer sig, mig selv talt med. null = ikke på nettet. vedBesked({id, p, t}) kaldes, når en anden skriver, og vedNummer(id, p), når en spiller får et nummer. id er tomt for mig selv. */
+  constructor(game, { rum, mobil = false, vedAntal = () => {}, vedBesked = () => {}, vedNummer = () => {} }) {
     this.g = game;
     this.rum = rum;
     this.vedAntal = vedAntal;
     this.vedBesked = vedBesked;
+    this.vedNummer = vedNummer;
+    this.p = 0; // mit nummer i chatten, 0 = ikke valgt endnu
     this.tavse = new Set(); // dem, jeg ikke vil høre fra
     this.snak = { n: SNAK.max, t: 0 };
     this.Net = Net; // prøverne sætter en anden ind, så de kan køre uden net
@@ -156,6 +158,7 @@ export class Andre {
       console.warn('Could not go online', e); // fx en gammel browser. Så kører man alene
       return;
     }
+    this.ringet = nu();
     this.ur = setInterval(() => this.#sikkert(() => this.#rund()), 500);
     this.#rund();
   }
@@ -172,6 +175,8 @@ export class Andre {
     clearInterval(this.ur);
     this.net?.luk();
     this.net = null;
+    this.foerP = this.p || this.foerP; // det beder jeg om igen
+    this.p = 0;
     this.koe.length = 0;
     this.bygger?.fjern();
     this.bygger = null;
@@ -212,13 +217,17 @@ export class Andre {
       vent: VENT,
       hoert: nu(),
       kvote: 30,
+      kom: nu(),
+      p: 0, // hans nummer
       snak: { n: SNAK.max, t: nu() },
+      numre: { n: SNAK.max, t: nu() },
       sendt: 0,
       kortSendt: -9,
       bygget: -9,
       gaaet: false,
     });
     if (this.mit) this.net?.sendKort(JSON.parse(this.mit), id);
+    if (this.p) this.net?.sendBesked({ p: this.p, k: this.k }, id);
   }
   #kort(id, d) {
     const r = this.L.get(id);
@@ -230,16 +239,36 @@ export class Andre {
   }
   #besked(id, d) {
     const r = this.L.get(id);
-    if (!r || this.tavse.has(id) || !plads(r.snak)) return;
+    if (!r || !plads(d?.t === undefined ? r.numre : r.snak)) return;
     const b = laesBesked(d);
-    if (b) this.vedBesked({ id, ...b });
+    if (!b) return;
+    if (b.p) {
+      if (b.p !== r.p) this.vedNummer(id, (r.p = b.p));
+      // vi har taget det samme. Den, der tog det først, beholder det
+      if (b.p === this.p) {
+        if (b.k < this.k) this.#vaelg();
+        else this.net?.sendBesked({ p: this.p, k: this.k }, id);
+      }
+    }
+    if (b.t && !this.tavse.has(id)) this.vedBesked({ id, p: r.p, t: b.t });
+  }
+  /** Tager det laveste nummer, ingen har, og siger det til alle. Der er ingen server til at dele dem ud. */
+  #vaelg() {
+    const brugt = new Set([...this.L.values()].filter((r) => !r.gaaet).map((r) => r.p));
+    let p = this.foerP;
+    if (!p || brugt.has(p)) for (p = 1; brugt.has(p);) p++;
+    this.p = p;
+    this.k = Date.now() + Math.random();
+    this.net.sendBesked({ p, k: this.k });
+    this.vedNummer('', p);
   }
   /** Skriver til alle. Giver beskeden, som de andre ser den, eller null, hvis man ikke er på nettet eller skriver for hurtigt. */
-  sig(n, t) {
-    const b = laesBesked({ n, t });
-    if (!b || !this.net || !plads(this.snak)) return null;
-    this.net.sendBesked(b);
-    return b;
+  sig(tekst) {
+    const t = laesBesked({ t: tekst })?.t;
+    if (!t || !this.net || !plads(this.snak)) return null;
+    if (!this.p) this.#vaelg();
+    this.net.sendBesked({ n: `Player ${this.p}`, t, p: this.p, k: this.k }); // n er til faner med den første udgave af chatten
+    return { p: this.p, t };
   }
   #stilling(id, b) {
     const r = this.L.get(id),
@@ -334,6 +363,14 @@ export class Andre {
       const r = K.find((r) => r.oensket && r.fig?.kort !== r.kort && (r.fig || tegnet < this.loft) && t - r.bygget > 3);
       if (r) this.#byg(r);
     }
+    // de andre skal have haft tid til at sige deres numre først
+    if (
+      !this.p &&
+      this.net.online &&
+      t - this.ringet > 4 &&
+      [...this.L.values()].every((r) => r.p || r.gaaet || t - r.kom > 3)
+    )
+      this.#vaelg();
     this.#tael(this.net.online ? this.net.antal + 1 : null);
   }
   #byg(r) {

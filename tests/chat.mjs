@@ -17,7 +17,8 @@ const klar = (page) =>
     await falskNet({ sek: 1 });
     window.N.ind('steez', { x: 4 });
     window.N.ind('dyne', { x: -4 });
-    window.skriv = (id, n, t) => window.N.ved.besked(id, { n, t });
+    window.skriv = (id, p, t) => window.N.ved.besked(id, { t, p, k: p });
+    window.navne = () => [...document.querySelectorAll('.chat p b')].map((b) => b.textContent).join(' ');
     window.linjer = () => [...document.querySelectorAll('.chat p')].map((p) => p.querySelector('span')?.textContent ?? p.textContent); // prettier-ignore
   });
 const til = (page, g, x, timeout = 20000) =>
@@ -44,8 +45,8 @@ for (const telefon of [false, true]) {
 
     // ---- læse
     await ev(() => {
-      window.skriv('p1', 'Alma', 'Who wants to hit Pro Line?');
-      window.skriv('p2', 'Bo', '<img src=x onerror="window.hul=1"> <b>hi</b>');
+      window.skriv('p1', 1, 'Who wants to hit Pro Line?');
+      window.skriv('p2', 2, '<img src=x onerror="window.hul=1"> <b>hi</b>');
     });
     await page.waitForTimeout(400);
     say(
@@ -54,15 +55,13 @@ for (const telefon of [false, true]) {
     );
     await billede('laes');
 
-    // ---- skrive: først et navn, så en besked. Tasterne må ikke styre spillet
+    // ---- skrive: Tasterne må ikke styre spillet
     await aabn();
     say(
       await til(page, () => window.ui.chat.aaben && document.activeElement === window.ui.chat.felt),
       'feltet er åbent',
     );
     say(await til(page, () => window.game.sim.input.brake === 1), 'rytteren bremser imens');
-    await page.keyboard.type('Max');
-    await page.keyboard.press('Enter');
     const kamera = await ev(() => window.game.cam.view);
     await page.keyboard.type('crab gnar wasd ');
     await page.waitForTimeout(200);
@@ -82,11 +81,29 @@ for (const telefon of [false, true]) {
     await page.keyboard.press('Enter');
     say(
       await ev(
-        () => JSON.stringify(window.N.beskeder) === '[{"n":"Max","t":"crab gnar wasd"}]' && !window.ui.chat.aaben,
+        () =>
+          window.N.beskeder.length === 1 &&
+          window.N.beskeder[0].t === 'crab gnar wasd' &&
+          window.N.beskeder[0].p === 3 &&
+          !window.ui.chat.aaben,
       ),
       'beskeden er sendt, og feltet er lukket',
       await ev(() => JSON.stringify(window.N.beskeder)),
     );
+    say(
+      await ev(() => window.navne() === 'Player 1: Player 2: Player 3:'),
+      'der står Player og nummeret foran',
+      await ev(() => window.navne()),
+    );
+    // to har taget det samme nummer: den første beholder det, og linjerne følger med
+    await ev(() => window.N.ved.besked('p2', { p: 3, k: 5 }));
+    say(await ev(() => window.navne() === 'Player 1: Player 3: Player 2:'), 'han var først, så jeg skifter', await ev(() => window.navne())); // prettier-ignore
+    await ev(() => window.N.ved.besked('p2', { p: 2, k: 9e15 }));
+    say(
+      await ev(() => window.game.andre.p === 2 && window.N.numre.at(-1).p === 2),
+      'jeg var først, så jeg beholder det',
+    );
+    await ev(() => window.N.ved.besked('p2', { p: 3, k: 9e15 }));
     say(await til(page, () => window.game.sim.input.brake === 0), 'og han kører videre');
     if (telefon) say(await til(page, () => !document.querySelector('.lag').hidden), 'tomlerne er tilbage');
 
@@ -104,7 +121,7 @@ for (const telefon of [false, true]) {
 
     // ---- slå én fra
     await page.locator('.chat p', { hasText: '<b>hi' }).locator('button').click();
-    await ev(() => window.skriv('p2', 'Bo', 'hello?'));
+    await ev(() => window.skriv('p2', 3, 'hello?'));
     say(
       await ev(() => !window.linjer().some((t) => /hi<|hello/.test(t)) && window.ui.chat.aaben),
       'Mute fjerner ham, og feltet er stadig åbent',
@@ -115,7 +132,7 @@ for (const telefon of [false, true]) {
     // ---- en, der skriver alt for meget
     const f = await ev(() => {
       const foer = window.linjer().length;
-      for (let i = 0; i < 2000; i++) window.skriv('p1', 'Alma', `spam ${i} ${'W'.repeat(140)}`);
+      for (let i = 0; i < 2000; i++) window.skriv('p1', 1, `spam ${i} ${'W'.repeat(140)}`);
       for (const d of [null, 5, 'x', [], {}, { t: {} }, { t: ' ' }]) window.N.ved.besked('p1', d);
       window.N.ved.besked('ukendt', { t: 'ghost' });
       return window.linjer().length - foer;
@@ -129,7 +146,7 @@ for (const telefon of [false, true]) {
     await billede('spam');
     const sendt = await ev(() => {
       const n = window.N.beskeder.length;
-      for (let i = 0; i < 20; i++) window.game.andre.sig('Max', `x${i}`);
+      for (let i = 0; i < 20; i++) window.game.andre.sig(`x${i}`);
       return window.N.beskeder.length - n;
     });
     say(sendt >= 4 && sendt <= 5, 'den samme grænse gælder mig selv', `${sendt} af 20 sendt`);
@@ -141,7 +158,7 @@ for (const telefon of [false, true]) {
     await page.locator('.menu button', { hasText: 'Chat: on' }).scrollIntoViewIfNeeded();
     await billede('menu');
     await page.locator('.menu button', { hasText: 'Chat: on' }).click();
-    await ev(() => (window.ui.close(), window.skriv('p1', 'Alma', 'still there?')));
+    await ev(() => (window.ui.close(), window.skriv('p1', 1, 'still there?')));
     if (!telefon) await page.keyboard.press('Enter');
     say(
       await ev(() => !window.linjer().length && !window.ui.chat.aaben && window.ui.touch.chatKn.hidden),
@@ -151,9 +168,9 @@ for (const telefon of [false, true]) {
     say(
       await ev(() => {
         const d = JSON.parse(localStorage.getItem('tordenparken-1'));
-        return d.snak === false && d.kaldenavn === 'Max';
+        return d.snak === false;
       }),
-      'valget og navnet er gemt',
+      'valget er gemt',
     );
   } catch (e) {
     fejl++;

@@ -90,9 +90,9 @@ export class Net {
   sendKort(d, id) {
     this.kort.send(d, id ? { target: id } : undefined).catch(() => {});
   }
-  /** En linje i chatten, til alle. */
-  sendBesked(d) {
-    this.besked.send(d).catch(() => {});
+  /** En linje i chatten eller mit nummer. Uden id går det til alle. */
+  sendBesked(d, id) {
+    this.besked.send(d, id ? { target: id } : undefined).catch(() => {});
   }
   luk() {
     clearInterval(this.ur);

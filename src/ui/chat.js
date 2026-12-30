@@ -1,13 +1,15 @@
 import { FINGRE } from '../enhed.js';
-import { BESKED, NAVN, rensTekst } from '../pakke.js';
+import { BESKED, rensTekst } from '../pakke.js';
 import { h, toggle } from './dom.js';
 
 const VIS = 12000, // så længe står en ny besked på skærmen, når feltet er lukket
-  HUSK = 60; // så mange kan man læse tilbage
+  HUSK = 60, // så mange kan man læse tilbage
+  navn = (p) => (p ? `Player ${p}` : 'Player');
 
 /**
  * Chatten med alle i rummet. Enter åbner feltet, og på en telefon gør knappen øverst.
  * Spillet kører videre imens, og rytteren bremser selv, når tastaturet eller tomlerne er optaget af at skrive (input.js). En controller styrer stadig.
+ * Alle hedder Player og et nummer, som andre.js holder styr på.
  * Alt, de andre skriver, bliver sat ind som tekst og aldrig som HTML.
  */
 export class Chat {
@@ -21,6 +23,7 @@ export class Chat {
     this.felt = h('input', {
       type: 'text',
       autocomplete: 'off',
+      maxLength: BESKED,
       enterKeyHint: 'send',
       'aria-label': 'Message',
       onkeydown: (e) => {
@@ -51,67 +54,51 @@ export class Chat {
     this.aaben = this.g.input.skriver = true;
     this.g.input.keys.clear(); // en tast, der er holdt nede, må ikke styre videre
     this.el.classList.add('aaben');
-    this.#trin();
+    this.#hjaelp();
     this.felt.focus({ preventScroll: true }); // i selve trykket, ellers viser telefonen ikke sit tastatur
     this.liste.scrollTop = this.liste.scrollHeight;
   }
   luk() {
     if (!this.aaben) return;
     this.aaben = this.g.input.skriver = false;
-    if (!this.nyNavn) this.kladde = this.felt.value;
     this.el.classList.remove('aaben');
     this.felt.blur();
   }
-  /** Første gang spørger feltet om et navn. */
-  #trin() {
-    this.nyNavn = !this.store.data.kaldenavn;
-    this.felt.maxLength = this.nyNavn ? NAVN : BESKED;
-    this.felt.value = this.nyNavn ? '' : (this.kladde ?? '');
-    this.#hjaelp();
-  }
   #hjaelp() {
-    this.felt.placeholder = this.nyNavn
-      ? 'First, pick a name the others will see'
-      : this.antal > 1
-        ? 'Write to everyone online'
-        : 'Nobody else is online right now';
+    const { p } = this.g.andre;
+    this.felt.placeholder =
+      this.antal > 1 ? `Write to everyone online${p ? ` as ${navn(p)}` : ''}` : 'Nobody else is online right now';
   }
   #enter() {
-    if (this.nyNavn) {
-      if (this.navn(this.felt.value)) this.#trin();
-      return;
-    }
     const t = rensTekst(this.felt.value, BESKED);
     if (t) {
       if (this.antal < 2) return this.#sig('Nobody else is online right now');
-      const b = this.g.andre.sig(this.store.data.kaldenavn, t);
+      const b = this.g.andre.sig(t);
       if (!b) return this.#sig('Wait a moment before you write again');
-      this.#linje(b, true);
+      this.#linje(b);
     }
     this.felt.value = '';
     this.luk();
   }
-  /** Gemmer navnet. Falsk, hvis der ikke er noget tilbage af det. */
-  navn(s) {
-    const n = rensTekst(s, NAVN);
-    this.store.data.kaldenavn = n || undefined;
-    this.store.save();
-    return !!n;
-  }
-  /** b = {id, n, t} fra en anden, allerede renset (andre.js). */
+  /** b = {id, p, t} fra en anden, allerede renset (andre.js). */
   ind(b) {
     if (this.til) this.#linje(b);
   }
-  #linje({ id, n, t }, mig = false) {
+  /** En spiller har fået et andet nummer. Det, han allerede har skrevet, følger med, så man kan se, at det er den samme. */
+  nummer(id, p) {
+    for (const l of this.liste.children) if (l.dataset.fra === id) l.firstChild.textContent = `${navn(p)}:`;
+    if (this.aaben) this.#hjaelp();
+  }
+  #linje({ id = '', p, t }) {
     const l = h(
-      'p' + (mig ? '.mig' : ''),
+      'p' + (id ? '' : '.mig'),
       null,
-      h('b', null, n),
+      h('b', null, `${navn(p)}:`),
       ' ',
       h('span', null, t),
-      !mig && h('button', { tabIndex: -1, 'aria-label': `Mute ${n}`, onclick: () => this.#tavs(id, n) }, 'Mute'),
+      id && h('button', { tabIndex: -1, 'aria-label': 'Mute this player', onclick: () => this.#tavs(id) }, 'Mute'),
     );
-    l.dataset.fra = mig ? '' : id;
+    l.dataset.fra = id;
     this.#ny(l);
   }
   /** En besked fra spillet selv. */
@@ -126,27 +113,14 @@ export class Chat {
     if (nederst || !this.aaben) this.liste.scrollTop = this.liste.scrollHeight;
     setTimeout(() => l.classList.add('gammel'), VIS);
   }
-  #tavs(id, n) {
+  #tavs(id) {
     this.g.andre.tavse.add(id);
     for (const l of [...this.liste.children]) if (l.dataset.fra === id) l.remove();
-    this.#sig(`${n} is muted until they come back`);
+    this.#sig(`${navn(this.g.andre.L.get(id)?.p)} is muted until they come back`);
   }
   /** Det, menuen viser under Other players. */
   menu() {
     return [
-      h('span.lab', null, 'Your name in the chat'),
-      h(
-        'div.row',
-        null,
-        h('input', {
-          type: 'text',
-          value: this.store.data.kaldenavn ?? '',
-          maxLength: NAVN,
-          placeholder: 'No name yet',
-          'aria-label': 'Your name in the chat',
-          oninput: (e) => this.navn(e.target.value),
-        }),
-      ),
       h(
         'p',
         null,

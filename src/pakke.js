@@ -20,7 +20,7 @@ import {
  * Det, spillerne sender til hinanden:
  *   stillingen   hvor alle kroppens dele er lige nu, 262 byte, 30 gange i sekundet. Aldrig taster: hver spiller regner sin egen fysik
  *   kortet       krop, ski og tøj, én gang og når noget bliver ændret
- *   beskeden     et navn og en linje tekst i chatten
+ *   beskeden     spillerens nummer og en linje tekst i chatten
  * Alt, der kommer ind, er fra fremmede. Derfor bliver hvert tal holdt inden for det, menuerne tillader, og hvert ord skal være et, spillet selv kender.
  */
 
@@ -112,8 +112,7 @@ export function mellem(A, B, k, S) {
 }
 
 // ---------------- beskeden
-export const NAVN = 16, // tegn
-  BESKED = 140;
+export const BESKED = 140; // tegn
 /** Én linje synlig tekst: ingen linjeskift, usynlige tegn eller tegn, der vender skriften om, og højst to accenter oven på hinanden. */
 export const rensTekst = (s, max) =>
   typeof s !== 'string'
@@ -128,11 +127,12 @@ export const rensTekst = (s, max) =>
         .slice(0, max)
         .join('')
         .replace(/^[\s\u200d]+|[\s\u200d]+$/gu, '');
-/** En besked fra en anden: {n, t}, eller null, hvis der ikke står noget. */
+/** Fra en anden: {t = teksten, p = hans nummer, k = hvornår han tog det}. Uden tekst fortæller han kun sit nummer. null, hvis der hverken er tekst eller nummer. */
 export function laesBesked(d) {
   const o = d !== null && typeof d === 'object' ? d : {},
     t = rensTekst(o.t, BESKED);
-  return t ? { n: rensTekst(o.n, NAVN) || 'Rider', t } : null;
+  const p = Number.isInteger(o.p) && o.p > 0 && o.p < 1000 && Number.isFinite(o.k) ? o.p : 0;
+  return t || p ? { t, p, k: p ? o.k : 0 } : null;
 }
 
 // ---------------- kortet

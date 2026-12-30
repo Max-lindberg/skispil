@@ -132,13 +132,15 @@ for (let i = 0; i < 20000; i++)
 say(!slap && !kast && {}.a === undefined, 'forkerte kort', `${slap} slap igennem, ${kast} væltede`);
 
 // ---- beskeder i chatten
-const B = (t, n = 'Bo') => laesBesked({ n, t });
+const B = (t, p = 2, k = 5) => laesBesked({ t, p, k });
 say(
   B('Hej æøå 👨‍👩‍👧 🎿')?.t === 'Hej æøå 👨‍👩‍👧 🎿' &&
     B('  a\n\n b\u202e\u200b\0c ')?.t === 'a bc' &&
-    B('x', ' \u200b ').n === 'Rider' &&
-    [...B('x'.repeat(5000), 'y'.repeat(99)).t].length === 140 &&
-    B('x', 'y'.repeat(99)).n.length === 16 &&
+    B('x', 7).p === 7 &&
+    B(undefined, 7).p === 7 &&
+    [0, -1, 1.5, 1000, '3', NaN, null].every((p) => B('x', p).p === 0) &&
+    B('x', 3, 'nu').p === 0 &&
+    [...B('x'.repeat(5000)).t].length === 140 &&
     B('e' + '\u0301'.repeat(500)).t.length === 3,
   'beskeder bliver renset',
 );
@@ -146,12 +148,17 @@ slap = kast = 0;
 for (const x of [
   ...SKRALD,
   ...SKRALD.map((t) => ({ t })),
-  ...SKRALD.map((n) => ({ n, t: 'x' })),
+  ...SKRALD.map((p) => ({ p, k: 1, t: 'x' })),
+  ...SKRALD.map((k) => ({ p: 1, k })),
   { t: '\u200b\u3164 ' },
 ])
   try {
     const b = laesBesked(x);
-    if (b && !(typeof b.n === 'string' && b.n && typeof b.t === 'string' && b.t && b.t.length <= 140)) slap++;
+    if (
+      b &&
+      !(typeof b.t === 'string' && b.t.length <= 140 && Number.isInteger(b.p) && Number.isFinite(b.k) && (b.t || b.p))
+    )
+      slap++;
   } catch {
     kast++;
   }
