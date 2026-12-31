@@ -1,6 +1,6 @@
 // Butters: løft, bøjning, tryk efter pinden, spin på enden, ud over kanten og press på rails. Alt måles på kroppene og sneen, aldrig på styringens egne tal.
 // node tests/sim/butter.mjs ski            alle dele        node tests/sim/butter.mjs ski spin v     én del med én linje pr. forsøg
-// dele: form, holder, skub, baglaens, skift, drej, rod, spin, kant, hop, pop, rail, skraa. Et femte ord vælger kun nogle af forsøgene: Medium:-1,Large:-1 (kant og pop: sted og ende), park,carve (holder: form) noodle,1:360 (spin: form, ende og drejning) eller 7 (rail: fart)
+// dele: form, smaeld, holder, skub, baglaens, skift, drej, rod, spin, kant, hop, pop, rail, skraa. Et femte ord vælger kun nogle af forsøgene: Medium:-1,Large:-1 (kant og pop: sted og ende), park,carve (holder: form) noodle,1:360 (spin: form, ende og drejning) eller 7 (rail: fart)
 import { BOARDS, SKIS } from '../../src/core/config.js';
 import { defaultRider } from '../../src/core/sim.js';
 import { bakke, f, newSim, run, spawnOf } from './lib.mjs';
@@ -63,8 +63,8 @@ function plads(grader, v, yaw = 0) {
 }
 const hjem = () => sim.terrain.map !== park && sim.setMap(park);
 
-/** Holder pinden frem eller tilbage i T sekunder og måler. Slipper så, og måler hvor længe der går, til skien ligger fladt igen. */
-function hold(fore, { T = 1.5, lean = 0, grader = 9, v = 8, efter = 1.4 } = {}) {
+/** Holder pinden frem eller tilbage i T sekunder og måler. Fører den så roligt hjem (0,4 s), og måler hvor længe der går, til skien ligger fladt igen. Et hurtigt slip er et pop, og det måles i `smaeld`. */
+function hold(fore, { T = 1.5, lean = 0, grader = 9, v = 8, efter = 1.6 } = {}) {
   plads(grader, v);
   const t0 = 0.6,
     e = Math.sign(fore),
@@ -76,7 +76,8 @@ function hold(fore, { T = 1.5, lean = 0, grader = 9, v = 8, efter = 1.4 } = {}) 
   let flad = null,
     max = 0,
     sidst = 0;
-  const ev = run(sim, t0 + T + efter, (s, t) => (t > t0 && t < t0 + T ? { fore, lean } : {}), {
+  const hjemad = (t) => fore * klem(1 - (t - t0 - T) / 0.4, 0, 1);
+  const ev = run(sim, t0 + T + efter, (s, t) => (t < t0 ? {} : t < t0 + T ? { fore, lean } : { fore: hjemad(t) }), {
     every: 1 / 120,
     each: (s, t) => {
       const q = skiNu(e);
@@ -96,6 +97,7 @@ function hold(fore, { T = 1.5, lean = 0, grader = 9, v = 8, efter = 1.4 } = {}) 
     stop: (s, t, e) => !!styrt(e),
   });
   return {
+    luft: ev.some((x) => x.type === 'land' && x.trick.air > 0.2),
     fri: snit(L),
     boj: snit(B),
     andel: snit(A),
@@ -111,12 +113,12 @@ function hold(fore, { T = 1.5, lean = 0, grader = 9, v = 8, efter = 1.4 } = {}) 
 const KAST = {
   ski: {
     Medium: [
-      [180, 0.35],
-      [360, 0.7],
+      [180, 0.33],
+      [360, 0.5],
     ],
     Large: [
-      [180, 0.25],
-      [360, 0.45],
+      [180, 0.23],
+      [360, 0.42],
     ],
   },
   board: {
@@ -195,7 +197,10 @@ const DEL = {
         );
         if (form === std) tael(a.boj >= (gear === 'ski' ? 25 : 12), `${navn} bøjning ${f(a.boj, 1)}°`); // under 20° kan bøjningen ikke ses fra spillets kamera
         tael(!b.cr && k >= 0.35 && k <= 0.7, `${navn} halv pind giver ${f(k * 100, 0)} % (${f(b.fri, 1)} cm)`);
-        tael(!a.cr && a.fri >= 10 && a.flad !== null && a.flad <= 0.6, `${navn} fladt igen ${f(a.flad)} s efter slip`);
+        tael(
+          !a.cr && a.fri >= 10 && a.flad !== null && a.flad <= 1.15 && !a.luft,
+          `${navn} fladt igen ${f(a.flad)} s efter, at pinden begynder at gå hjem${a.luft ? ', men han røg i luften' : ''}`,
+        );
       }
     }
     for (const s of [1, -1])
@@ -208,6 +213,89 @@ const DEL = {
       x[0] > x[1] + 1 && x[1] > x[2] + 1,
       `${gear} Skistivhed 0,5 / 1 / 2 giver ${x.map((q) => f(q, 1)).join('° / ')}°`,
     );
+    med(std);
+  },
+
+  /** Poppet: slipper han enden hurtigt, smider den bøjede ski ham op. Det skal virke hver gang, give mere, jo længere skien er ladt op, og komme højere end et almindeligt hop samme sted. Med et kast bestemmer kastets størrelse, om det bliver til 180 eller 360, og slippet kun, hvornår han popper. */
+  smaeld() {
+    if (gear === 'board') return;
+    const flyv = (T, inp) => {
+        let i = 0,
+          t0 = 0,
+          h = 0,
+          sum = 0,
+          h0 = null,
+          best = { luft: 0, cm: 0 };
+        const ev = run(sim, T, inp, {
+          every: 1 / 240,
+          each: (s, t) => {
+            const r = s.rider,
+              w = retning();
+            if (h0 !== null) sum += wrap(w - h0);
+            h0 = w;
+            if (r.Fn > 40) return void (i = 0);
+            if (!i++) ((t0 = t), (h = 0));
+            h = Math.max(h, (r.feet.y - 0.1 - s.terrain.visible(r.feet.x, r.feet.z)) * 100);
+            if (t - t0 > best.luft) best = { luft: t - t0, cm: h };
+          },
+          stop: (s, t, ev) => !!styrt(ev),
+        });
+        return {
+          ...best,
+          cr: styrt(ev),
+          rot: sum * G,
+          kval: ev.filter((q) => q.type === 'land').at(-1)?.trick.quality ?? 0,
+        };
+      },
+      hop = {},
+      sted = `${std},${bloed},${haard}`.split(',').filter((q) => !kun || kun.split(',').includes(q));
+    for (const form of sted) {
+      med(form);
+      for (const [grader, v] of [
+        [9, 7],
+        [18, 12],
+      ]) {
+        const her = `${gear} ${FORM[form].navn} ${grader}° ${v} m/s`;
+        plads(grader, v);
+        const alm = flyv(2.6, (s, t) => ({ crouch: t > 0.6 && t < 1.1 ? 1 : 0 }));
+        for (const e of [1, -1]) {
+          const navn = `${her} ${e > 0 ? 'nose' : 'tail'} butter`,
+            r = [0.35, 0.6, 1.1].map(
+              (T) => (plads(grader, v), flyv(T + 2.4, (s, t) => ({ fore: t > 0.6 && t < 0.6 + T ? e : 0 }))),
+            );
+          for (const [i, T] of [0.35, 0.6, 1.1].entries())
+            tael(
+              !r[i].cr && r[i].cm > alm.cm * (T > 0.5 ? 1.3 : 1),
+              `${navn} ladt op i ${f(T)} s: ${f(r[i].cm, 0)} cm og ${f(r[i].luft)} s mod hoppets ${f(alm.cm, 0)} cm og ${f(alm.luft)} s${r[i].cr ? ', ' + r[i].cr.why : ''}`,
+            );
+          plads(grader, v);
+          const knap = flyv(3.6, (s, t) => ({ fore: t > 0.6 && t < 2 ? e : 0, crouch: t > 1 && t < 1.6 ? 1 : 0 }));
+          tael(
+            !knap.cr && knap.cm > alm.cm * 1.3,
+            `${navn} og hopknappen: ${f(knap.cm, 0)} cm${knap.cr ? ', ' + knap.cr.why : ''}`,
+          );
+          plads(grader, v);
+          const ro = flyv(3.2, (s, t) => ({ fore: e * klem(t < 1.6 ? (t - 0.6) * 9 : 1 - (t - 1.6) / 0.5, 0, 1) }));
+          tael(!ro.cr && ro.luft < 0.2, `${navn} med pinden ført roligt hjem: ${f(ro.luft)} s i luften (højst 0.2)`);
+          for (const [maal, amp] of [
+            [180, 0.5],
+            [360, 1],
+          ])
+            for (const slip of [-0.1, 0, 0.15, 0.25, 0.4]) {
+              const side = (hop.n = -(hop.n ?? 1));
+              plads(grader, v);
+              const a = flyv(4.2, (s, t) => ({
+                fore: t > 0.6 && t < 1.5 + slip ? e : 0,
+                tx: t < 1 ? 0 : t < 1.5 ? -side * amp : t < 1.95 ? side * amp : 0,
+              }));
+              tael(
+                !a.cr && Math.abs(-a.rot * side - maal) < 35 && a.luft > 0.15,
+                `${navn} ${maal}, sluppet ${f(slip)} s efter kastet: drejede ${f(-a.rot * side, 0)}°, ${f(a.cm, 0)} cm og ${f(a.luft)} s i luften, landede ${f(a.kval)}${a.cr ? ', ' + a.cr.why : ''}`,
+              );
+            }
+        }
+      }
+    }
     med(std);
   },
 
@@ -290,7 +378,8 @@ const DEL = {
           const e = -s,
             L = [];
           let bag = 0;
-          const ev = run(sim, 4, (_, t) => (t > 0.8 && t < 2.6 ? { fore: s, lean } : {}), {
+          const ev = run(sim, 5, (_, t) => (t > 0.8 && t < 2.6 ? { fore: s, lean } : {}), {
+            // slippet er hurtigt, så han popper, og navnet kommer først, når han er landet
             each: (q, t) => {
               if (t < 0.7) bag = Math.cos(wrap(retning() - Math.atan2(-q.ctrl.travel.x, -q.ctrl.travel.z)));
               if (t > 1.9 && t < 2.6) L.push(skiNu(e));
@@ -345,14 +434,15 @@ const DEL = {
           2.8,
           3.4,
         );
+        // På ski popper han op efter det første tryk og holder pinden igen, før han er landet. Så skal butteren komme igen, når han er på plads.
         prov(
           `${n} to gange med 0,25 s imellem`,
           v,
-          4.4,
-          (t) => ((t > 0.6 && t < 1.5) || (t > 1.75 && t < 3.2) ? { fore: e } : {}),
+          5.4,
+          (t) => ((t > 0.6 && t < 1.5) || (t > 1.75 && t < 4.7) ? { fore: e } : {}),
           e,
-          2.6,
-          3.2,
+          gear === 'ski' ? 4 : 2.6,
+          gear === 'ski' ? 4.6 : 3.2,
         );
       }
   },
@@ -510,7 +600,7 @@ const DEL = {
     med(std);
   },
 
-  /** Trykket holdes helt ud over kanten på Medium og Large, og kastet giver 180 og 360. Kastets størrelse er valgt efter spillets egen regel (`#fit`): et bræt drejer lettere end ski, og Large giver længere tid. */
+  /** Trykket holdes helt ud over kanten på Medium og Large, og kastet giver 180 og 360. Skien popper på kanten, så der er mere luft end uden butter, og det samme kast når længere rundt (0,7 på Medium er 540). Kastets størrelse er valgt efter spillets egen regel (`#fit`): et bræt drejer lettere end ski, og Large giver længere tid. */
   kant() {
     hjem();
     for (const spot of ['Medium', 'Large'])

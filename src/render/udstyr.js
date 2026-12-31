@@ -382,7 +382,7 @@ export function delMateriale(palet) {
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec4 vD; varying vec3 vS, vNo; uniform vec3 uPal[4], uSl[4], uDy[4]; uniform mediump sampler2DArray uVaev; uniform float uSne; vec2 gH; vec3 gSl, gDy; float gGr;
+        varying vec4 vD; varying vec3 vS, vNo; uniform vec3 uPal[4], uSl[4], uDy[4]; uniform mediump sampler2DArray uVaev; uniform float uSne; vec2 gH; vec3 gSl, gDy; float gGr, gSkr = 0.0, gSlidt = 0.0;
         float hD(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
         float nD(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(hD(i), hD(i + vec3(1, 0, 0)), f.x), mix(hD(i + vec3(0, 1, 0)), hD(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hD(i + vec3(0, 0, 1)), hD(i + vec3(1, 0, 1)), f.x), mix(hD(i + vec3(0, 1, 1)), hD(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
         vec4 flade(float lag, vec2 q){ return textureGrad(uVaev, vec3(q, lag), dFdx(q), dFdy(q)); }
@@ -405,6 +405,12 @@ export function delMateriale(palet) {
           float slid = nD(vS * 46.0) * 0.6 + nD(vS * 130.0) * 0.4; c *= (0.72 + 0.56 * v.b) * (0.93 + 0.14 * slid) * (1.0 - 0.45 * gGr);
           float kant = smoothstep(0.06, 0.3, vD.w + 0.12 * (slid - 0.5)), rille = smoothstep(0.0, -0.22, vD.w);
           c = mix(c, c * 0.7 + vec3(0.10), gDy.z * (kant * 0.55 + smoothstep(0.62, 0.9, slid) * 0.25) * (1.0 - gSl.z)); // hvor plasten er skrabet mat
+          // skrammer på skrå efter stålkanter og rails: hvide i mørk plast og sorte i lys. Læder og gummi er blankslidt på toppene i stedet
+          float ly = dot(c, vec3(0.3, 0.6, 0.1)), plet = smoothstep(0.46, 0.74, nD(vS * vec3(17.0, 26.0, 12.0) + 5.0));
+          gSkr = (smoothstep(0.74, 0.86, nD(vec3(dot(q, vec2(0.82, 0.57)) * 15.0, dot(q, vec2(-0.57, 0.82)) * 850.0, 3.0))) + 0.7 * smoothstep(0.80, 0.90, nD(vec3(dot(q, vec2(0.96, -0.28)) * 24.0, dot(q, vec2(0.28, 0.96)) * 520.0, 8.0)))) * plet * gDy.z;
+          c = mix(c, ly > 0.35 ? c * 0.42 : c * 0.7 + 0.17, clamp(gSkr, 0.0, 1.0) * 0.7); c *= 1.0 - (ly > 0.35 ? 0.20 : 0.0) * plet * gDy.z * (1.0 - gSl.z); // sort gummi og snavs, som ikke går af
+          // læder og gummi bliver blanke og lysere på knoerne og mørke i folderne, hvor hånden bøjer
+          { float bloed = 1.0 - gDy.z; gSlidt = bloed * smoothstep(0.05, 0.30, vD.w + 0.16 * (slid - 0.5)); c = mix(c, c * 1.5 + 0.012, gSlidt * 0.7); }
           c *= 1.0 - 0.6 * rille;
           #ifdef HJELM
             // luftåbningerne skæres ud af skallen, og kanten om dem er slebet skrå
@@ -432,7 +438,7 @@ export function delMateriale(palet) {
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(gSl.y + (nD(vS * 70.0) - 0.4) * 0.22, 0.12, 1.0);
+        roughnessFactor = clamp(gSl.y + (nD(vS * 70.0) - 0.4) * 0.30 + gSkr * 0.3 - gSlidt * 0.22, 0.12, 1.0);
         #ifdef HJELM
           roughnessFactor = mix(roughnessFactor, 0.38, gTryk * 0.8);
         #endif`,
@@ -444,12 +450,16 @@ export function delMateriale(palet) {
         {
           vec3 P = -vViewPosition, dX = dFdx(P), dY = dFdy(P), r1 = cross(dY, normal), r2 = cross(normal, dX); float det = dot(dX, r1);
           normal = normalize(abs(det) * normal - sign(det) * (gH.x * r1 + gH.y * r2));
-          // sne, der er blevet liggende på det, der vender opad
-          vec3 op = (vec4(normal, 0.0) * viewMatrix).xyz; float l = nD(vS * 90.0) * 0.55 + nD(vS * 260.0) * 0.45, sne = smoothstep(0.0, 0.12, uSne * gDy.y * smoothstep(-0.1, 0.8, op.y) * 1.5 - l);
+          // Sne, der er blevet liggende på det, der vender opad, og pakket ned i rillerne. Den har en tykkelse, så kanten af den kaster sin egen skygge, og ude omkring ligger der et fint drys
+          vec3 op = (vec4(normal, 0.0) * viewMatrix).xyz; float rl = smoothstep(0.03, -0.16, vD.w), l = nD(vS * 52.0) * 0.42 + nD(vS * 150.0) * 0.30 + nD(vS * 480.0) * 0.18 + nD(vS * 1300.0) * 0.10, op1 = smoothstep(-0.15, 0.80, op.y), d = uSne * gDy.y * (op1 * 1.45 + rl * (0.35 + 0.75 * op1)) - l, sne = smoothstep(-0.05, 0.13, d);
+          if (uSne > 0.01) {
+            float H = 0.0045 * smoothstep(-0.05, 0.40, d) + 0.0004 * sne * nD(vS * 1500.0); vec2 h = vec2(dFdx(H), dFdy(H)); normal = normalize(abs(det) * normal - sign(det) * (h.x * r1 + h.y * r2));
+            sne = max(sne, uSne * op1 * 0.45 * smoothstep(0.45, 0.85, nD(vS * 1000.0)) * smoothstep(0.2, 0.6, l));
+          }
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.96), sne); roughnessFactor = mix(roughnessFactor, 0.85, sne); metalnessFactor *= 1.0 - sne;
         }`,
       );
   };
-  m.customProgramCacheKey = () => 'udstyr';
+  m.customProgramCacheKey = () => 'udstyr2';
   return m;
 }

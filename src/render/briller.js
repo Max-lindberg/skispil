@@ -3,7 +3,6 @@ import {
   CanvasTexture,
   Color,
   Float32BufferAttribute,
-  MeshPhysicalMaterial,
   MeshStandardMaterial,
   SRGBColorSpace,
   Vector3,
@@ -11,7 +10,9 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { maerker } from './hjelm.js';
 import { krabbe } from './logo.js';
+import { KUPLER } from './himmel.js';
 import { brugMoenster, moenstre } from './moenster.js';
+import { FLISE_M, brugVaev, vaevninger } from './vaev.js';
 
 /**
  * To slags store goggles: retro fra halvfemserne med tykt stel, og en uden stel, hvor det store glas går helt ud til kanten og lige op under hjelmen.
@@ -367,7 +368,7 @@ export function byg(form, ansigt, hat, hue = false) {
       G.push(...S.P.map((x, i) => x + S.N[i] * d));
       guv.push(u, v);
       ned.push(top(u) - v);
-      kant.push(F.bule ? (1 - q) * len(u1 - C[0], v1 - C[1]) : tilKant(I, u, v));
+      kant.push(tilKant(I, u, v)); // målt vinkelret ind fra kanten: målt fra midten blev der en mørk trekant over næsen
     }
   for (let r = 0; r < R; r++)
     for (let j = 0; j < M; j++) {
@@ -536,16 +537,50 @@ const stenPaa = (m, farver, skala) => {
 export function stelMateriale(g) {
   const s = STEL[g.stel] ?? STEL.egen,
     m = new MeshStandardMaterial({ color: s.c ?? g.frame, roughness: s.ru ?? 0.45, metalness: s.me ?? 0 });
-  return s.moenster ? stenPaa(m, s.moenster, 4.6) : m;
+  return brugt(s.moenster ? stenPaa(m, s.moenster, 4.6) : m);
 }
-/** Skummet i tre lag: tæt og sort mod stellet, lyst i midten og blødt og sort mod huden. */
+/** Plast, der har ligget i en taske: fine ridser, matte pletter og et par snekorn, der er frosset fast foroven. */
+function brugt(m) {
+  const f = m.onBeforeCompile,
+    k = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : 'glat';
+  brugVaev('ridser');
+  m.defines = { ...m.defines, USE_UV: '' };
+  m.onBeforeCompile = (s, r) => {
+    f.call(m, s, r);
+    s.uniforms.uVaev = { value: vaevninger() };
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform mediump sampler2DArray uVaev; vec4 gRi; float gFnug;
+        float hB(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float nB(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hB(i), hB(i + vec2(1, 0)), f.x), mix(hB(i + vec2(0, 1)), hB(i + vec2(1, 1)), f.x), f.y); }`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `gRi = textureGrad(uVaev, vec3(vUv / ${FLISE_M}, 7.0), dFdx(vUv) / ${FLISE_M}, dFdy(vUv) / ${FLISE_M}); float slidt = nB(vUv * vec2(60.0, 90.0)); diffuseColor.rgb *= (0.80 + 0.40 * gRi.b) * (0.93 + 0.14 * slidt);
+        #include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (slidt - 0.45) * 0.30, 0.15, 1.0);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        { vec2 e = (gRi.xy * 255.0 - 128.0) / 127.0 * 0.7, h = vec2(dot(e, dFdx(vUv)), dot(e, dFdy(vUv))); vec3 P = -vViewPosition, dX = dFdx(P), dY = dFdy(P), r1 = cross(dY, normal), r2 = cross(normal, dX); float det = dot(dX, r1); normal = normalize(abs(det) * normal - sign(det) * (h.x * r1 + h.y * r2));
+          float op = (vec4(normal, 0.0) * viewMatrix).y; gFnug = smoothstep(0.62, 0.74, nB(vUv * 420.0) * 0.55 + nB(vUv * 130.0) * 0.45 + 0.16 * smoothstep(0.2, 0.9, op) - 0.10);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.94), gFnug * 0.9); roughnessFactor = mix(roughnessFactor, 0.85, gFnug); }`,
+      );
+  };
+  m.customProgramCacheKey = () => k + ' brugt';
+  return m;
+}
+/** Skummet i tre lag: tæt og sort mod stellet, gråt i midten og blødt og sort mod huden. */
 export function skumMateriale() {
   const m = new MeshStandardMaterial({ color: '#1a1b1e', roughness: 1 });
   m.defines = { USE_UV: '' };
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <color_fragment>',
-      '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.175, 0.155), smoothstep(0.30, 0.33, vUv.y) * smoothstep(0.60, 0.57, vUv.y)) * (0.86 + 0.28 * fract(sin(dot(floor(vUv * vec2(2200.0, 60.0)), vec2(12.9898, 78.233))) * 43758.5453));',
+      '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.072, 0.068), smoothstep(0.26, 0.34, vUv.y) * smoothstep(0.62, 0.55, vUv.y)) * (0.70 + 0.55 * fract(sin(dot(floor(vUv * vec2(2200.0, 60.0)), vec2(12.9898, 78.233))) * 43758.5453));',
     );
   };
   m.customProgramCacheKey = () => 'skum';
@@ -553,25 +588,26 @@ export function skumMateriale() {
 }
 
 /**
- * Spejlglasset: én farve på midten og en anden i kanten, og en spejling af himmel, fjelde og sne. Lufthullerne foroven er skåret med shaderen,
- * så de er lige skarpe på alle afstande: mørkt indeni og en lys kant forneden, hvor glassets tykkelse fanger lyset.
+ * Spejlglasset. Det spejler det, der er der: himlen med de rigtige skyer (KUPLER i himmel.js), solen, fjeldene, skovens mørke bånd og sneen foran ham med hans egen skygge og skisnuderne.
+ * Belægningen er tynde lag, så farven skifter, når man ser skråt på den. Fedtede fingre og ridser kan kun ses dér, hvor solen står i glasset.
+ * Lufthullerne foroven er skåret med shaderen, så de er lige skarpe på alle afstande: mørkt indeni og en lys kant forneden, hvor glassets tykkelse fanger lyset.
  * Glasset uden stel har ingen huller, men en smal sort kant trykt på bagsiden og et lille mærke i hjørnet.
  */
 export function glasMateriale(g) {
   const q = GLAS[g.glas] ?? GLAS.egen,
     midt = new Color(q.midt ?? g.lens),
     kant = new Color(q.kant ?? g.kant ?? g.lens),
-    m = new MeshPhysicalMaterial({
-      color: 0xffffff,
-      metalness: 0.9,
-      roughness: 0.07,
-      clearcoat: 1,
-      clearcoatRoughness: 0.03,
-    }),
+    m = new MeshStandardMaterial({ color: 0xffffff, metalness: 0.9, roughness: 0.07 }),
     vid = g.form === 'vid',
-    u = { uMidt: { value: midt }, uKantF: { value: kant }, uSpejl: { value: q.spejl } };
-  m.envMapIntensity = 1.1;
-  m.defines = { ...m.defines, SNE: vid ? '0.95' : '0.80' };
+    u = {
+      uMidt: { value: midt },
+      uKantF: { value: kant },
+      uSpejl: { value: q.spejl },
+      uVaev: { value: vaevninger() },
+      ...KUPLER,
+    };
+  brugVaev('ridser');
+  m.defines = { ...m.defines, SNE: vid ? '0.965' : '0.925' };
   if (vid) {
     m.defines.VID = '';
     u.uMk = { value: maerker() };
@@ -587,7 +623,37 @@ export function glasMateriale(g) {
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vG; varying float vK; uniform vec3 uMidt, uKantF; uniform float uSpejl; float hul, laebe, mrk = 0.0;\n#ifdef VID\nuniform sampler2D uMk;\n#endif',
+        `#include <common>
+        varying vec3 vG; varying float vK; uniform vec3 uMidt, uKantF; uniform float uSpejl; uniform sampler2D uLDome; uniform mediump sampler2DArray uVaev; float hul, laebe, mrk = 0.0;
+        #ifdef VID
+        uniform sampler2D uMk;
+        #endif
+        float h1(float x){ return fract(sin(x * 91.345) * 47453.5453); }
+        float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
+        float hG(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float nG(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hG(i), hG(i + vec2(1, 0)), f.x), mix(hG(i + vec2(0, 1)), hG(i + vec2(1, 1)), f.x), f.y); }
+        // omgivelserne, som glasset ser dem i retningen r. sne og himmel = hvor lys sneen og skyggen på den er
+        vec3 omgivelser(vec3 r, vec3 sne, vec3 skygge){
+          float az = atan(r.x, -r.z), y = r.y, w = max(fwidth(y), 0.002);
+          vec2 k = kuppel(normalize(vec3(r.x, max(y, 0.004), r.z))); vec4 sky = textureLod(uLDome, k, 0.0); vec3 him = textureLod(uLHim, k, 0.0).rgb * sky.a + sky.rgb, dis = textureLod(uLHim, vec2(k.x, 0.14), 0.0).rgb;
+          // to rækker fjelde: den bagerste næsten væk i disen, den forreste med mørke klippebånd i sneen
+          float a = 0.055 + 0.075 * n1(az * 2.3 + 3.0) + 0.030 * n1(az * 6.7 + 1.0) + 0.012 * n1(az * 19.0), b = 0.030 + 0.085 * n1(az * 1.7 + 9.0) + 0.028 * n1(az * 8.3) + 0.010 * n1(az * 27.0);
+          vec3 c = mix(him, mix(skygge * 0.75, dis, 0.72), smoothstep(w, -w, y - a));
+          float klip = smoothstep(0.45, 0.7, nG(vec2(az * 34.0 + y * 60.0, y * 46.0)) * 0.6 + nG(vec2(az * 90.0, y * 130.0)) * 0.4 + 1.2 * (0.35 - y / max(b, 0.01)) * 0.5); c = mix(c, mix(mix(skygge * 1.05, vec3(0.03, 0.035, 0.045), klip), dis, 0.38), smoothstep(w, -w, y - b));
+          // skoven: et mørkt bånd med takkede toppe og sne imellem
+          float t = abs(fract(az * 46.0) - 0.5) * 2.0, t2 = abs(fract(az * 71.0 + 0.3) - 0.5) * 2.0, sk = 0.006 + 0.014 * n1(az * 5.0 + 2.0) + 0.014 * max((1.0 - t) * h1(floor(az * 46.0)), (1.0 - t2) * h1(floor(az * 71.0 + 0.3)));
+          c = mix(c, mix(vec3(0.012, 0.017, 0.018) + skygge * 0.10, dis, 0.13), smoothstep(w, -w, y - sk) * 0.94);
+          if (y < 0.0) {
+            // jorden foran ham, set fra øjnene 1,6 m oppe: riller efter pistemaskinen, bølger, hans egen skygge, skiene og kroppen lige nedenunder
+            vec2 q = r.xz / min(y, -0.01) * -1.6; float f = length(q), px = fwidth(q.x) * 22.0, lys = 1.0;
+            lys -= 0.13 * (0.5 + 0.5 * sin(q.x * 70.0)) * smoothstep(1.4, 0.4, px) + 0.16 * (nG(q * vec2(0.55, 0.3) + 7.0) - 0.4) + 0.10 * (nG(q * 2.3) - 0.5) * smoothstep(9.0, 2.0, f);
+            vec2 e = -uLSol.xz / max(uLSol.y, 0.2) * 1.7; float tt = clamp(dot(q, e) / max(dot(e, e), 0.01), 0.0, 1.0), ss = length(q - e * tt) / mix(0.24, 0.17, tt); vec3 g = mix(sne * lys, skygge, smoothstep(1.25, 0.8, ss) * step(0.02, uLSol.y));
+            g *= 1.0 - 0.72 * smoothstep(0.60, 0.28, f);
+            for (int i = -1; i < 2; i += 2) { float ski = smoothstep(0.066, 0.052, abs(q.x - float(i) * 0.16)) * smoothstep(-0.94, -0.86, q.y) * smoothstep(1.05, 0.95, abs(q.y)); g = mix(g, uKantF * 0.02 + skygge * 0.10, ski); }
+            c = mix(c, mix(g, dis, 0.30 * smoothstep(20.0, 160.0, f)), smoothstep(0.0, -w - 0.004, y));
+          }
+          return c;
+        }`,
       )
       .replace(
         '#include <color_fragment>',
@@ -604,33 +670,29 @@ export function glasMateriale(g) {
       )
       .replace(
         '#include <opaque_fragment>',
-        `{ vec3 r = (vec4(reflect(-normalize(vViewPosition), normal), 0.0) * viewMatrix).xyz; float y = r.y, az = atan(r.x, -r.z);
-          vec3 b = diffuseColor.rgb, bund = outgoingLight; // himlen, skyerne og sneens farve kommer fra lyset i scenen
-          // fjelde og skov ligger som et mørkt bånd i horisonten
-          float fjeld = 0.05 + 0.055 * abs(sin(az * 2.3 + 0.6)) + 0.03 * abs(sin(az * 5.9 + 1.0)), skov = 0.022 + 0.012 * abs(sin(az * 61.0)) * abs(sin(az * 23.0 + 2.0));
-          bund *= 1.0 - 0.52 * smoothstep(-0.012, 0.004, y) * smoothstep(0.012, -0.004, y - fjeld) - 0.25 * smoothstep(-0.012, 0.0, y) * smoothstep(0.006, -0.002, y - skov);
-          if (y < -0.02) {
-            // jorden foran ham, set fra øjnene 1,6 m oppe: riller efter pistemaskinen, hans egen skygge, skiene og kroppen lige nedenunder
-            vec2 q = r.xz / -y * 1.6; float f = length(q), w = fwidth(q.x) * 22.0, m = 1.0;
-            m -= 0.10 * (0.5 + 0.5 * sin(q.x * 70.0)) * smoothstep(1.4, 0.4, w) + 0.10 * sin(q.x * 1.7 + sin(q.y * 0.6)) * sin(q.y * 0.9 + 1.3);
-            vec2 e = -uLSol.xz / max(uLSol.y, 0.2) * 1.7; float t = clamp(dot(q, e) / max(dot(e, e), 0.01), 0.0, 1.0), sk = length(q - e * t);
-            m -= 0.55 * smoothstep(0.34, 0.16, sk) * step(0.02, uLSol.y);
-            m -= 0.5 * smoothstep(0.62, 0.3, f);
-            for (int i = -1; i < 2; i += 2) m = min(m, 1.0 - 0.72 * smoothstep(0.075, 0.045, abs(q.x - float(i) * 0.16)) * smoothstep(1.05, 0.95, abs(q.y)));
-            bund *= max(m, 0.1);
-          }
-          outgoingLight = bund * mix(0.7, 1.05, uSpejl) + b * dot(irradiance, vec3(0.3, 0.6, 0.1)) * 0.3183 * mix(0.3, 0.12, uSpejl);
+        `{ vec3 V = normalize(vViewPosition), r = (vec4(reflect(-V, normal), 0.0) * viewMatrix).xyz; float nv = clamp(dot(normal, V), 0.0, 1.0), skraa = 1.0 - nv;
+          vec3 b = diffuseColor.rgb, op = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, himl = getIBLIrradiance(op) * RECIPROCAL_PI, sne = 0.86 * (himl + uLSolC * RECIPROCAL_PI * max(uLSol.y, 0.05)), lysN = vec3(dot(irradiance, vec3(0.3, 0.6, 0.1)));
+          vec3 om = omgivelser(r, sne, 0.86 * himl);
+          // belægningen: farven glider rundt, når lyset går den lange vej gennem lagene, og helt på skrå spejler alt glas hvidt
+          vec3 farve = mix(vec3(1.0), 0.45 + 1.1 * (0.5 + 0.5 * cos(6.28319 * (vec3(0.02, 0.35, 0.70) + 1.25 * skraa * skraa))), 0.6 * uSpejl * smoothstep(0.05, 0.6, skraa));
+          vec3 R = mix(b * farve * mix(0.55, 0.98, uSpejl), vec3(1.0), pow(skraa, 5.0));
+          // fedt og fine ridser spreder solens spejling ud
+          vec2 p = vG.xy; float fedt = smoothstep(0.42, 0.78, nG(p * vec2(75.0, 110.0) + 3.0) * 0.6 + nG(p * vec2(210.0, 260.0)) * 0.4), stoev = nG(p * 900.0), ridse = smoothstep(0.03, 0.10, textureGrad(uVaev, vec3(p / ${FLISE_M}, 7.0), dFdx(p) / ${FLISE_M}, dFdy(p) / ${FLISE_M}).b - 0.5);
+          float sd = max(dot(r, uLSol), 0.0), fri = gSol * smoothstep(-0.01, 0.01, r.y);
+          vec3 glimt = uLSolC * fri * (smoothstep(0.9988, 0.99965, sd) * 26.0 + pow(sd, 1400.0) * 2.2 + pow(sd, 60.0) * (0.035 + 0.16 * fedt + 0.05 * stoev) + pow(sd, 22.0) * ridse * 0.22);
+          outgoingLight = om * R + glimt * mix(b, vec3(1.0), 0.45) + b * b * lysN * 0.3183 * mix(0.20, 0.05, uSpejl) + lysN * 0.3183 * (0.010 + 0.030 * fedt * skraa);
           // små snefnug, der er smeltet fast, mest oppe ved stellet
-          { vec2 c = vG.xy / 0.0042, i = floor(c); vec3 h = fract(sin(vec3(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)), dot(i, vec2(419.2, 371.9)))) * 43758.5453); float d = length(fract(c) - 0.25 - 0.5 * h.xy), a = smoothstep(0.16, 0.08, d / (0.4 + h.x)) * step(SNE + 0.17 * smoothstep(0.0, 0.03, vK), h.z); outgoingLight = mix(outgoingLight, vec3(dot(irradiance, vec3(0.3, 0.6, 0.1)) * 0.3), a * 0.85); }
+          { vec2 c = vG.xy / 0.0024, i = floor(c); vec3 h = fract(sin(vec3(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)), dot(i, vec2(419.2, 371.9)))) * 43758.5453); float d = length(fract(c) - 0.25 - 0.5 * h.xy + 0.10 * (nG(vG.xy * 1500.0) - 0.5)), a = smoothstep(0.16, 0.06, d / (0.25 + h.x)) * step(SNE + 0.07 * smoothstep(0.0, 0.03, vK), h.z); outgoingLight = mix(outgoingLight, lysN * 0.29, a * 0.8); }
           #ifdef VID
-            outgoingLight = mix(outgoingLight * (1.0 - 0.86 * hul), vec3(dot(irradiance, vec3(0.3, 0.6, 0.1)) * 0.24), mrk * 0.9); }
+            outgoingLight = mix(outgoingLight * (1.0 - 0.86 * hul), lysN * 0.24, mrk * 0.9);
           #else
-            outgoingLight = mix(outgoingLight, vec3(0.006), hul) + laebe * b * 0.5; }
+            outgoingLight = mix(outgoingLight, vec3(0.006), hul) + laebe * b * lysN * 0.22;
           #endif
+          reflectedLight.indirectDiffuse = outgoingLight * 0.15; reflectedLight.indirectSpecular = vec3(0.0); } // skyggen i krogene dæmper kun en smule: et spejl lyser også inde ved kanten
         #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'retroglas3';
+  m.customProgramCacheKey = () => 'retroglas4';
   return m;
 }
 
@@ -706,7 +768,31 @@ export function remMateriale(g) {
   const t = new CanvasTexture(remTegning(g));
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
-  return new MeshStandardMaterial({ map: t, roughness: 0.9 });
+  const m = new MeshStandardMaterial({ map: t, roughness: 0.9 });
+  // Elastikken er vævet på langs med en gummitråd i hver ribbe, og trykket er strakt med den: det slår små revner på tværs og er slidt mat i kanten
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        float gRibbe; float hE(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float nE(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hE(i), hE(i + vec2(1, 0)), f.x), mix(hE(i + vec2(0, 1)), hE(i + vec2(1, 1)), f.x), f.y); }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        { vec2 p = vMapUv * vec2(0.46, 0.041); float px = max(length(dFdx(p)), length(dFdy(p))), t = smoothstep(0.0010, 0.0004, px), a = p.y / 0.00155, b = p.x / 0.0011 + 0.5 * step(0.5, fract(a * 0.5));
+          gRibbe = 0.5 - 0.5 * cos(6.28319 * a); float traad = 0.5 - 0.5 * cos(6.28319 * b), l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)), revne = smoothstep(0.60, 0.72, nE(vec2(p.x * 900.0, p.y * 160.0)) * 0.7 + nE(p * 260.0) * 0.3) * smoothstep(0.25, 0.6, l);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07), revne * mix(0.12, 0.55, t)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.72 + 0.012, nE(p * 70.0) * 0.7) * mix(0.80, (0.50 + 0.38 * gRibbe) * (0.82 + 0.26 * traad), t); gRibbe *= t; }`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        { float H = gRibbe * 0.00028; vec2 h = vec2(dFdx(H), dFdy(H)); vec3 P = -vViewPosition, dX = dFdx(P), dY = dFdy(P), r1 = cross(dY, normal), r2 = cross(normal, dX); float det = dot(dX, r1); normal = normalize(abs(det) * normal - sign(det) * (h.x * r1 + h.y * r2)); }`,
+      );
+  };
+  m.customProgramCacheKey = () => 'elastik';
+  return m;
 }
 /** Til tests/toejark.mjs. */
 export const ark = () =>

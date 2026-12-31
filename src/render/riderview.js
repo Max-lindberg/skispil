@@ -35,6 +35,11 @@ import { box, cone, ellipsoid, len, smaxf, smin, solid } from './sdf.js';
 import { TOPPE, haette, krave } from './snit.js';
 import { helmetShell, hjelm, hjelmMateriale, kuppel, maerkefarve } from './hjelm.js';
 import { ansigt, hoved, hud } from './hoved.js';
+import { haar, haarMateriale } from './menneske-haar.js';
+import { Liftkort } from './menneske-kort.js';
+import { skiMaterialer } from './menneske-ski.js';
+import { oploeft } from './oploeft.js';
+import { FX } from './spray.js';
 import { Snore } from './snore.js';
 import { Stave } from './stave.js';
 import { KNO, binding, delMateriale, handske, skaft, stoevle } from './udstyr.js';
@@ -191,6 +196,37 @@ export function topsheet(o, board, base = false, sh = { length: 1.8, tip: 0.12, 
     g.fillRect(W * 0.18, 0, W * 0.16, H);
     g.fillStyle = c3;
     g.fillRect(W * 0.4, 0, W * 0.06, H);
+  } else if (style === 'kant') {
+    // Mørk med en lys streg hele vejen rundt. Bagfra ser man kun halerne, og uden stregen ligner de to bare fødder. Dér ses den på fem meters afstand, så den er dobbelt så bred
+    const L = sh.length,
+      rand = (b) => {
+        const ind = b / 2 + 0.002,
+          N = 90;
+        g.beginPath();
+        for (let i = 0; i <= 2 * N; i++) {
+          const z = (Math.abs(i - N) / N - 0.5) * L;
+          g.lineTo((i < N ? 1 : -1) * Math.max(0, outline(sh, z) - ind), z * (1 - (2 * ind) / L));
+        }
+        g.closePath();
+        g.lineWidth = b;
+      };
+    maerke(0, () => {
+      rand(0.007);
+      g.save();
+      g.clip();
+      g.fillStyle = c3;
+      g.fillRect(-1, -L, 2, 0.563 * L);
+      g.fillRect(-1, -0.43 * L, 2, 0.013);
+      g.fillRect(-1, 0.405 * L, 2, 0.045);
+      g.restore();
+      g.strokeStyle = c2;
+      g.stroke();
+      g.beginPath();
+      g.rect(-1, 0.15 * L, 2, L);
+      g.clip();
+      rand(0.014);
+      g.stroke();
+    });
   }
   if (!base) {
     // krabben med kløerne mod snuden og ordet på langs. Begge har en kant i skiens bundfarve, så de kan ses på alle mønstre
@@ -203,7 +239,8 @@ export function topsheet(o, board, base = false, sh = { length: 1.8, tip: 0.12, 
     } else {
       maerke(-0.36 * L, () => krabbe(g, 0, 0, sh.waist * 1.06, { ...F, kant: 46 })); // lille mærke, så kanten skal være bredere for at skille det fra mønstret
       ord(-0.224 * L, 0.168 * L); // begynder lige foran bindingens tåstykke
-      ord(0.31 * L, 0.2 * L);
+      if (style === 'kant') maerke(0.325 * L, () => krabbe(g, 0, 0, sh.waist * 0.78, { ...F, krop: c2, kant: 0 }));
+      else ord(0.31 * L, 0.2 * L);
     }
   }
   const t = new CanvasTexture(c);
@@ -379,36 +416,6 @@ function bagved(m, navn, meter, hvor) {
     );
   };
   m.customProgramCacheKey = () => `${k} bagved ${navn} ${meter} ${hvor}`;
-  return m;
-}
-
-/** Sne oven på skien: mest omkring støvlen, hvor den bliver trådt af, og i et tyndt drys resten af vejen. Lakken skinner ikke gennem den. */
-function pudret(m, sh) {
-  m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        float gSne = 0.0;
-        float hP(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-        float nP(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hP(i), hP(i + vec2(1, 0)), f.x), mix(hP(i + vec2(0, 1)), hP(i + vec2(1, 1)), f.x), f.y); }`,
-      )
-      .replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-        { vec2 p = vMapUv * vec2(${Math.max(sh.tip, sh.tail).toFixed(3)}, ${sh.length.toFixed(3)}); float l = nP(p * 26.0) * 0.45 + nP(p * 90.0) * 0.3 + nP(p * 380.0) * 0.25, midt = smoothstep(0.17, 0.09, abs(vMapUv.y - 0.5));
-          gSne = smoothstep(0.0, 0.10, 0.27 + 0.2 * midt - l) * (0.75 + 0.25 * nP(p * 900.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.94), gSne); }`,
-      )
-      .replace(
-        '#include <roughnessmap_fragment>',
-        '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, gSne);',
-      )
-      .replace(
-        '#include <lights_physical_fragment>',
-        '#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - gSne;',
-      );
-  };
-  m.customProgramCacheKey = () => `pudret ${sh.tip} ${sh.tail} ${sh.length}`;
   return m;
 }
 
@@ -590,7 +597,13 @@ export class RiderView {
     // --- hoved
     const H = new Group(),
       isH = look.head.type === 'helmet';
-    H.add(lod((grov) => paint(hoved(look.mask.on, grov), [look.skin, look.mask.c1]), hud(vc(0.58), look.skin, true)));
+    H.add(
+      lod(
+        (grov) => paint(hoved(look.mask.on, grov), [look.skin, look.mask.c1]),
+        (this.mHud = hud(vc(0.58), look.skin, true)),
+      ),
+    );
+    if (!look.mask.on) H.add(lod((grov) => haar(look.skin, grov), haarMateriale()));
     H.add(
       isH
         ? lod((grov) => hjelm(look.mask.on, grov), this.#hjelmfarver(look.head))
@@ -764,20 +777,8 @@ export class RiderView {
     }
     this.segs = segs;
     const g = look.gear,
-      mats = [
-        pudret(
-          new MeshPhysicalMaterial({
-            map: topsheet(g, board, false, sh),
-            roughness: 0.32,
-            clearcoat: 0.6,
-            clearcoatRoughness: 0.12,
-          }),
-          sh,
-        ),
-        new MeshStandardMaterial({ color: g.c1, roughness: 0.5 }),
-        new MeshStandardMaterial({ map: topsheet(g, board, true, sh), roughness: 0.28 }),
-        new MeshStandardMaterial({ color: 0x9aa2aa, metalness: 0.95, roughness: 0.3 }),
-      ];
+      { mats, pud } = skiMaterialer(g, topsheet(g, board, false, sh), topsheet(g, board, true, sh), sh);
+    this.skiPud = pud;
     this.skis = [];
     for (let i = 0; i < (board ? 1 : 2); i++) {
       const s = skiMesh(sh, segs, board, look, mats);
@@ -877,6 +878,9 @@ export class RiderView {
     });
     this.scene.userData.rytterLod = this.lod; // skygge.js tegner altid den grove udgave
     this.haette = this.snore = null;
+    // de andre spillere er for langt væk til, at man kan se kortet, og de bygges uden grafikkort
+    this.kort = this.r ? new Liftkort(this.garments[0], sk.k) : null;
+    if (this.kort) R.add(this.kort.net);
     if (T?.hals !== 'rund') {
       const slaaetNed = T || look.jacket.hood, // en jakke har enten en hætte eller en krave
         by = sk.toSpine1 + sk.abd + sk.chest / 2, // brystets højde, når tøjet er syet
@@ -1025,27 +1029,57 @@ export class RiderView {
     this.#udgave(true);
   }
 
-  /** Sne på tøjet: lidt på støvler og bukseben hele tiden, og over det hele, når han har ligget i den. Den falder af igen på et halvt minut. */
-  #pudder(S, dt, jord, styrt) {
+  /**
+   * Sne på tøj og udstyr. Skiene kaster den op, mest når de skrider eller går i løs sne, og den sætter sig på ben, støvler og oven på skiene. Et fald dækker det hele.
+   * I luften glider den bagud af skiene, og i landingen ryster det løse af. Resten falder af eller smelter på et minuts tid.
+   * fx = fysikkens tal (FX i spray.js). Uden dem, i menuen og på portrætter, ser han ud som efter et par ture.
+   */
+  #pudder(S, dt, jord, styrt, fx) {
+    const P = (this.pud ??= { ben: 0.4, ski: 0.62, glid: 0, luft: 0 });
     if (jord && dt > 0) {
       const h = Math.min(S[1] - jord(S[0], S[2]), S[15] - jord(S[14], S[16]));
       if (styrt && h < 0.45) this.sne = Math.min(0.72, this.sne + dt * 0.6);
       else this.sne *= Math.exp(-dt / 14);
     }
-    const n = this.sne ?? 0;
+    if (fx && dt > 0) {
+      const nede = fx[FX.ground] > 0.5,
+        skrid = Math.abs(fx[FX.ski + 1]) + Math.abs(fx[FX.ski + 7]), // meter i sekundet på tværs
+        dyb = Math.max(fx[FX.ski + 2], fx[FX.ski + 8]), // hvor dybt skiene ligger
+        kast = nede ? clamp(fx[FX.speed] / 16, 0, 1.4) * (0.1 + Math.min(1, skrid * 0.16) + Math.min(1, dyb * 7)) : 0;
+      if (nede && P.luft > 0.35) {
+        P.ben *= 0.8;
+        P.ski *= 0.55;
+      }
+      P.luft = nede ? 0 : P.luft + dt;
+      P.ben += dt * (kast * 0.16 * (1 - P.ben) - (P.ben - 0.25) / (nede ? 35 : 9));
+      if (nede) P.glid *= Math.exp(-dt * 3);
+      else P.glid = Math.min(0.5, P.glid + dt * Math.max(0, P.luft - 0.15) * 0.9);
+      P.ski += dt * (kast * 0.2 * (1 - P.ski) - (nede ? (P.ski - 0.3) / 60 : P.ski * clamp(P.luft * 1.6, 0, 1.1)));
+      P.ben = clamp(P.ben, 0.2, 1);
+      P.ski = clamp(P.ski, 0.08, 1);
+    }
+    const n = this.sne ?? 0,
+      b = Math.max(P.ben, n);
+    // hvor tæt armene hænger ind til kroppen og benene på hinanden: dér er der mørkt imellem
+    _q.set(S[17], S[18], S[19], S[20]).conjugate();
+    const ben = clamp((0.5 - Math.hypot(S[63] - S[84], S[64] - S[85], S[65] - S[86])) / 0.24, 0, 1);
     this.mjacket.userData.u.uSne.value.set(n, n);
+    this.mjacket.userData.u.uBrug.value.set(P.ben, 0.65, armTaet(S, 5), armTaet(S, 7));
     this.mpants.userData.u.uSne.value.set(n, Math.max(0.24, n));
+    this.mpants.userData.u.uBrug.value.set(P.ben, 0.65, ben, ben);
+    this.skiPud.value.set(Math.max(P.ski, n), P.glid, 0.35 + 0.4 * b);
     for (const [m, v] of [
-      [this.mStoevle, Math.max(0.36, n)],
-      [this.mSkaft, Math.max(0.3, n)],
-      [this.mBinding, Math.max(0.42, n)],
-      [this.mHaand, Math.max(0.1, n)],
-      [this.mFinger, Math.max(0.16, n)],
-      [this.stave?.mat, Math.max(0.2, n)],
-      [this.mHjelm, n * 0.8],
+      [this.mStoevle, 0.34 + 0.44 * b],
+      [this.mSkaft, 0.26 + 0.4 * b],
+      [this.mBinding, 0.44 + 0.5 * b],
+      [this.mHaand, Math.max(0.16, n)],
+      [this.mFinger, Math.max(0.2, n)],
+      [this.stave?.mat, 0.12 + 0.3 * b],
+      [this.mHjelm, Math.max(0.1, n * 0.8)],
     ])
       if (m) m.userData.u.uSne.value = v;
-    if (this.mHue) this.mHue.userData.sne.value = n;
+    if (this.mHue) this.mHue.userData.sne.value = Math.max(0.1, n);
+    if (this.mHud) this.mHud.userData.frost.value = Math.max(0.2, n); // rim fra ånden i skægstubbene
   }
 
   /** Hætten hænger i nakken som en tung pose: den letter i et flip og falder tilbage på ryggen i landingen. */
@@ -1088,13 +1122,14 @@ export class RiderView {
   }
 
   /** dt = spiltid siden sidst. S = [x,y,z,qx,qy,qz,qw] pr. krop. */
-  /** jord(x, z) = sneens højde, og styrt = om han er faldet. De bruges kun til sneen på tøjet. */
+  /** jord(x, z) = sneens højde, styrt = om han er faldet, og fx = fysikkens tal. De bruges kun til sneen på tøj og ski. */
   update(
     S,
     dt,
-    { wind = [0, 0, 0], g = 9.81, t = 0, grab = [0, 0], gust = 0, sub = 5, jord = null, styrt = false } = {},
+    { wind = [0, 0, 0], g = 9.81, t = 0, grab = [0, 0], gust = 0, sub = 5, jord = null, styrt = false, fx = null } = {},
   ) {
     if (S.length < this.nb * 7) return;
+    if (jord) S = this.op = oploeft(S, jord, jord.pudder, this.op); // sålen ligger oven på sneen
     for (const { part, obj } of this.parts) {
       const e = part * 7;
       obj.matrix.compose(_p.set(S[e], S[e + 1], S[e + 2]), _q.set(S[e + 3], S[e + 4], S[e + 5], S[e + 6]), _one);
@@ -1139,7 +1174,7 @@ export class RiderView {
       this.fin?.flyt(null);
       return;
     }
-    this.#pudder(S, dt, jord, styrt);
+    this.#pudder(S, dt, jord, styrt, fx);
     const env = {
       S,
       com: [c.x, c.y, c.z],
@@ -1154,7 +1189,9 @@ export class RiderView {
       for (let k = 0; k < this.settle; k++) for (const G of this.garments) G.step(1 / 60, env, 3);
       this.settle = 0;
       if (this.snore) this.snore.frisk = true;
+      if (this.kort) this.kort.frisk = true;
     } else for (const G of this.garments) G.step(dt, env, sub);
+    this.kort?.step(dt, env);
     if (this.snore) {
       this.snore.step(dt, env);
       this.snore.net.position.copy(c);
@@ -1176,3 +1213,8 @@ const _p = V(0, 0, 0),
   _c = V(0, 0, 0),
   _n = V(0, 0, 0),
   _a = V(0, 0, 0);
+/** Hvor tæt armen med del d hænger ind til kroppen, fra 0 til 1. _q drejer fra verden til kroppens egne retninger. */
+function armTaet(S, d) {
+  _a.set(S[d * 7] - S[14], S[d * 7 + 1] - S[15], S[d * 7 + 2] - S[16]).applyQuaternion(_q);
+  return clamp((0.47 - Math.abs(_a.x)) / 0.2, 0, 1);
+}

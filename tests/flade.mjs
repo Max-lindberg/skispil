@@ -25,7 +25,6 @@ const r = await page.evaluate(
     const g = window.game,
       W = g.world,
       T = g.sim.terrain,
-      sne = new Set([W.mSnow, W.mRamp, W.mLine]),
       CELLE = 2,
       celler = new Map();
     let n = 0,
@@ -33,7 +32,7 @@ const r = await page.evaluate(
     const tegnet = [];
     W.course.updateMatrixWorld(true);
     W.course.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh || !sne.has(o.material)) return;
+      if (!o.isMesh || o.isInstancedMesh || !o.material.defines?.SNELAMPE) return;
       // de små felter er udsnit af de samlede flader, så hver flade tegnes kun én gang, i sin tætte udgave
       const f = W.flader?.find((q) => q.hel === o);
       if (!f && W.flader?.some((q) => q.L.some((c) => c.base === o))) return;

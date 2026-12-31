@@ -29,9 +29,16 @@ export class FxSound {
     this.p = null;
   }
   step(F, terrain, pos, t, rate = 1) {
-    const s = this.s,
-      p = this.p;
-    s.update(F, t, rate);
+    const s = this.s;
+    // Prøver han igen, står han pludselig et andet sted. Kom han fra luften, må det ikke lyde som en landing
+    if (this.p && Math.hypot(pos[0] - this.x, pos[2] - this.z) > 8) {
+      this.p = null;
+      s.foeler.hvil();
+    }
+    this.x = pos[0];
+    this.z = pos[2];
+    const p = this.p;
+    s.update(F, t, rate, pos);
     if (p) {
       if (F[FX.rail] && !p[FX.rail] && this.railT > 0.15)
         s.hit(F[FX.rail] > 1.5 ? 'boxOn' : 'railOn', 0.4 + clamp(F[FX.speed] / 20, 0, 0.6), t);
@@ -43,9 +50,10 @@ export class FxSound {
       }
       if (!F[FX.ground] && p[FX.ground] && p[FX.load] > 1.3) s.hit('pop', 0.6, t);
       for (const g of [FX.grabL, FX.grabR]) if (F[g] && !p[g]) s.hit('grab', 0.8, t);
-      if (F[FX.phase] === 5 && p[FX.phase] !== 5) s.hit('crash', clamp(p[FX.speed] / 18, 0.3, 1), t);
+      if (p[FX.rail] && !F[FX.rail] && this.paa > 0.15) s.hit('railOff', clamp(p[FX.speed] / 18, 0.2, 1), t); // han skal have stået på det og ikke bare ramt det og hoppet af igen
     }
     this.railT = F[FX.rail] ? 0 : (this.railT ?? 1) + 1 / 60;
+    this.paa = F[FX.rail] ? (this.paa ?? 0) + 1 / 60 : 0;
     (this.p ??= new Float32Array(F.length)).set(F);
   }
 }
@@ -171,6 +179,7 @@ export class Replay {
     const g = this.g;
     if (this.mode === 'film') this.saetMode('follow');
     g.post.slipGlasset();
+    g.natur.slip();
     g.mode = 'play';
     g.view.last = null;
     g.cam.reset();
@@ -332,7 +341,7 @@ export class Replay {
         1,
         F[FX.grabL] || F[FX.grabR],
       );
-      return { bue: view === 'head' || view === 'krop' ? 0.32 : 0, hjelm: view === 'head' };
+      return { bue: view === 'krop' ? 0.5 : view === 'head' ? 0.32 : 0, hjelm: view === 'head' }; // de samme linser som i spillet (game.js)
     };
   }
   toFree() {
@@ -429,7 +438,7 @@ export class Replay {
         actx = null;
       if (acodec) {
         actx = new OfflineAudioContext(2, Math.ceil((N / fps) * 48000), 48000);
-        fxs = new FxSound(new Sound(actx, 0.85));
+        fxs = new FxSound(new Sound(actx, 0.85, this.sound?.s.blafrer));
         if (film?.lyd) {
           const m = actx.createBufferSource(),
             v = actx.createGain();
@@ -472,6 +481,7 @@ export class Replay {
       src.close();
       if (asrc) {
         onProgress(0.98);
+        await fxs.s.klar();
         await asrc.add(begraens(await actx.startRendering()));
         asrc.close();
       }

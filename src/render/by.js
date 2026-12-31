@@ -6,6 +6,7 @@ import {
   CylinderGeometry,
   DataTexture,
   DataUtils,
+  FloatType,
   Group,
   HalfFloatType,
   InstancedBufferAttribute,
@@ -511,19 +512,22 @@ export class By {
   }
   /** Lyset på sneen: samme kort som mastelyset i world.js (#linjekort), men med gadelygternes pletter i B. */
   #lyskort(T) {
-    const F = DataUtils.toHalfFloat,
-      gl = this.W.kort?.image,
+    const gl = this.W.kort?.image,
+      fin = gl?.data instanceof Float32Array, // 32 bit, hvor grafikkortet kan (world.js, #linjekort)
+      F = fin ? (x) => x : DataUtils.toHalfFloat,
       w = gl?.width ?? 360,
       h = gl?.height ?? Math.ceil(T.len + 160),
       x0 = -180,
       z0 = -(T.len + 90),
-      D = new Uint16Array(w * h * 4);
+      n = gl ? gl.data.length / (w * h) : 0, // så mange tal har parkens kort pr. punkt: først bredden og så midten
+      D = new (fin ? Float32Array : Uint16Array)(w * h * 4);
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
-        const k = (j * w + i) * 4;
+        const k = (j * w + i) * 4,
+          fra = (j * w + i) * n;
         if (gl) {
-          D[k] = gl.data[k];
-          D[k + 1] = gl.data[k + 1];
+          D[k] = gl.data[fra];
+          D[k + 1] = gl.data[fra + 1];
         } else D[k] = F(Math.max(-20, Math.min(20, Math.abs(x0 + i + 0.5) - T.half)));
         D[k + 3] = F(1);
       }
@@ -540,7 +544,7 @@ export class By {
         }
     }
     for (let i = 0; i < lys.length; i++) D[i * 4 + 2] = F(Math.min(3, 0.05 + lys[i] * 1.75));
-    const t = (this.kort = new DataTexture(D, w, h, RGBAFormat, HalfFloatType));
+    const t = (this.kort = new DataTexture(D, w, h, RGBAFormat, fin ? FloatType : HalfFloatType));
     t.minFilter = t.magFilter = LinearFilter;
     t.needsUpdate = true;
     this.kortO = [x0, z0, 1 / w, 1 / h];

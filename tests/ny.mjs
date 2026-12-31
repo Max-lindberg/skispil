@@ -85,7 +85,9 @@ await page.evaluate(() => {
       tast('KeyE', false);
     }
     tast('KeyD', n === 3 && c.grounded && c.landT > 0.5);
-    tast('Digit5', n === 4 && !c.onRail && !window.til5 && (window.til5 = true));
+    // Træneren siger: vælg et rail-sted. Nummeret findes efter navnet, for stederne skifter plads, når parken ændres
+    const nr = window.ui.kort.paaLinjen().findIndex((q) => /Rails/.test(q.navn)) + 1;
+    tast(`Digit${nr}`, n === 4 && !c.onRail && !window.tilRail && (window.tilRail = true));
   });
 });
 await page.keyboard.press('KeyR');

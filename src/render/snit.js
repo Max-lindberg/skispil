@@ -290,17 +290,39 @@ function under(sk, A, tot, fit) {
 }
 
 /**
+ * Buksebenets egne folder, fra -1 til 1. x = hvor langt ude på siden af benets akse, ned = meter op fra kanten.
+ * Kun lige over støvlen ligger stoffet i læg, og mest foran, hvor kanten hviler på vristen. Op ad læggen trækker knæ og hæl hver sin vej i stoffet, så dér løber få, lange folder på skrå.
+ * Lå der også læg på tværs, lignede benet en stak bildæk.
+ */
+const bukseFolder = (t, x, z, i, ned) => {
+  const v = Math.atan2(z, x),
+    s = Math.sin(v * 2 + (i ? 0.5 : -0.4)) > 0 ? 1 : -1, // de krydser hinanden bag på benet
+    laeg = ss(0.155, 0.095, ned) * ss(0.012, 0.045, ned) * (0.4 + 0.6 * ss(0.06, -0.05, z)),
+    skraa = ss(0.1, 0.17, ned) * ss(0.52, 0.36, ned) * Math.abs(Math.sin(v * 2 + (i ? 0.5 : -0.4))) ** 0.6;
+  return (
+    laeg * Math.sin((t * 6.2832) / 0.072 + 1.4 * Math.sin(v + i * 2.1) + i * 1.7) +
+    0.62 * skraa * Math.sin(((0.62 * t + s * 0.78 * 0.11 * v) * 6.2832) / 0.12 + i * 2.3)
+  );
+};
+
+/**
  * Bukserne: brede og lige hele vejen ned. laar, knae og fod er benets radius (tal, tal pr. fit). stak = hvor meget stof der samler sig over støvlerne,
  * skraa = hvor meget højere kanten sidder foran end bagtil, så den ligger oven på støvlen, elastik = samlet forneden.
  */
 export const BUKSER = {
-  cargo: { laar: [0.08, 0.048], knae: [0.076, 0.048], fod: [0.076, 0.05], stak: 0.012, skraa: 0.3 },
-  linje: { laar: [0.079, 0.048], knae: [0.074, 0.048], fod: [0.075, 0.05], stak: 0.011, skraa: 0.3 },
-  panel: { laar: [0.08, 0.048], knae: [0.078, 0.048], fod: [0.076, 0.049], stak: 0.01, skraa: 0.3 },
-  scoop: { laar: [0.079, 0.048], knae: [0.074, 0.048], fod: [0.077, 0.049], stak: 0.009, skraa: 0.3 },
-  jeans: { laar: [0.077, 0.046], knae: [0.071, 0.048], fod: [0.074, 0.05], stak: 0.014, skraa: 0.32 },
-  jogging: { laar: [0.08, 0.048], knae: [0.074, 0.048], fod: [0.074, 0.045], stak: 0.014, skraa: 0.22, elastik: 0.026 },
+  cargo: { laar: [0.08, 0.048], knae: [0.076, 0.048], fod: [0.076, 0.05], stak: 0.012, skraa: 0.24 },
+  linje: { laar: [0.079, 0.048], knae: [0.074, 0.048], fod: [0.075, 0.05], stak: 0.011, skraa: 0.24 },
+  panel: { laar: [0.08, 0.048], knae: [0.078, 0.048], fod: [0.076, 0.049], stak: 0.01, skraa: 0.24 },
+  scoop: { laar: [0.079, 0.048], knae: [0.074, 0.048], fod: [0.077, 0.049], stak: 0.009, skraa: 0.24 },
+  jeans: { laar: [0.077, 0.046], knae: [0.071, 0.048], fod: [0.074, 0.05], stak: 0.014, skraa: 0.26 },
+  jogging: { laar: [0.08, 0.048], knae: [0.074, 0.048], fod: [0.074, 0.045], stak: 0.014, skraa: 0.18, elastik: 0.026 },
 };
+
+/**
+ * Hvor langt under anklen kanten sidder, midt på benet. Skoens overside på skien er 11 cm under anklen. Kanten ligger på skrå (skraa): omkring 11 cm over skien foran, så tå og nederste spænde er fri, og et par fingre over den ved hælen.
+ * Gik den helt ned, hvilede stoffet på skien, og så endte benene som lukkede sække uden fødder. laengde = den smag, der følger med hvert sæt (looks.js). Den må kun flytte kanten et par centimeter.
+ */
+export const forneden = (laengde = 0) => 0.3 * laengde - 0.002;
 
 export function bukser(type, sk, o, P, pt) {
   const T = BUKSER[type],
@@ -310,7 +332,7 @@ export function bukser(type, sk, o, P, pt) {
     waist = sk.toSpine1 + 0.085,
     W = 0.13 * f + 0.02 + 0.028 * fit,
     D = 0.09 * f + 0.028 + 0.03 * fit,
-    ex = 0.055 + (o.length ?? 0),
+    ex = forneden(o.length),
     tot = sk.thigh + sk.shin + ex,
     J = o.jakke ? kant(sk, o.jakke) : { w: 9, hem: 9 },
     [rl, rk, rf] = [T.laar, T.knae, T.fod].map(
@@ -335,11 +357,7 @@ export function bukser(type, sk, o, P, pt) {
       let r = a < 0.5 ? lerp(rl, rk, ss(0.05, 0.5, a)) : lerp(rk, rf, ss(0.5, 0.95, a));
       r = lerp(Math.min(r, smal), r, ss(J.hem + 0.02, J.hem - 0.11, y));
       if (T.elastik) r -= T.elastik * ss(0.075, 0.03, ned);
-      return (
-        r +
-        T.stak * (0.55 + 0.45 * fit) * ss(0.34, 0.2, ned) * ss(0.02, 0.07, ned) * folder(t, x, z, i, 0.092) +
-        foran(z) * ss(0.4, 0.1, ned)
-      );
+      return r + T.stak * (0.55 + 0.45 * fit) * bukseFolder(t, x - t * 0.149, z, i, ned) + foran(z) * ss(0.4, 0.1, ned);
     },
     et = (x, y, z, A) => {
       const [t, r] = langs(x, y, z, A);
@@ -400,6 +418,9 @@ export function bukser(type, sk, o, P, pt) {
     max: [ben[1].e[0] + 0.22, waist + 0.08, 0.29],
     bones: [0, 1, 8, 9, 11, 12],
     slack: 1.02 + 0.05 * fit,
+    // Rundt om benet er der god plads, men på langs hænger stoffet i sin egen vægt og er næsten stramt, til det møder støvlen. For meget på langs bliver til ringe
+    paaLangs: (x, y, z) =>
+      lerp(0.12, 1, ss(0.2, 0.08, tot - langs(x, y, z, ben[x < 0 ? 0 : 1])[0])) * +(y < -0.1) + +(y >= -0.1),
     gap: 0.004,
     skaft: 0.055,
   };

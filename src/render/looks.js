@@ -43,6 +43,7 @@ export const TOPSHEETS = {
   tern: 'Checks',
   ren: 'Plain',
   striber: 'Stripes',
+  kant: 'Outline',
 };
 
 /** Farverne i de tegnede mønstre, når man vælger mønstret i menuen: rolige og rigtige, som på stoffet. */
@@ -139,7 +140,7 @@ export const OUTFITS = {
     { stel: 'sten', glas: 'guld', rem: 'skraa' },
     {
       head: { type: 'beanie', c1: '#4a4039', c2: '#3c332e' },
-      gear: { c1: '#17181b', c2: '#d3cfc6', c3: '#e0a63c', style: 'fade', bind: '#17181b' },
+      gear: { c1: '#17181b', c2: '#ebe7dc', c3: '#e2502c', style: 'kant', bind: '#17181b' },
     },
   ),
   natskift: P(
@@ -519,6 +520,11 @@ export function nyBrille(l) {
       Object.keys(FOER).find((q) => FOER[q].join() === nu && OUTFITS[q].head.c1 === l.head.c1);
   return k ? structuredClone(OUTFITS[k].goggles) : g;
 }
+/** Oatmeal, som det var før udgave 7: skiene gik over i gult mod halen, og bagfra lignede de bare fødder. */
+export const foerSyv = () => ({
+  ...structuredClone(OUTFITS.havregryn),
+  gear: { c1: '#17181b', c2: '#d3cfc6', c3: '#e0a63c', style: 'fade', bind: '#17181b' },
+});
 /** Stave: længden, og farverne til hvert sæt: [skaft, greb, tryk og trinse]. Et eget sæt får skiens farver. */
 export const STAVE = { ingen: 'None', kort: 'Short', barn: 'Kid size' };
 const STAVFARVER = {

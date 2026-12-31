@@ -9,6 +9,7 @@ const rod = fileURLToPath(new URL('..', import.meta.url)),
   trin = [
     ['Fysik', ['tests/sim/run.mjs', '-v', ...ski]],
     ['Tilfældige knapper, ski', ['tests/sim/abe.mjs', 'ski', '4', '5']],
+    ['Nye spil med vilde knapper', ['tests/sim/frisk.mjs', '6']],
     ['Tomler på glas mod controller', ['tests/sim/tommel.mjs', '6']],
     ['Pakker til de andre spillere', ['tests/sim/pakke.mjs']],
     ...(bræt ? [['Tilfældige knapper, snowboard', ['tests/sim/abe.mjs', 'board', '4', '5']]] : []),

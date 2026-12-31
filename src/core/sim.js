@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { Bindinger } from './binding.js';
 import { BODY, BOARDS, GRABS, SKIS, STANCE, defaults } from './config.js';
 import { Controller, emptyInput } from './controller.js';
 import { LAYER, Physics } from './jolt.js';
@@ -64,6 +65,7 @@ export class Sim {
     this.rider = new Rider(this.phys, this.terrain, cfg);
     this.ctrl = new Controller(this.rider, this.terrain, this.tw);
     this.ctrl.event = (type, d) => this.emit(type, d);
+    this.bindinger = new Bindinger(this);
     this.tricks = new TrickTracker(this);
     if (keep && s) this.respawn(s);
   }
@@ -305,6 +307,7 @@ export class Sim {
     this.events = this.events.filter((e) => e.type === 'spawn');
     this.acc = 0;
     this.tricks.reset();
+    this.bindinger.nulstil();
     this.input = inp;
     this.emit('spawn');
     this.#ensureTiles();
@@ -317,11 +320,11 @@ export class Sim {
     r.read();
     r.momentum();
     r.contactForces(DT, this.tw);
+    this.bindinger.step(DT);
     if (this.tickN++ % CTRL === 0) {
       c.tick(DT * CTRL, this.input);
       this.tricks.tick(DT * CTRL);
       if (!c.crashed) this.#obstacles();
-      else this.#crashStep();
       this.#forud();
       if ((this.tickN & 63) === 1) {
         this.#ensureTiles();
@@ -344,20 +347,6 @@ export class Sim {
       if (Math.hypot(o.x - r.com.x, dz) < o.r + 0.3 && r.com.y < o.y + o.h) return c.crash(o.navn);
     }
   }
-  #crashStep() {
-    const r = this.rider,
-      c = this.ctrl;
-    if (c.relChecked === c.crashT) return;
-    if (c.crashT < 0.6 && c.crashT > 0.02)
-      for (let i = 0; i < r.skis.length; i++) {
-        const s = r.skis[i];
-        if (s.released || r.gear === 'board') continue;
-        const a = r.joints[i ? 'ankleR' : 'ankleL'].c,
-          f = Math.hypot(a.GetTotalLambdaSwingY(), a.GetTotalLambdaSwingZ(), a.GetTotalLambdaTwist()) / DT;
-        if (f > 260 && c.speed > 5) if (r.release(i)) this.emit('release', { ski: i });
-      }
-  }
-
   /** Kører `dt` sekunders virkelig tid i faste skridt. Returnerer antal skridt. */
   advance(dt, input) {
     if (input) this.input = input;

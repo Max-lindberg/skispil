@@ -45,8 +45,15 @@ function billede({ w, h, data, ...o }) {
       generateMipmaps: true,
     };
   Object.assign(t, std, o, { needsUpdate: true });
+  t.onUpdate = () => (t.image.data = null); // den ligger på grafikkortet nu, og siden skal ikke også holde på den
   return t;
 }
+
+/** Punkter, der aldrig ændrer sig, ligger på grafikkortet efter første gang. Siden skal ikke også holde på dem: det er 5 MB pr. figur. */
+const fast = (a, n) =>
+  new BufferAttribute(a, n).onUpload(function () {
+    this.array = null;
+  });
 
 /**
  * Kroppens materiale: farven sidder i punkterne, og det gør ruhed, metal og hvor langt bagved tøjet, delen skal tegnes (bagved() i riderview.js).
@@ -178,8 +185,8 @@ export class Anden {
     this.nu = [-1, -1]; // de to stillinger, tøjets punkter ligger i
     const G = (o, A) => {
         const g = new BufferGeometry();
-        for (const [k, a, n] of A) g.setAttribute(k, a.isBufferAttribute ? a : new BufferAttribute(a, n));
-        g.setIndex(new BufferAttribute(o.ix, 1));
+        for (const [k, a, n] of A) g.setAttribute(k, a.isBufferAttribute ? a : fast(a, n));
+        g.setIndex(fast(o.ix, 1));
         return g;
       },
       net = (m) => {
@@ -291,8 +298,8 @@ export class Anden {
       this.nu[i] = q.nr;
     });
   }
-  /** S = hvor alle hans dele er nu, k = hvor langt vi er fra den ene stilling til den anden, vis = 0-1, oeje = kameraets sted, fase = rasteret skifter for hvert billede. */
-  tegn(S, k, vis, oeje, fase) {
+  /** S = hvor alle hans dele er nu, k = hvor langt vi er fra den ene stilling til den anden, vis = 0-1, oeje = kameraets sted, fase = rasteret skifter for hvert billede. flyt = hans tøj er bagud, og stavene skal flyttes med det (andre.js). */
+  tegn(S, k, vis, oeje, fase, flyt = null) {
     const c = _c.set((S[0] + S[14]) / 2, (S[1] + S[15]) / 2, (S[2] + S[16]) / 2);
     this.v.copy(c).sub(this.midte);
     if (!this.rod.visible || this.v.lengthSq() > 16) this.v.set(0, 0, 0); // flyttet uden at bevæge sig derhen
@@ -301,6 +308,7 @@ export class Anden {
       this.skelet.bones[i].matrixWorld.compose(_p.fromArray(S, e), _q.fromArray(S, e + 3), _en);
     if (this.led) {
       mellem(...this.led, k, _s);
+      flyt?.(_s);
       for (const i of [0, 1])
         this.skelet.bones[24 + i].matrixWorld.compose(_p.fromArray(_s, i * 7), _q.fromArray(_s, i * 7 + 3), _en);
     }

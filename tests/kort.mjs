@@ -68,6 +68,7 @@ const say = (navn, ok, t = '') => {
       for (const v of [1, 0]) {
         window.pads[0].buttons[i] = { value: v, pressed: v > 0.5 };
         await vent(110);
+        for (let k = 0; k < 2; k++) await new Promise(requestAnimationFrame); // knapperne læses, når der tegnes, og det kan tage længere end 110 ms
       }
     };
     window.pind = async (x, y, t) => {

@@ -7,13 +7,17 @@ import { Input } from './input.js';
 import { FollowCam, OrbitCam } from './render/camera.js';
 import { linse } from './render/linse.js';
 import { defaultLook } from './render/looks.js';
+import { Glas } from './render/objektiv.js';
+import { Operatoer } from './render/operatoer.js';
 import GrebTraad from './core/greb-traad.js?worker&inline';
 import { pakUd } from './core/reach.js';
 import { Post } from './render/post.js';
 import { RiderView } from './render/riderview.js';
 import { SnowLook, TRACK, Tracks, smaaSpor } from './render/snow.js';
 import { FX, Snowfall, Spray, readFx } from './render/spray.js';
+import { SNELYS } from './render/spray-lys.js';
 import { World } from './render/world.js';
+import { Natur } from './natur/natur.js';
 
 /** Hele spillet: simulering, billede, styring. Menuer, lyd og replay hægtes på udefra (se main.js). */
 const SKALA = 0.75; // scenens størrelse i forhold til skærmen. Udjævningen over tid (post.js) bygger den fulde skarphed op igen
@@ -59,6 +63,9 @@ export class Game {
     this.flakes = new Snowfall(this.world.scene);
     this.cam = new FollowCam(this.camera);
     this.cam.view = save.view ?? 'follow';
+    this.cam.op = new Operatoer(this);
+    this.post.rude = new Glas();
+    this.cam.op.rolig = !!save.steady;
     this.orbit = new OrbitCam(this.camera);
     this.input = new Input();
     this.S = this.sim.snapshot();
@@ -69,6 +76,8 @@ export class Game {
     this.time = 0;
     this.hooks = [];
     this.listeners = {};
+    this.natur = new Natur(this); // luften, folk og maskiner (natur/natur.js)
+    this.natur.bane(this.sim.terrain);
     // `time` er fra dengang, formiddag var standard og blev gemt hos alle, også dem, der aldrig havde valgt den
     this.setTime(save.tid ?? (save.time === 'formiddag' ? null : save.time) ?? 'solnedgang');
     this.resize();
@@ -168,6 +177,7 @@ export class Game {
       uC.value.set(...T.sun.map((x, i) => x * T.si * 0.155 + A[i]));
       uA.value.set(...T.sun.map((x, i) => x * T.si * 0.075 + A[i]));
     }
+    this.natur.tid(T, this.world.dir);
     this.flakes.u.uC.value.copy(uC.value);
     this.stoevFoer = null; // farverne er lige sat, så dem fra før Urban film må ikke lægges tilbage oven i
   }
@@ -219,6 +229,7 @@ export class Game {
     this.tracks.clear();
     this.world.terrain = this.sim.terrain;
     this.world.build();
+    this.natur.bane(this.sim.terrain);
     this.post.klar(this.world.scene, this.camera);
     this.respawn(map.spawns[0]);
     this.tell('map', map);
@@ -229,7 +240,9 @@ export class Game {
     readFx(this.sim, this.fx);
     this.view.last = null;
     this.cam.reset();
+    this.post.rude.toem();
     this.spray.clear();
+    this.natur.start(sp);
     this.tell('spawn', sp);
   }
 
@@ -355,21 +368,21 @@ export class Game {
       }
   }
 
-  /** I Urban film lyser arbejdslampen snerøgen op. Bagfra gløder den, og forfra er den mat. */
+  /** I Urban film lyser arbejdslampen sneen i luften op (spray-lys.js). Bagfra gløder den, og forfra er den mat. */
   #stoevLys() {
     const { noegle: q } = this.world,
-      U = this.spray.u;
+      { uSun, uE, uBund } = SNELYS,
+      L = [uSun, uE, uBund];
     if (!q && !this.stoevFoer) return;
     if (!q) {
-      for (const k in this.stoevFoer) U[k].value.copy(this.stoevFoer[k]);
+      L.forEach((u, i) => u.value.copy(this.stoevFoer[i]));
       this.stoevFoer = null;
       return;
     }
-    this.stoevFoer ??= Object.fromEntries(['uSun', 'uC', 'uA', 'uS'].map((k) => [k, U[k].value.clone()]));
-    U.uSun.value.copy(q.dir);
-    U.uC.value.set(...q.farve).multiplyScalar(0.1 * q.k);
-    U.uA.value.set(0.05, 0.045, 0.045);
-    U.uS.value.set(...q.farve).multiplyScalar(0.24 * q.k);
+    this.stoevFoer ??= L.map((u) => u.value.clone());
+    uSun.value.copy(q.dir);
+    uE.value.set(...q.farve).multiplyScalar(q.k);
+    uBund.value.copy(uE.value).multiplyScalar(0.08);
   }
 
   /** Et fiskeøje til skærmens form (linse.js). Det samme bruges igen, til navn, form eller styrke skifter. */
@@ -394,12 +407,19 @@ export class Game {
     let sdt = 0;
     if (this.mode === 'play') {
       const inp = this.input.read(dt);
-      const n = this.sim.advance(dt, inp);
+      let n = 1,
+        hel = false;
+      try {
+        n = this.sim.advance(dt, inp);
+        if (n) this.sim.snapshot(this.S);
+        hel = this.S.every(Number.isFinite);
+      } catch (e) {
+        console.error(e);
+      }
       sdt = n / 480;
       if (n) {
-        this.sim.snapshot(this.S);
-        if (!this.S.every(Number.isFinite)) {
-          // Sikkerhedsnet: går fysikken i stykker, bygges rytteren op på ny, og man starter forfra.
+        if (!hel) {
+          // Sikkerhedsnet: går fysikken i stykker, bygges rytteren op på ny, og man starter forfra. Som regel når den at kaste en fejl, før tallene kan ses
           console.error('The physics broke and was restarted', JSON.stringify(inp));
           this.applyRider(this.gear, false);
           this.respawn();
@@ -429,6 +449,7 @@ export class Game {
       w = this.wind(F[0]),
       vis = (x, z) => T.visible(x, z);
     vis.base = (x, z) => T.base(x, -z);
+    vis.pudder = (x, z) => T.powder(x, z);
     this.com.set((S[0] + S[14]) / 2, (S[1] + S[15]) / 2, (S[2] + S[16]) / 2);
     this.view.update(S, this.clothDt ?? sdt, {
       wind: w,
@@ -438,6 +459,7 @@ export class Game {
       sub: this.#subs(dt),
       jord: vis,
       styrt: F[FX.phase] === 5,
+      fx: F,
     });
     if (sdt > 0) {
       this.spray.emit(S, F, sdt, 1.7, this.gear === 'board', this.gear === 'board' ? 0.13 : 0.05);
@@ -448,6 +470,7 @@ export class Game {
   /** Tegner en tilstand. Bruges af både spil, replay og videoeksport. */
   draw(S, F, sdt, dt, camera = null) {
     const { w, vis } = this.flyt(S, F, sdt, dt);
+    this.cam.F = F;
     // et replay har sit eget kamera og siger selv, hvilken linse der sidder på (replay.js)
     const syn = camera?.(this.camera) ?? {};
     if (!camera && this.mode === 'wardrobe') this.orbit.update(this.focusPoint ?? this.com, vis, this.orbitBase ?? 0);
@@ -475,40 +498,45 @@ export class Game {
         this.canvas.height,
       );
     else if (this.camera.view?.enabled) this.camera.clearViewOffset();
-    this.view.head.visible = !(syn.hjelm || (this.cam.view === 'head' && !camera && this.mode !== 'wardrobe'));
+    const vist = camera || this.mode === 'wardrobe' ? null : this.cam.view; // det kamera, der ses igennem lige nu
+    this.view.head.visible = !(syn.hjelm || vist === 'head');
     this.world.focus(kort ? this.kortFokus : this.com, this.frameN);
     this.andre?.tegn(dt, this.mode === 'play' || this.mode === 'pause'); // de andre spillere (andre.js)
     this.world.update(F[0] + this.time * 0, this.tw.wind);
     this.#stoevLys();
     this.world.skov.naer(this.camera.position);
     this.flakes.update(this.time, this.camera.position, w, this.world.T.flager ?? (this.world.T.snow ? 1 : 0.05));
+    this.natur.trin(S, F, sdt, dt, this.time, this.com, w);
     this.tracks.foelg(this.com.x, this.com.z);
     this.tracks.flush(this.renderer);
+    this.snow.klar(this.world, this.camera.position);
     this.renderer.info.reset();
     const P = this.post,
       still = this.mode === 'wardrobe' || !(sdt > 0);
     P.info.fart = Math.hypot(F[FX.vx], F[FX.vy], F[FX.vz]) * 3.6;
     P.info.luft = F[FX.ground] ? 0 : F[FX.airT];
-    P.fish = !camera && this.mode !== 'wardrobe' && this.cam.view === 'film' ? 1 : 0;
-    P.linse =
-      (syn.bue ?? 0) ||
-      (!camera && this.mode !== 'wardrobe' && (this.cam.view === 'head' || this.cam.view === 'krop') ? 0.32 : 0);
+    P.fish = vist === 'film' ? 1 : 0;
+    P.linse = (syn.bue ?? 0) || (vist === 'krop' ? 0.5 : vist === 'head' ? 0.32 : 0);
+    P.maaler = !camera && P.linse ? SELE : null;
+    P.sidder = !camera && P.linse ? P.rude.trin(this, S, F, sdt) : null;
     P.glas = syn.glas ? this.#glas(...syn.glas) : null;
     if (syn.klip) P.klip = true;
     P.render(this.world.scene, this.camera, {
       T: this.world.T,
       sol: this.world.dir,
       noegle: this.world.noegle, // arbejdslampen i Urban film (by.js)
+      lamper: this.world.byen?.gruppe.visible ? this.world.byen.naer(this.camera.position) : null, // og gadelygterne
       dt: still ? 0 : dt,
       t: this.time,
-      lamper: this.world.T.night ? this.world.lamper(this.camera.position) : null,
       rytter: kort ? this.kortFokus : this.com,
       krop: S,
       stave: this.view.stave?.led,
       former: this.view.former,
       roeg: this.spray,
+      natur: this.natur,
     });
   }
 }
-const _v = new Vector3(),
+const SELE = [0.85, 0.75, 1.2], // lysmåleren i et kamera på kroppen er bagud, når han kører fra skygge ud i solen
+  _v = new Vector3(),
   clampA = (x, m) => Math.max(-m, Math.min(m, x));

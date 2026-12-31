@@ -1,14 +1,15 @@
 import {
   BufferAttribute,
-  DynamicDrawUsage,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
   Scene,
   ShaderMaterial,
-  Vector2,
   Vector3,
 } from 'three';
+import { Korn, SKARPT, SKARPT_U, SKJULT } from './spray-korn.js';
+import { FRI_U, SNELYS_GLSL, SNELYS_U } from './spray-lys.js';
+import { Taage } from './spray-taage.js';
 
 /**
  * Det, øret og øjet skal bruge ud over kroppenes sted: tryk, sideglid, puddersne, rail og fart. Gemmes sammen med replay.
@@ -78,208 +79,416 @@ export function readFx(sim, o = new Float32Array(FX.N)) {
   return o;
 }
 
-const MAX = 7000;
+const R = () => Math.random(), // slås op hver gang, så en fast talrække giver den samme sne
+  klem = (x, a, b) => Math.max(a, Math.min(b, x));
+
 /**
- * Snestænk: lette korn med luftmodstand, der falder ned og lægger sig, og snerøg, der bliver hængende.
- * De tegnes for sig, når scenen er færdig (`roeg` i post.js). Så kan hver sky se, hvor langt der er til det, den møder, og tone ud dér. Tegnes de sammen
- * med scenen, er en sky et fladt billede, der skærer en hård kant gennem ben, ski og sne.
+ * Den sne, skiene kaster op. Mængden, retningen og farten kommer af kræfterne i fx: hvor hårdt skien trykker, hvor hurtigt den skrider til siden, hvor
+ * meget den er på kant, og hvor dybt den går i pudderet. Et skrid skovler sneen den vej, skien skrider. Et rent sving hvæser en tynd stribe ud fra kanten.
+ * Det samme kast bliver til to ting: korn og klumper, der flyver og falder (spray-korn.js), og fint støv, der bliver hængende i vinden (spray-taage.js).
  */
+const LANDER = 0.2, // så længe efter den første berøring slår skien sne op, s
+  EGEN = 250, // det tryk, han står på en ski med, N
+  TUNGER = 7;
 export class Spray {
-  /** stoej = det fælles støjbillede fra snow.js. Det river puffene op, så de bliver til snerøg i stedet for kugler. */
-  constructor(stoej) {
-    this.scene = new Scene();
-    this.scene.matrixWorldAutoUpdate = false;
-    this.n = 0;
-    this.i = 0;
-    this.p = new Float32Array(MAX * 3);
-    this.v = new Float32Array(MAX * 3);
-    this.a = new Float32Array(MAX * 4); // alder, levetid, størrelse, tæthed
-    const g = new InstancedBufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.ap = new InstancedBufferAttribute(this.p, 3).setUsage(DynamicDrawUsage);
-    this.aa = new InstancedBufferAttribute(this.a, 4).setUsage(DynamicDrawUsage);
-    this.av = new InstancedBufferAttribute(this.v, 3).setUsage(DynamicDrawUsage);
-    g.setAttribute('ip', this.ap);
-    g.setAttribute('ia', this.aa);
-    g.setAttribute('iv', this.av);
-    g.instanceCount = MAX;
+  constructor() {
+    this.korn = new Korn();
+    this.taage = new Taage();
+    this.taage.mPaa.uniforms.uFod = SKARPT_U.uFod;
+    /** Det, der tegnes skarpt oven på den udjævnede film: kornene, og hvad fygesne.js lægger til. */
+    this.skarp = new Scene();
+    this.skarp.matrixWorldAutoUpdate = false;
+    this.skarp.add(this.korn.mesh);
+    // farverne kommer fra spray-lys.js. De her læses af game.js
     this.u = {
-      uSun: { value: new Vector3(0, 1, 0) },
-      uC: { value: new Vector3(1, 1, 1) },
-      uA: { value: new Vector3(0.6, 0.7, 0.85) },
-      uS: { value: new Vector3(1, 1, 1) },
-      uN: { value: stoej },
-      tD: { value: null }, // scenens dybde
-      uNF: { value: new Vector2(0.1, 1000) }, // kameraets nærmeste og fjerneste afstand
-      uFri: { value: 0 }, // hvor langt kameraet er fra rytteren
-      uKV: { value: new Vector3() }, // kameraets fart
+      uSun: { value: new Vector3() },
+      uC: { value: new Vector3() },
+      uA: { value: new Vector3() },
+      uS: { value: new Vector3() },
     };
-    const m = new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      depthTest: false, // dybden læses i stedet
-      uniforms: this.u,
-      vertexShader: `attribute vec3 ip, iv; attribute vec4 ia; uniform vec3 uSun, uKV; uniform float uFri; varying vec2 q; varying float al, sz; varying float sd, ph, ko, vz, vh;
-        void main(){ float k = ia.x / max(ia.y, 1e-3); q = position.xy; sz = ia.z; ko = k;
-          if (ia.y <= 0.0 || k >= 1.0) { gl_Position = vec4(0., 0., 2., 1.); al = 0.; return; }
-          al = ia.w * smoothstep(0.0, 0.06, k) * pow(1.0 - k, 1.4); float afst = distance(ip, cameraPosition), sky = step(0.05, ia.z);
-          al *= mix(smoothstep(max(0.4, uFri * 0.12), max(1.4, uFri * 0.5), afst), smoothstep(max(0.7, uFri * 0.35), max(2.6, uFri * 0.95), afst), sky); // røgen tynder ud på vej mod kameraet, så landingen kan ses
-          sd = fract(ia.y * 91.7); float mod = max(dot(normalize(ip - cameraPosition), uSun), 0.0); ph = 0.9 * pow(mod, 8.0) + 0.35 * mod * mod; // modlys: sneen lyser op, når solen står bag den
-          float s = ia.z * (1.0 + mix(0.5, 2.6, sky) * k); vec4 c = viewMatrix * vec4(ip, 1.0); vz = -c.z; s = mix(min(s, max(vz, 0.0) * 0.0032), s, sky); vh = s; // et korn fylder højst fire punkter til hver side, også helt tæt på kameraet. Ellers ligner det en kugle
-          // Et korn bliver til en streg i den retning, det farer hen over billedet, mens lukkeren er åben (1/125 sekund). Kameraet kører lige så stærkt som rytteren, så kornene kommer imod det
-          vec3 vv = mat3(viewMatrix) * (iv - uKV * (1.0 - sky)); vec2 w = vv.xy + (1.0 - sky) * c.xy * vv.z / max(0.3, vz); float sp = length(w);
-          vec2 d = sp > 0.01 ? w / sp : vec2(0., 1.); float st = 1.0 + mix(min(sp * 0.004 / s, 6.0), min(sp * 0.10, 1.6) * step(s, 0.10), sky); al /= mix(sqrt(st), 1.0, sky);
-          vec2 o = d * position.y * s * st + vec2(d.y, -d.x) * position.x * s; c.xy += o; gl_Position = projectionMatrix * c; }`,
-      fragmentShader: `varying vec2 q; varying float al, sz, sd, ph, ko, vz, vh; uniform vec3 uC, uA, uS; uniform sampler2D uN; uniform highp sampler2D tD; uniform vec2 uNF;
-        void main(){ float r = dot(q, q); if (r > 1.0) discard; float a = exp(-r * 2.6) - 0.074, z = texelFetch(tD, ivec2(gl_FragCoord.xy), 0).r;
-          if (sz > 0.05) { // en sky er en kugle: så stor en del af den, som ligger foran det, man ser, dækker
-            z = uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)); float h = vh * sqrt(1.0 - r), f = clamp((z - vz + h) / (2.0 * h + 1e-3), 0.0, 1.0); a *= f * f * (3.0 - 2.0 * f); if (a < 0.002) discard;
-          } else if (gl_FragCoord.z > z) discard;
-          float g = 1.0; if (sz > 0.05) { float d = sd * 6.28 + ko * 0.6; vec2 w = mat2(cos(d), sin(d), -sin(d), cos(d)) * q; float n = texture2D(uN, w * 0.17 + sd * 7.3).b * 0.62 + texture2D(uN, w * 0.43 + sd * 3.1 + ko * 0.05).b * 0.38; g = 0.75 + 0.9 * (n - 0.35); a *= smoothstep(0.22 + 0.30 * ko, 0.62 + 0.25 * ko, n + 0.42 * (1.0 - r)) * 1.5; }
-          vec3 c = sz > 0.05 ? mix(uA * 0.80, uC * 1.10, smoothstep(-0.95, 0.65, q.y + 0.35 * (g - 1.0))) : mix(uA, uC, 0.62 + 0.28 * q.y); c += uS * ph * (1.0 - 0.45 * r); gl_FragColor = vec4(c, clamp(a * al, 0.0, 1.0));
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    });
-    this.mesh = new Mesh(g, m);
-    this.mesh.frustumCulled = false;
-    this.scene.add(this.mesh);
-    this.carry = [0, 0];
-    this.was = [0, 0];
-    this.air = 1;
-    this.alive = 0;
+    this.tid = 0;
+    this.rest = [0, 0, 0, 0];
+    this.luft = [0, 0]; // så længe har hver ski været fri af sneen
+    this.siden = [9, 9]; // så længe siden er det, hver ski landede
+    this.tunger = [0, 1].map(() => new Float32Array(TUNGER * 6)); // [ud til siden, med fremad, styrke, hvor på skien, fra, til]
+    this.foer = new Float32Array(10 * 3); // hvor skiene var i forrige billede, så et kast kan begynde midt imellem
+    this.harFoer = false;
+    this.midt = new Vector3(); // rytterens midte
+    this.fod = new Vector3(); // og hans fødder
+    this.sne = [0, 0];
+    this.andel = 1; // så stor en del af kornene er med. Færre på en telefon
+    this.landet = 0; // 1 lige i nedslaget. Dér tages det meste af sneen foran ham væk, for det er dér, landingen skal ses
+  }
+  get alive() {
+    return this.taage.n;
   }
   clear() {
-    this.a.fill(0);
-    this.alive = 0;
+    this.korn.toem();
+    this.taage.toem();
+    this.tid = 0;
+    this.harFoer = false;
+    for (const l of [this.rest, this.luft, this.sne]) l.fill(0);
+    this.siden.fill(9);
+    this.landet = 0;
   }
-  add(x, y, z, vx, vy, vz, life, size, dens) {
-    const i = this.i,
-      a = i * 3,
-      b = i * 4;
-    this.i = (i + 1) % MAX;
-    this.p[a] = x;
-    this.p[a + 1] = y;
-    this.p[a + 2] = z;
-    this.v[a] = vx;
-    this.v[a + 1] = vy;
-    this.v[a + 2] = vz;
-    this.a[b] = 0;
-    this.a[b + 1] = life;
-    this.a[b + 2] = size;
-    this.a[b + 3] = dens;
+  /** Hvor meget sne der har ramt ham for nylig: [ben, overkrop], 0-1. Benene får mest af det, skiene kaster op, og det meste er drysset af igen efter et kvart minut. */
+  sneIKlaeder() {
+    return this.sne;
   }
 
-  /** Udsender ud fra skiens tryk, sideglid og dybde. */
+  /** Udsender ud fra skiens tryk, sideglid, kant og dybde. half = så langt ude til siden sidder kanten. */
   emit(S, F, dt, L, board, half) {
     const n = board ? 1 : 2,
-      R = Math.random;
+      sp = F[FX.speed],
+      { foer, korn, taage } = this;
+    let kastet = 0;
+    this.midt.set((S[0] + S[14]) / 2, (S[1] + S[15]) / 2, (S[2] + S[16]) / 2);
+    this.fod.fromArray(S, 16 * 7);
+    if (n > 1) this.fod.lerp(_v.fromArray(S, 21 * 7), 0.5);
     for (let i = 0; i < n; i++) {
       const k = FX.ski + i * 6,
         load = F[k],
         slip = F[k + 1],
         pow = F[k + 2],
-        lx = F[k + 4],
-        lz = F[k + 5],
-        sp = F[2],
-        staal = F[FX.rail] || F[FX.railN] > load * 0.5 ? 0.02 : 1, // et slag mod et rail ryster kun lidt sne af skiene
-        hit = load > 1500 && this.was[i] < 200 ? Math.min(1, load / 5000) * staal : 0;
-      this.was[i] = load;
-      if (load < 25) continue;
-      const kg = Math.min(2.6, load / 500),
-        edge = F[k + 3],
-        rate =
-          kg *
-            (Math.max(0, slip - 0.35) * 95 + pow * sp * 260 + sp * 3.2 + Math.max(0, edge - 0.12) * sp * 115) *
-            (F[4] ? 0 : 1) +
-          hit * 20000;
-      this.carry[i] += Math.min(rate * dt, 340);
-      let c = Math.floor(this.carry[i]);
-      this.carry[i] -= c;
-      const e = (14 + i * 5) * 7,
-        m = e + 14, // skiens midte: sneen kastes ud til den side, bunden vender mod
-        qx = S[m + 3],
-        qy = S[m + 4],
-        qz = S[m + 5],
-        qw = S[m + 6],
-        ox = -2 * (qx * qy - qz * qw) * edge * sp * 0.34,
-        oz = -2 * (qy * qz + qx * qw) * edge * sp * 0.34;
-      while (c-- > 0) {
-        const j = Math.min(4, Math.floor(R() * 5)),
-          q = e + j * 7,
-          sx = lx + (R() - 0.5) * 1.6,
-          sz = lz + (R() - 0.5) * 1.6,
-          up = 0.5 + R() * (0.8 + slip * 0.42 + pow * sp * 0.55 + edge * sp * 0.13) + hit * 2.2 * R(),
-          along = (R() - 0.5) * 0.4,
-          carry = 0.25 + R() * 0.55,
-          side = R() < 0.5 ? -1 : 1,
-          ls = 1 / (Math.hypot(lx, lz) + 0.3),
-          powd = pow > 0.05;
-        const px = S[q] + lx * ls * half + (R() - 0.5) * 0.12 + F[22] * dt * R(),
-          pz = S[q + 2] + lz * ls * half + (R() - 0.5) * 0.12 + F[24] * dt * R();
-        const big = R() < (powd ? 0.55 : hit ? 0.42 : 0.3);
-        this.add(
-          px,
-          S[q + 1] + 0.01 + R() * 0.03,
-          pz,
-          F[22] * carry +
-            ox * R() +
-            sx * (0.45 + R() * 0.7) +
-            (powd || hit ? side * -F[24] * 0.05 + (R() - 0.5) * 2.2 * (hit + 0.5) : 0) +
-            along,
-          Math.max(F[23] * carry, -2.5) + up,
-          F[24] * carry + oz * R() + sz * (0.45 + R() * 0.7) + (powd || hit ? (R() - 0.5) * 2.2 * (hit + 0.5) : 0),
-          big ? 0.55 + R() * (powd ? 1.3 : 0.9) : 0.35 + R() * 0.6,
-          big ? 0.09 + R() * (powd ? 0.27 : hit ? 0.24 : 0.16) : 0.006 + R() * 0.014,
-          big ? (powd ? 0.28 : hit ? 0.28 : 0.17) : 0.95,
-        );
+        kant = F[k + 3],
+        e = (14 + i * 5) * 7,
+        staal = F[FX.rail] || F[FX.railN] > load * 0.5, // et slag mod et rail ryster kun lidt sne af skiene
+        ramt = load >= 25;
+      // En landing: skien har været i luften og rammer sneen. Slaget måles på trykket og ikke på farten ind mod sneen: rammer han lidt på skrå af skien, er den fart næsten nul
+      // Løfter han kun den ene ski lidt i et sving eller et skrid, er det ikke en landing, når den sættes ned igen
+      if (ramt && this.luft[i] > 0.15 && (n < 2 || this.luft[1 - i] > 0.1 || this.siden[1 - i] < LANDER)) {
+        this.siden[i] = 0;
+        // hvilken side skien ligger på, set den vej han kører: baglæns er det den modsatte
+        const o = (19 - i * 5) * 7 + 14;
+        this.#nyeTunger(i, n > 1 ? Math.sign((S[e + 14] - S[o]) * -F[24] + (S[e + 16] - S[o + 2]) * F[22]) || 1 : 1);
       }
-    }
-  }
-  step(dt, height, wx = 0, wz = 0) {
-    if (dt <= 0) return;
-    const { p, v, a } = this;
-    let live = 0;
-    for (let i = 0; i < MAX; i++) {
-      const b = i * 4;
-      if (a[b + 1] <= 0) continue;
-      a[b] += dt;
-      if (a[b] >= a[b + 1]) {
-        a[b + 1] = 0;
-        continue;
+      this.luft[i] = ramt ? 0 : this.luft[i] + dt;
+      if (this.siden[i] < LANDER) {
+        if (load > EGEN && !staal) this.#nedslag(S, F, i, Math.min(2.8, (load - EGEN) / 1000), dt);
+        this.siden[i] += dt;
       }
-      live++;
-      const q = i * 3,
-        big = a[b + 2] > 0.05,
-        k = Math.exp(-(big ? 3.4 : 1.1) * dt),
-        g = big ? 2.4 : 8.5;
-      v[q] = wx + (v[q] - wx) * k;
-      v[q + 2] = wz + (v[q + 2] - wz) * k;
-      v[q + 1] = v[q + 1] * k - g * dt;
-      p[q] += v[q] * dt;
-      p[q + 1] += v[q + 1] * dt;
-      p[q + 2] += v[q + 2] * dt;
-      if (v[q + 1] < 0 && (i & 3) === (this.tick & 3)) {
-        const h = height(p[q], p[q + 2]);
-        if (p[q + 1] < h) {
-          p[q + 1] = h + 0.005;
-          v[q] *= 0.2;
-          v[q + 1] = 0;
-          v[q + 2] *= 0.2;
-          if (!big) a[b + 1] = Math.min(a[b + 1], a[b] + 0.1);
+      if (ramt && !staal) {
+        const m = e + 14,
+          [qx, qy, qz, qw] = [S[m + 3], S[m + 4], S[m + 5], S[m + 6]],
+          tryk = Math.min(2.6, load / 500),
+          // den vej, bunden vender: dér kommer sneen ud, når skien står på kant
+          ox = -2 * (qx * qy - qz * qw),
+          oz = -2 * (qy * qz + qx * qw),
+          skrid = slip * (1 + 0.22 * slip),
+          hvaes = Math.max(0, kant - 0.1) * sp * 0.16,
+          pud = Math.min(1.2, pow * 6) * sp * 0.34,
+          M = tryk * (skrid + hvaes + sp * 0.011) + pud * Math.min(1, tryk + 0.4);
+        kastet += M;
+        // Retningen: den vej, skien skrider, og ellers ud fra bunden. Skriddet er størst bag på skien, så midten kan stå næsten stille, mens halen fejer sneen væk
+        const rx = F[k + 4] + ox * (0.3 + kant * 1.5),
+          rz = F[k + 5] + oz * (0.3 + kant * 1.5),
+          kraft = slip * 0.95 + kant * sp * 0.24,
+          rl = kraft / (Math.hypot(rx, rz) + 0.05),
+          kx = rx * rl,
+          kz = rz * rl,
+          op = 0.5 + kraft * 0.42 + pud * 0.35;
+        // Et sving rejser et revet tæppe fra kanten. Et hårdt skrid skovler sneen op i en mur og er det ikke
+        const taeppe = pud > 0.4 ? 0 : klem(1.8 - M / 5, 0, 1);
+        // Røgen lægges ud i overlappende stykker langs sporet. Lidt sne giver tynde skyer og ikke færre, ellers ligner den en række vatkugler
+        const takt = M > 0.5 ? Math.min(110, 24 + M * 6 + 30 * taeppe * Math.min(1, M - 0.5)) : 0, // lige ud er der kun korn. Så kan røgens pas blive slået fra
+          bid = 0.55 / (takt + 1),
+          tyk = 0.3 + 0.62 * Math.min(12, M) ** 0.75;
+        for (let slags = 0; slags < 2; slags++) {
+          const q = i * 2 + slags;
+          this.rest[q] += (slags ? takt : Math.min(850 * M, 1100 * M ** 0.62, 3600) * this.andel) * dt;
+          let c = Math.floor(this.rest[q]);
+          this.rest[q] -= c;
+          while (c-- > 0) {
+            const u = R(), // hvornår i billedet
+              w = R() ** 0.75 * 4, // hvor på skien: mest midt på og bagude
+              j = Math.min(3, Math.floor(w)),
+              f = w - j,
+              a = e + j * 7,
+              b = a + 7,
+              fa = (i * 5 + j) * 3;
+            let x = S[a] + (S[b] - S[a]) * f,
+              y = S[a + 1] + (S[b + 1] - S[a + 1]) * f,
+              z = S[a + 2] + (S[b + 2] - S[a + 2]) * f;
+            if (this.harFoer) {
+              x += (foer[fa] + (foer[fa + 3] - foer[fa]) * f - x) * u;
+              y += (foer[fa + 1] + (foer[fa + 4] - foer[fa + 1]) * f - y) * u;
+              z += (foer[fa + 2] + (foer[fa + 5] - foer[fa + 2]) * f - z) * u;
+            }
+            const ls = half / (kraft + 0.2),
+              revet = R() < taeppe,
+              // Tæppet rejser sig fra hele kanten og er revet foroven: overkanten bølger hen langs skien og fra øjeblik til øjeblik
+              nu = this.tid - u * dt,
+              flig = 0.5 + 0.5 * Math.sin(w * 2.6 + nu * 37 + i * 2) * Math.sin(w * 4.7 - nu * 61),
+              // en del af sneen har allerede været undervejs lidt, så den står op i luften over kanten og ikke som en snor langs den
+              siden = revet ? 0.11 * (0.12 + 0.88 * flig) * R() ** 0.8 : 0.03 * R() * R(),
+              // en del følger med skien, og bag på skien kastes der højere: det er det, der giver viften
+              med = 0.1 + R() * 0.28,
+              styrke = revet ? 0.3 + 1.05 * R() : 0.45 + 0.75 * R(),
+              hoej = op * (0.35 + 0.35 * f + 0.6 * R()) * (0.6 + w * 0.17) * (revet ? 0.7 + 0.6 * flig : 1),
+              side = pud > 0.4 ? (R() < 0.5 ? -1 : 1) * (0.5 + R()) * Math.min(1.8, pud) : 0,
+              vx = F[22] * med + kx * styrke - (F[24] / (sp + 1)) * side,
+              vz = F[24] * med + kz * styrke + (F[22] / (sp + 1)) * side,
+              vy = Math.max(F[23] * med, -2.5) + hoej;
+            x += kx * ls;
+            z += kz * ls;
+            // hver anden sky er lille og kort: den er disen inde i tæppet
+            const lille = slags && revet && R() < 0.5;
+            if (slags)
+              taage.ny(
+                x + (lille ? vx * siden : 0),
+                y + 0.05 + (lille ? Math.max(0, vy) * siden * 0.8 : 0),
+                z + (lille ? vz * siden : 0),
+                vx * 0.8,
+                vy * 0.7,
+                vz * 0.8,
+                lille ? 0.22 + 0.3 * R() : 0.8 + 2.8 * R() * R() + pud * 0.6,
+                0.06 + 0.08 * R() + pud * 0.03,
+                lille ? 0.16 + 0.14 * R() : 0.35 + 0.5 * R() + kraft * 0.05 + pud * 0.22,
+                tyk * (0.6 + 0.8 * R()) * (lille ? 0.45 : 1),
+                F[22] * bid + vx * (lille ? 0.07 : 0.03),
+                F[23] * bid + vy * (lille ? 0.07 : 0.03),
+                F[24] * bid + vz * (lille ? 0.07 : 0.03),
+                2.8,
+                -0.15,
+                u * dt,
+              );
+            else {
+              // hvert 60. kast er klumper. De er tunge og kommer aldrig højere end til knæet
+              const klump = R() < 1 / 60,
+                ud = R() * 0.014,
+                hoejt = revet || klump ? 0 : R() * R() * Math.min(0.14, 0.012 + 0.02 * kraft);
+              korn.kast(
+                x + kx * ud,
+                y + 0.01 + hoejt,
+                z + kz * ud,
+                vx,
+                klump ? Math.max(F[23] * med, -2.5) + Math.min(hoej, 1.7) : vy,
+                vz,
+                nu - (klump ? 0 : siden),
+                0.4 + 0.65 * R(),
+                klump ? 0.005 + 0.004 * R() : 0.001,
+                klump ? 0.7 : 0.22 + 0.13 * kraft,
+                // jo tættere tæppet er, jo mindre lys når ned i den nederste del af det
+                1 - Math.min(0.92, 0.1 + M * 0.07) * klem(1.25 - hoej / op, 0, 1),
+              );
+            }
+          }
         }
       }
     }
-    this.tick = (this.tick ?? 0) + 1;
-    this.alive = live;
-    this.ap.needsUpdate = this.aa.needsUpdate = this.av.needsUpdate = true;
+    for (let j = 0; j < n * 5; j++) for (let a = 0; a < 3; a++) foer[j * 3 + a] = S[(14 + j) * 7 + a];
+    this.harFoer = true;
+    const ned = Math.exp(-dt * 0.07);
+    this.sne[0] = Math.min(1, this.sne[0] * ned + kastet * dt * 0.035);
+    this.sne[1] = Math.min(1, this.sne[1] * ned + Math.max(0, kastet - 5) * dt * 0.012);
+  }
+  /** Tungerne i en landing. De er forskellige fra side til side, og en ski slår mest ud til sin egen side. De to første begynder straks, én til hver side, så viften altid har to vinger. */
+  #nyeTunger(i, side) {
+    const T = this.tunger[i];
+    for (let k = 0; k < TUNGER; k++) {
+      const o = k * 6,
+        fra = k < 2 ? 0 : R() * 0.12;
+      T[o] = (k === 1 || (k > 1 && R() < 0.36) ? -side : side) * (0.5 + 0.5 * R());
+      T[o + 1] = 0.18 + 0.4 * R();
+      T[o + 2] = 0.45 + 0.7 * R();
+      T[o + 3] = R() * 4;
+      T[o + 4] = fra;
+      T[o + 5] = fra + (k < 2 ? 0.06 : 0.03) + 0.09 * R();
+    }
+  }
+  /**
+   * En landing, ét billede ad gangen: benene bremser ham over 150 ms, og så længe presser skien sneen ud. Mængden følger det tryk, skien har netop nu.
+   * Sneen giver efter i flager, så den skyder ud i tunger, der begynder og slutter hver for sig: lave og hurtige til begge sider og bagud, korn, der er så små, at de flyder sammen,
+   * og nogle få klumper. Bagefter hænger der en blød sky over sporet. Alt regnes ud fra bakkens hældning, som skien ligger på. slag = trykket ud over hans egen vægt, kN.
+   */
+  #nedslag(S, F, i, slag, dt) {
+    const { korn, taage, foer } = this,
+      T = this.tunger[i],
+      t = this.siden[i],
+      e = (14 + i * 5) * 7,
+      [qx, qy, qz, qw] = [S[e + 17], S[e + 18], S[e + 19], S[e + 20]],
+      nx = 2 * (qx * qy - qz * qw),
+      ny = 1 - 2 * (qx * qx + qz * qz),
+      nz = 2 * (qy * qz + qx * qw),
+      vn = F[22] * nx + F[23] * ny + F[24] * nz,
+      // hans fart langs sneen (t) og retningen til siden (h)
+      tx = F[22] - vn * nx,
+      ty = F[23] - vn * ny,
+      tz = F[24] - vn * nz,
+      sp = Math.hypot(tx, ty, tz) + 0.1,
+      hx = (ty * nz - tz * ny) / sp,
+      hy = (tz * nx - tx * nz) / sp,
+      hz = (tx * ny - ty * nx) / sp,
+      hast = 0.45 + 0.55 * Math.min(1, sp / 14),
+      fart = (2.4 + 2.3 * Math.sqrt(slag)) * hast,
+      K = slag * hast * dt,
+      antal = (x) => Math.floor(x + R()),
+      klumper = antal(34 * K),
+      fine = antal(4800 * K * this.andel),
+      skyer = antal(330 * K),
+      haenger = antal(45 * K);
+    for (let c = 0; c < klumper + fine + skyer + haenger; c++) {
+      // en tunge, der er i gang lige nu
+      let o = 0;
+      for (let k = 0; k < 5; k++) {
+        o = Math.floor(R() * TUNGER) * 6;
+        if (t >= T[o + 4] && t < T[o + 5]) break;
+      }
+      const kraftig = T[o + 2],
+        u = R(), // hvornår i billedet
+        w = klem(T[o + 3] + (R() + R() - 1) * 0.7, 0, 3.99), // hvor på skien
+        j = Math.floor(w),
+        f = w - j,
+        a = e + j * 7,
+        fa = (i * 5 + j) * 3;
+      let x = S[a] + (S[a + 7] - S[a]) * f,
+        y = S[a + 1] + (S[a + 8] - S[a + 1]) * f,
+        z = S[a + 2] + (S[a + 9] - S[a + 2]) * f;
+      if (this.harFoer) {
+        x += (foer[fa] + (foer[fa + 3] - foer[fa]) * f - x) * u;
+        y += (foer[fa + 1] + (foer[fa + 4] - foer[fa + 1]) * f - y) * u;
+        z += (foer[fa + 2] + (foer[fa + 5] - foer[fa + 2]) * f - z) * u;
+      }
+      const slags = c < klumper ? 0 : c < klumper + fine ? 1 : c < klumper + fine + skyer ? 2 : 3,
+        // hvor langt ude i tungen: den er strakt ud fra skien til sin spids
+        ude = R() ** 0.7,
+        s = fart * kraftig * (slags === 0 ? 0.3 + 0.3 * R() : slags === 3 ? 0.12 + 0.2 * R() : 0.25 + 0.85 * ude),
+        ud = T[o] * s,
+        op = slags === 0 ? 0.7 + 1.0 * R() : slags === 3 ? 0.25 + 0.3 * R() : 0.2 + s * (0.1 + 0.34 * R() * R()),
+        med = (slags === 3 ? 0.4 : 1) * T[o + 1] * (0.75 + 0.5 * R()),
+        vx = tx * med + hx * ud + nx * op,
+        vy = ty * med + hy * ud + ny * op,
+        vz = tz * med + hz * ud + nz * op;
+      x += hx * Math.sign(ud) * 0.05;
+      z += hz * Math.sign(ud) * 0.05;
+      if (slags < 2)
+        korn.kast(
+          x,
+          y + 0.015,
+          z,
+          vx,
+          vy,
+          vz,
+          this.tid - u * dt,
+          slags ? 0.4 + 0.8 * R() : 0.5 + 0.3 * R(),
+          slags ? 0.001 : 0.005 + 0.005 * R(),
+          slags ? 0.55 : 0.8,
+          0.45 + 0.55 * ude,
+        );
+      else if (slags === 2)
+        taage.ny(
+          x,
+          y + 0.05,
+          z,
+          vx,
+          vy,
+          vz,
+          0.3 + 0.5 * R() * R() + 0.2 * kraftig,
+          0.045 + 0.05 * R(),
+          0.18 + 0.24 * R() + 0.05 * slag,
+          (6 + 2.4 * slag) * (0.5 + R()) * (0.5 + 0.6 * kraftig),
+          vx * 0.022,
+          vy * 0.022,
+          vz * 0.022,
+          3,
+          -0.3,
+          u * dt,
+          0,
+          0.12,
+        );
+      else
+        taage.ny(
+          x,
+          y + 0.1,
+          z,
+          vx,
+          vy,
+          vz,
+          0.7 + 0.7 * R(),
+          0.12 + 0.08 * R(),
+          0.4 + 0.3 * R(),
+          1 + 0.9 * R(),
+          tx * 0.028,
+          ty * 0.028,
+          tz * 0.028,
+          2.2,
+          -0.08,
+          u * dt,
+          0,
+          0.12,
+        );
+    }
+    this.landet = Math.max(this.landet, Math.min(1, slag));
+    this.sne[0] = Math.min(1, this.sne[0] + 0.8 * K);
+    this.sne[1] = Math.min(1, this.sne[1] + 0.27 * K);
+  }
+  step(dt, hoejde, wx = 0, wz = 0) {
+    if (dt <= 0) return;
+    this.tid += dt;
+    this.landet *= Math.exp(-dt * 2.2);
+    const klar = Math.min(1, this.landet * 2.4); // helt klart i 0,4 sekund: så længe kører kameraet igennem skyen
+    this.taage.mPaa.uniforms.uKlar.value = 0.5 + 0.46 * klar;
+    SKARPT_U.uKlar.value = 0.6 + 0.38 * klar;
+    FRI_U.uBred.value.set(0.55 - 0.29 * klar, 1.15 - 0.55 * klar, klar);
+    // Lige i nedslaget står sneen op om støvlerne, og så kommer skiene frem igen
+    const siden = Math.min(this.siden[0], this.siden[1]);
+    SKARPT_U.uFod.value.z = siden > 0.4 ? 1 : 0.4 + 0.5 * klem((siden - 0.06) / 0.1, 0, 1);
+    this.korn.u.uVind.value.set(wx, 0, wz);
+    this.taage.trin(dt, hoejde, wx, wz);
+  }
+  #fri(camera) {
+    FRI_U.uRyt.value.copy(this.midt);
+    FRI_U.uFri.value = this.midt.distanceTo(camera.position);
+    const fod = _v.copy(this.fod).project(camera).y,
+      knae = fod + (_v.copy(this.midt).project(camera).y - fod) * 0.6;
+    SKARPT_U.uFod.value.setX(fod).setY(Math.max(knae, fod + 1e-3));
+  }
+  /** Røgen i halv størrelse. Kaldes, før der lægges noget oven på scenen (post.js). */
+  forud(r, camera, lag, dybde, aux) {
+    const auto = r.autoClear;
+    r.autoClear = false;
+    this.#fri(camera);
+    this.taage.forud(r, camera, lag, dybde, aux);
+    r.autoClear = auto;
+  }
+  /** Og røgen oven på scenen, før udjævningen over tid. */
+  tegn(r, lag) {
+    const auto = r.autoClear;
+    r.autoClear = false;
+    this.taage.tegn(r, lag);
+    r.autoClear = auto;
+  }
+  /**
+   * Korn, krystaller og fnug, oven på det udjævnede billede (post.js). j = så langt scenens billede er forskudt, kamV = kameraets fart.
+   */
+  skarpt(r, camera, til, dybde, aux, j, kamV) {
+    const u = SKARPT_U,
+      auto = r.autoClear;
+    this.korn.send(this.tid);
+    this.#fri(camera);
+    // I det første billede er det hele med, så intet skal oversættes midt i en tur
+    const nye = this.varm ? [] : this.skarp.children.filter((m) => !m.visible);
+    this.varm = true;
+    for (const m of nye) m.visible = true;
+    if (!this.skarp.children.some((m) => m.visible)) return;
+    u.tD.value = dybde;
+    u.tA.value = aux;
+    u.uD.value.set(dybde.image.width, dybde.image.height);
+    u.uJ.value.copy(j);
+    u.uNF.value.set(camera.near, camera.far);
+    u.uPx.value = til.height / 2;
+    u.uKV.value.copy(kamV);
+    r.autoClear = false;
+    r.setRenderTarget(til);
+    r.render(this.skarp, camera);
+    for (const m of nye) m.visible = false;
+    r.autoClear = auto;
   }
 }
 
-/** Dalende sne og iskrystaller omkring kameraet. */
+/** Dalende sne omkring kameraet. Fnuggene er små skiver, der tumler, så de skifter form og lys, og i fart bliver de til streger. */
 export class Snowfall {
-  constructor(scene, n = 5200) {
+  constructor(scene, n = 42000) {
     const g = new InstancedBufferGeometry(),
       s = new Float32Array(n * 4);
     for (let i = 0; i < n * 4; i++) s[i] = Math.random();
@@ -287,35 +496,42 @@ export class Snowfall {
     g.setIndex([0, 1, 2, 0, 2, 3]);
     g.setAttribute('s', new InstancedBufferAttribute(s, 4));
     g.instanceCount = n;
-    this.n = n;
     this.u = {
-      uT: { value: 0 },
-      uP: { value: new Vector3() },
+      ...SNELYS_U,
+      ...SKARPT_U,
       uW: { value: new Vector3() },
-      uK: { value: 0.2 },
-      uC: { value: new Vector3(1, 1, 1) },
+      uP: { value: new Vector3() },
+      uC: { value: new Vector3() },
     };
-    const m = new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: this.u,
-      vertexShader: `attribute vec4 s; uniform float uT, uK; uniform vec3 uP, uW; varying vec2 q; varying float al;
-        void main(){ q = position.xy; vec3 B = vec3(26., 15., 26.); vec3 w = vec3(uW.x, 0., uW.z) * uT + vec3(sin(uT * .7 + s.w * 40.) * .5, -uT * (0.5 + s.w * 0.9), cos(uT * .6 + s.w * 30.) * .5);
-          vec3 p = mod(s.xyz * B + w - uP, B) - B * .5 + uP; vec4 c = viewMatrix * vec4(p, 1.); float d = -c.z; al = step(s.w, uK) * smoothstep(.4, 1.6, d) * smoothstep(13., 8., d);
-          c.xy += position.xy * (0.007 + 0.017 * fract(s.w * 17.)); gl_Position = al > 0. ? projectionMatrix * c : vec4(0., 0., 2., 1.); }`,
-      fragmentShader:
-        'layout(location = 1) out highp vec4 gAux; varying vec2 q; varying float al; uniform vec3 uC; void main(){ float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(uC, al * (1. - r) * .85); gAux = vec4(0.); }', // et fnug lader hjælpebilledet stå: stoffet under det gemmer sin bevægelse dér
-    });
-    this.mesh = new Mesh(g, m);
+    this.mesh = new Mesh(
+      g,
+      new ShaderMaterial({
+        ...SKARPT,
+        uniforms: this.u,
+        vertexShader: `attribute vec4 s; uniform float uT, uPx; uniform vec3 uP, uW, uKV; varying vec2 q; varying vec3 ko; varying float al;
+${SNELYS_GLSL}
+${SKJULT}
+void main(){
+  q = position.xy; gl_Position = vec4(0.0, 0.0, 2.0, 1.0); al = 0.0; float f = fract(s.w * 17.0), g = fract(s.w * 71.3), st = (0.0030 + 0.0090 * f * f * f * f) * (s.w < 0.6 ? 1.0 : 2.6);
+  // to lag: de nærmeste fnug ses hver for sig, og resten er et slør af prikker længere ude
+  vec3 B = s.w < 0.6 ? vec3(13.0, 9.0, 13.0) : vec3(44.0, 22.0, 44.0); vec3 v = vec3(uW.x, -(0.7 + 0.8 * g), uW.z), w = v * uT + 0.35 * vec3(sin(uT * (0.7 + g) + s.w * 40.0), 0.0, cos(uT * (0.6 + f) + s.w * 30.0));
+  vec3 P = mod(s.xyz * B + w - uP, B) - B * 0.5 + uP; vec4 c = viewMatrix * vec4(P, 1.0); float z = -c.z; if (z < 0.35) return; vec4 G = projectionMatrix * c; if (skjult(G, z, 0.0)) return;
+  float m = projectionMatrix[1][1] * uPx / z, rp = st * m, hw = clamp(rp, 0.6, uPx * 0.018), tum = uT * (1.5 + 3.0 * g) + s.w * 90.0; vec3 vv = mat3(viewMatrix) * (v - uKV); vec2 d = (vv.xy + c.xy * vv.z / z) * m; float L = length(d), hl = hw + min(L * 0.0016, 18.0); d = L > 1.0 ? d / L : vec2(0.0, 1.0);
+  al = min(1.0, 1.5 * rp * rp / (hw * hw)) * hw / hl * smoothstep(0.35, 1.0, z) * min(1.0, 0.35 + z * 0.3) * smoothstep(0.5, 0.35, z / B.x) * (0.45 + 0.55 * abs(sin(tum)));
+  c.xy += (d * position.y * hl + vec2(d.y, -d.x) * position.x * hw * (L * 0.0016 > hw ? 1.0 : 0.55 + 0.45 * abs(cos(tum)))) / m; gl_Position = projectionMatrix * c;
+  vec3 di = normalize(P - cameraPosition); ko = uE * (0.20 + 0.10 * sin(tum) + fremad(dot(di, uSun)) * uSpids) + uHim * 1.7 + uBund * 0.3; if (uLampN > 0) { vec2 b = lampelys(P, di); ko += vec3(1.0, 0.94, 0.84) * (b.x * 0.2 + b.y); }
+}`,
+        fragmentShader:
+          'varying vec2 q; varying vec3 ko; varying float al; void main(){ float r = dot(q, q), a = smoothstep(1.0, 0.25, r) * al; if (a < 0.004) discard; gl_FragColor = vec4(ko * a, a); }',
+      }),
+    );
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 6;
-    scene.add(this.mesh);
   }
   update(t, cam, wind, amount) {
-    this.u.uT.value = t;
     this.u.uP.value.copy(cam);
     this.u.uW.value.set(wind[0], 0, wind[2]);
-    this.u.uK.value = amount;
-    this.mesh.visible = amount > 0;
+    this.mesh.visible = amount > 0.5;
+    SKARPT_U.uT.value = t;
   }
 }
+const _v = new Vector3();

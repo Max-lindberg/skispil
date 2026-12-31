@@ -61,6 +61,7 @@ float grov(vec2 u){ // det grove net, udjævnet så knækkene ikke kan ses
 // Riller på tværs af retningen d. Giver højden (-1 til 1) og dens hældning
 vec3 riller(vec2 p, vec2 d){ vec2 i = floor(p), f = fract(p); vec3 s = vec3(0.0); float w = 0.0;
   for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { vec2 o = vec2(x, y), q = f - o + (h22(i + o) - 0.5) * 0.9; float k = exp(-dot(q, q) * 2.1), a = dot(q, d) * 6.2831853; s += k * vec3(cos(a), -sin(a) * d * 6.2831853); w += k; } return s / w; }
+float gDal = 0.0; // de store kløfter for sig: dér løber lavinerne, og dér står ingen skov
 // x = højde, yz = hældning, w = hvor dybt nede i en kløft (-1) eller oppe på en ryg (1)
 vec4 fjeld(vec2 u, int n){
   vec2 p = fraPolar(u); float R = length(p - vec2(0.0, uCz)), e = max(2.0, R * 0.012), h = grov(u); vec2 g = vec2(grov(polar(p + vec2(e, 0.0))) - grov(polar(p - vec2(e, 0.0))), grov(polar(p + vec2(0.0, e))) - grov(polar(p - vec2(0.0, e)))) / (2.0 * e);
@@ -70,8 +71,11 @@ vec4 fjeld(vec2 u, int n){
   for (int i = 0; i < n; i++) {
     float l = length(g); vec2 d = vec2(-g.y, g.x) / max(l, 1e-3); vec3 r = riller(q * fr, d);
     float st = smoothstep(0.10, 0.85, l) * a0 * amp, v = r.x; // spidse rygge og runde bunde
-    float f = i < 3 ? 0.55 + 0.45 * v : 1.0; h += st * (v * f - 0.12); g += st * r.yz * fr * (i < 3 ? 0.55 + 0.9 * v : 1.0); kav += v * (i < 2 ? 0.42 : 0.16); amp *= 0.47; fr *= 2.07;
+    float f = i < 3 ? 0.55 + 0.45 * v : 1.0; h += st * (v * f - 0.12); g += st * r.yz * fr * (i < 3 ? 0.55 + 0.9 * v : 1.0); kav += v * (i < 2 ? 0.42 : 0.16); if (i < 2) gDal += v * 0.5; amp *= 0.47; fr *= 2.07;
   }
+  // Kalk ligger i lag: stejle bånd med hylder imellem. Lagene hælder, bugter sig og er ikke lige tykke. Kløfterne skærer tværs igennem dem, og nogle vægge er i ét stykke
+  float klippe = smoothstep(0.55, 1.05, length(g)) * ind * smoothstep(-0.34, 0.06, kav), b1 = fb(p * 0.0009 + 21.0), lag = h + dot(p, vec2(0.16, -0.09)) + (b1 - 0.5) * 190.0; lag += (vn(vec2(lag * 0.0125, b1 * 5.0)) - 0.5) * 74.0;
+  if (klippe > 0.0) for (int i = 0; i < 2; i++) { float T = i == 0 ? 104.0 : 37.0, a = klippe * (i == 0 ? 0.88 * smoothstep(0.30, 0.62, vn(p * 0.0046)) : 0.66 * smoothstep(0.42, 0.74, vn(p * 0.0098 + 9.0))), t = lag / T * 6.2831853; h -= T * a * sin(t) * 0.1591549; g *= 1.0 - a * cos(t); }
   float m = 10.0; for (int i = 0; i < 2; i++) { float f = 1.0 / m, k = m * 0.055 * ind * (0.3 + a0); vec2 c = p * f + 3.0; float v0 = vn(c); h += (v0 - 0.5) * k; g += vec2(vn(c + vec2(0.1, 0.0)) - v0, vn(c + vec2(0.0, 0.1)) - v0) * 10.0 * f * k; m *= 0.37; }
   return vec4(h, g, kav);
 }`;
@@ -79,12 +83,16 @@ vec4 fjeld(vec2 u, int n){
 const M_HOEJDE = `void main(){ float h = clamp((fjeld(uv, 5).x + ${BUND}.0) / ${SPAND}.0, 0.0, 0.99999) * 256.0; vec3 b; b.x = floor(h); h = fract(h) * 256.0; b.y = floor(h); b.z = floor(fract(h) * 256.0); ud = vec4(b / 255.0, 1.0); }`;
 const M_FLADE = `void main(){
   vec4 f = fjeld(uv, 8); vec2 p = fraPolar(uv); vec3 N = normalize(vec3(-f.y, 1.0, -f.z)); float R = length(p - vec2(0.0, uCz));
-  float a = fb(p * 0.0031), b = fb(vec2(dot(p, vec2(0.7, 0.71)) * 0.011, f.x * 0.045) + a * 2.0), c = fb(p * 0.05);
-  // Sneen bliver liggende i kløfterne og blæser af ryggene. Lagene i klippen giver smalle hylder med sne
-  float hylde = smoothstep(0.55, 0.9, abs(fract(f.x * 0.045 + a * 2.6 + b * 0.8) - 0.5) * 2.0), st = N.y - f.w * 0.075 + (a - 0.5) * 0.20 + (b - 0.5) * 0.24 + (c - 0.5) * 0.16 + hylde * 0.10;
-  float sne = smoothstep(0.60, 0.70, st);
-  // skoven når et stykke op ad siderne og bliver tyndere mod trægrænsen
-  float hoej = f.x + (a - 0.5) * 230.0 + (fb(p * 0.0011 + 5.0) - 0.5) * 160.0, skov = smoothstep(165.0, -10.0, hoej) * smoothstep(0.60, 0.80, N.y) * smoothstep(0.30, 0.62, a * 0.62 + c * 0.38 + smoothstep(60.0, -160.0, hoej) * 0.30);
+  float a = fb(p * 0.0031), b = fb(p * 0.0075 + 9.0), c = fb(p * 0.05);
+  // Vinden kommer fra vest: den blæser kammens ene side ned til klippen og bygger en hængende drive på den anden
+  const vec2 V = vec2(0.80, 0.60); float d = 9.0 + R * 0.010, h0 = fjeldhoejde(uv), ned = (h0 - fjeldhoejde(polar(p + V * d))) / d, op = (h0 - fjeldhoejde(polar(p - V * d))) / d;
+  float kam = smoothstep(0.55, 1.35, ned + op), lae = kam * smoothstep(0.15, 0.75, ned), luv = kam * smoothstep(0.15, 0.75, op);
+  // Sneen bliver liggende i kløfterne, også hvor de er stejle, på hylderne og nedenfor væggene, og ryggene er blæst rene
+  float st = N.y - f.w * 0.19 + (a - 0.5) * 0.16 + (c - 0.5) * 0.13, sne = smoothstep(0.595, 0.665, st);
+  sne = max(sne, lae * 0.96) * (1.0 - 0.8 * luv * smoothstep(0.35, 0.6, c)); N = normalize(N + vec3(V.x, 0.0, V.y) * lae * 0.8);
+  // Skoven når længst op på ryggene mellem kløfterne og bliver tyndere mod trægrænsen. Lavinerne holder deres spor åbne langt ned, og der er lysninger
+  float hoej = f.x + (a - 0.5) * 230.0 + (fb(p * 0.0011 + 5.0) - 0.5) * 160.0 - gDal * 75.0 - 150.0 * smoothstep(2200.0, 4200.0, R), spor = smoothstep(-0.10, -0.34, gDal) * smoothstep(-210.0, -40.0, hoej) * smoothstep(0.955, 0.90, N.y);
+  float skov = smoothstep(175.0, -20.0, hoej) * smoothstep(0.58, 0.76, N.y) * smoothstep(0.31, 0.55, a * 0.42 + b * 0.36 + c * 0.22 + smoothstep(70.0, -170.0, hoej) * 0.24) * (1.0 - spor);
   ud = vec4(N.xz * 0.5 + 0.5, sne, skov); }`;
 const M_SOL = `
 void main(){
@@ -149,7 +157,7 @@ export class Fjeld {
         blending: NoBlending,
       });
     this.mH = pas(FORM + M_HOEJDE, this.u);
-    this.mF = pas(FORM + M_FLADE, this.u);
+    this.mF = pas(FORM + HOEJDE + M_FLADE, this.u);
     this.mS = pas(HOEJDE + SKYFORM + M_SOL, { ...this.u, ...himmel.uS });
     this.cam = new Camera();
     this.s = new Scene();
@@ -255,18 +263,25 @@ export class Fjeld {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          vec4 fl = texture2D(uFjF, vPol); float afst = length(cameraPosition - vW), taet = smoothstep(900.0, 150.0, afst);
+          vec4 fl = texture2D(uFjF, vPol); float afst = length(cameraPosition - vW), taet = smoothstep(2600.0, 300.0, afst), st = skStoej(gl_FragCoord.xy + 9.0 + 23.0 * uSkDyb.w);
           vec2 fn = fl.rg * 2.0 - 1.0; gFN = vec3(fn.x, sqrt(max(1.0 - dot(fn, fn), 0.01)), fn.y);
-          vec4 n1 = texture2D(uFjN, vW.xz * 0.0117), n2 = texture2D(uFjN, vec2(dot(vW.xz, vec2(0.7, 0.71)) * 0.013, vW.y * 0.029)), n3 = texture2D(uFjN, vec2(dot(vW.xz, vec2(0.7, -0.71)), vW.y * 1.7) * 0.085);
-          float sne = smoothstep(0.30, 0.70, fl.b + (n2.b - 0.5) * 0.35 + (n3.b - 0.5) * 0.45 * taet);
-          vec3 sten = mix(vec3(0.050, 0.050, 0.056), vec3(0.200, 0.188, 0.178), clamp(n2.b * 1.1 + (n3.b - 0.5) * 0.9, 0.0, 1.0)); sten = mix(sten, vec3(0.55, 0.58, 0.62), smoothstep(0.55, 0.85, n1.b + (n3.a - 0.5) * 0.5) * 0.30);
-          vec3 alb = mix(sten, vec3(0.90, 0.915, 0.935) * (0.96 + 0.08 * n1.b), sne);
-          // Skov, der er for langt væk til at tegne hvert træ: mørke kroner med sne på, og mørk skygge imellem
-          float kr = afst < 2600.0 ? mix(0.5, smoothstep(0.30, 0.72, texture2D(uFjN, vW.xz * 0.055).b), smoothstep(2600.0, 900.0, afst)) : 0.5, sk = smoothstep(0.18, 0.62, fl.a + (n1.b - 0.5) * 0.5);
-          alb = mix(alb, mix(vec3(0.030, 0.045, 0.045), vec3(0.24, 0.28, 0.31), kr), sk * 0.88);
-          gFN = normalize(gFN + vec3((n1.r - 0.5), 0.0, (n1.g - 0.5)) * 0.35 * taet + vec3(n3.r - 0.5, 0.0, n3.g - 0.5) * (1.0 - sne) * 0.7 * taet);
-          gFN = normalize(mix(gFN, vec3(0.0, 1.0, 0.0), sk * 0.35));
-          diffuseColor.rgb = alb; gSol = texture2D(uFjS, vPol).r;`,
+          // Klippens tegning lægges på fra den side, væggen vender: enten langs x eller langs z. Udjævningen over tid blander de to
+          vec3 gx = dFdx(vW), gy = dFdy(vW); bool ax = st < fn.x * fn.x / max(dot(fn, fn), 1e-4); vec2 v = vec2(ax ? vW.z : vW.x, vW.y), vx = vec2(ax ? gx.z : gx.x, gx.y), vy = vec2(ax ? gy.z : gy.x, gy.y); v.y += v.x * 0.09;
+          vec4 n1 = texture2D(uFjN, vW.xz * 0.0117), lag = vec4(0.5), rev = vec4(0.5); // ren sne og skov har ingen klippe at tegne
+          // Nogle vægge er delt i lag og andre af revner, og ingen af dem er snorlige. Med begge dele overalt lignede klippen et vævet tæppe
+          if (fl.b < 0.97) { const vec2 A = vec2(0.0042, 0.046), B = vec2(0.034, 0.0058); vec4 n0 = texture2D(uFjN, vW.xz * 0.0027 + 0.31); v += (n0.rg - 0.5) * vec2(70.0, 44.0); lag = textureGrad(uFjN, v * A, vx * A, vy * A); rev = textureGrad(uFjN, v * B + 0.37, vx * B, vy * B);
+            lag = mix(vec4(0.5), lag, 0.30 + 0.85 * smoothstep(0.40, 0.56, n0.b)); rev = mix(vec4(0.5), rev, 1.10 - 0.85 * smoothstep(0.42, 0.60, n0.b)); }
+          float sne = smoothstep(0.32, 0.68, fl.b + (lag.b - 0.5) * 0.55 * taet + (rev.b - 0.5) * 0.35 * taet + (n1.b - 0.5) * 0.2);
+          // Kalk: varmt grå med mørke, våde striber ned langs revnerne
+          vec3 sten = mix(vec3(0.070, 0.066, 0.064), vec3(0.330, 0.305, 0.270), clamp(0.5 + (lag.b - 0.5) * 1.15 + (rev.b - 0.5) * 0.95 + (n1.b - 0.5) * 0.4, 0.0, 1.0)); sten *= mix(1.0, 0.55, smoothstep(0.58, 0.72, rev.b) * smoothstep(0.45, 0.65, n1.b)); sten = mix(sten, sten * vec3(1.09, 1.0, 0.87), smoothstep(0.5, 0.75, n1.b));
+          sten *= mix(1.0, 0.62, smoothstep(1800.0, 5000.0, afst)); // i det fjerne er det kun de store, mørke vægge, man kan skelne
+          vec3 alb = mix(sten, vec3(0.90, 0.915, 0.935) * (0.95 + 0.08 * n1.b), sne);
+          // Tæt på står træerne der selv, og jorden imellem dem er sne i skygge. Er de for langt væk til at blive tegnet, får fladen skovens egen farve
+          float kr = afst < 2600.0 ? mix(0.5, smoothstep(0.30, 0.72, texture2D(uFjN, vW.xz * 0.055).b), smoothstep(2600.0, 900.0, afst)) : 0.5, sk = smoothstep(0.12, 0.55, fl.a + (n1.b - 0.5) * 0.4), fj = smoothstep(600.0, 1900.0, afst);
+          alb = mix(alb * (1.0 - 0.38 * sk * (1.0 - fj)), mix(vec3(0.014, 0.022, 0.020), vec3(0.150, 0.170, 0.190), kr), sk * fj * 0.92);
+          gFN = normalize(gFN + vec3(n1.r - 0.5, 0.0, n1.g - 0.5) * 0.3 * taet * sne + (vec3(ax ? 0.0 : rev.r - 0.5, 0.0, ax ? rev.r - 0.5 : 0.0) * 1.1 + vec3(0.0, lag.g - 0.5, 0.0) * 1.2) * (1.0 - sne) * taet);
+          gFN = normalize(mix(gFN, vec3(0.0, 1.0, 0.0), sk * fj * 0.35));
+          diffuseColor.rgb = alb; gSol = texture2D(uFjS, vPol).r * (1.0 - 0.72 * sk * (1.0 - fj));`,
         )
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gFN, 0.0)).xyz);');
     };

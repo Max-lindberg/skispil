@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { clamp, lerp, smooth } from '../core/math.js';
+import { clamp, lerp } from '../core/math.js';
 
 const V = (x, y, z) => new Vector3(x, y, z),
   UP = V(0, 1, 0);
@@ -9,6 +9,7 @@ export const VIEWS = {
   close: 'Close-up',
   side: 'From the side',
   low: 'Low',
+  front: 'From the front',
   head: 'Helmet cam',
   krop: 'Body cam',
 };
@@ -53,6 +54,7 @@ export class FollowCam {
   }
   reset() {
     this.fresh = true;
+    this.op?.nulstil();
     const B = (w) => new Blød(w);
     Object.assign(this, {
       yaw: B(4.2),
@@ -69,14 +71,17 @@ export class FollowCam {
       luft: B(2.6),
       greb: B(2.4),
       hoej: B(5),
-      but: B(2.4),
-      frit: B(4),
+      slag: B(16),
+      dirX: B(30),
+      dirY: B(30),
     });
   }
   /** c = krop, v = fart, S = kroppene, height(x,z) = synlig sne, air = tid i luften, grab = holder han fast? */
   update(dt, c, v, S, height, air, zoom = 1, grab = 0) {
+    if (this.op?.film(this, dt, c, v, S, height, air, zoom, grab)) return; // en filmer på ski (operatoer.js) har de udsnit, der er filmet af nogen. «Behind the rider» og «Close-up» bliver her: lige bagved
     const sp = Math.hypot(v.x, v.z),
-      ny = this.fresh;
+      ny = this.fresh,
+      { view } = this;
     if (ny) {
       this.p.copy(c);
       this.vs.copy(v);
@@ -102,46 +107,41 @@ export class FollowCam {
       right = _c.crossVectors(d, UP).normalize(),
       over = Math.max(0, c.y - height(c.x, c.z) - 1.0),
       hi = this.luft.til(air > 0.12 ? Math.min(1.9, air * 0.9) : 0, dt),
-      g1 = this.greb.til(grab ? 1 : 0, dt),
-      // I en butter og et press er den ene ende af skien oppe. Så glider han ud til siden og ned, for lige bagfra kan man ikke se skiene bøje.
-      ende = (j) => S[j * 7 + 1] - height(S[j * 7], S[j * 7 + 2]),
-      but = this.but.til(S && !air ? smooth(0.08, 0.2, Math.abs(ende(18) - ende(14))) : 0, dt, 3.4);
-    if (ny || but < 0.03) this.ved = c.x > 0 ? -1 : 1; // ind mod midten af bakken, og samme side i hele butteren
-    // Op ad et hop skal man kunne se kanten og landingen. Dér glider han kun lidt ud.
-    const hop = height.base
-        ? Math.max(
-            ...[1, 4, 8, 12].map(
-              (q) => height(P.x + d.x * q, P.z + d.z * q) - height.base(P.x + d.x * q, P.z + d.z * q),
-            ),
-          )
-        : 0,
-      frit = this.frit.til(lerp(1, 0.72, smooth(0.4, 1, hop)), dt);
+      g1 = this.greb.til(grab ? 1 : 0, dt);
     let dist = 3.55,
       up = 1.0,
       side = 0,
       ahead = 2.3,
       lookUp = 0.1,
       fov = 53 + Math.min(12, sp * 0.45);
-    if (this.view === 'close') {
+    if (view === 'close') {
       dist = 2.9;
       up = 0.6;
       ahead = 1.1;
       lookUp = 0.05;
       fov -= 4;
-    } else if (this.view === 'side') {
+    } else if (view === 'side') {
       dist = 1.0;
       side = 5.4;
       up = 0.6;
       ahead = 0.6;
       fov = 50;
-    } else if (this.view === 'low') {
+    } else if (view === 'low') {
       dist = 3.7;
       up = 0.02;
       side = 0.9;
       ahead = 1.4;
       lookUp = 0.35;
       fov += 9;
-    } else if (this.view === 'film') {
+    } else if (view === 'front') {
+      // en filmer, der kører baglæns foran ham og ser op ad bjerget: her kan man se det, der kommer bag ham
+      dist = -5.4;
+      side = 1.7;
+      up = 0;
+      ahead = -1.5;
+      lookUp = 0.75;
+      fov = 66;
+    } else if (view === 'film') {
       // en ven på ski lige bagved, lavt og tæt på. I luften bliver han nede på sneen og filmer opad.
       dist = 2.5;
       side = 1.5;
@@ -154,15 +154,11 @@ export class FollowCam {
     dist *= zoom;
     side *= zoom;
     up *= up > 0 ? lerp(1, zoom, 0.7) : 1;
-    const film = this.view === 'film',
-      ud = this.view === 'follow' || this.view === 'close' ? but * frit : 0, // de andre kameraer står allerede, hvor man har valgt
-      om = 0.85 * ud * this.ved;
-    ahead *= 1 - 0.8 * ud;
-    lookUp -= 0.22 * ud;
+    const film = view === 'film' || view === 'front';
     _o.copy(d)
-      .multiplyScalar(-(dist + 0.2 * hi) * Math.cos(om))
-      .addScaledVector(UP, up * (1 - 0.6 * ud) + (film ? 0 : hi * 0.22))
-      .addScaledVector(right, side + dist * Math.sin(om));
+      .multiplyScalar(-(dist + 0.2 * hi))
+      .addScaledVector(UP, up + (film ? 0 : hi * 0.22))
+      .addScaledVector(right, side);
     this.pos.set(P.x + this.ox.til(_o.x, dt), P.y + this.oy.til(_o.y, dt), P.z + this.oz.til(_o.z, dt));
     if (film) {
       // Filmeren står selv på ski: højden følger sneen under ham, udjævnet i forhold til bakkens egen hældning, så hop og kanter ikke giver ryk.
@@ -176,7 +172,7 @@ export class FollowCam {
     } else {
       const g =
         Math.max(height(this.pos.x, this.pos.z), height(this.pos.x + d.x * 1.2, this.pos.z + d.z * 1.2)) +
-        (this.view === 'low' ? 0.42 : 0.75);
+        (view === 'low' ? 0.42 : 0.75);
       this.pos.y = Math.max(
         this.pos.y + this.lift.til(Math.max(0, g - this.pos.y), dt, g - this.pos.y > (this.lift.x ?? 0) ? 10 : 3.2),
         g - 0.22,
@@ -188,9 +184,9 @@ export class FollowCam {
     const f = this.fv.til(fov, dt),
       rul = this.rul.til(air ? 0 : clamp(-this.yaw.v * sp * 0.0075, -0.085, 0.085), dt);
     this.st += dt;
-    if ((this.view === 'head' || this.view === 'krop') && S) {
+    if ((view === 'head' || view === 'krop') && S) {
       // Kameraet sidder på kroppen: på hjelmen, eller på brystet, hvor hænder, knæ og skispidser er med i billedet
-      const krop = this.view === 'krop',
+      const krop = view === 'krop',
         e = krop ? 14 : 21,
         t = this.st;
       _q.set(S[e + 3], S[e + 4], S[e + 5], S[e + 6]);
@@ -211,26 +207,28 @@ export class FollowCam {
       this.cam.fov = krop ? 88 : 92;
     } else {
       const t = this.st,
-        hd = film ? 1 : 0.22; // lidt hånd på kameraet
+        rolig = this.op?.rolig, // «Steady camera»: hverken hånd eller rystelser
+        hd = rolig ? 0 : film ? 1 : 0.22, // lidt hånd på kameraet
+        midt = view === 'front' ? 0.25 : 0.6;
       _l.set(P.x + this.lx.til(_l.x, dt), P.y + this.ly.til(_l.y, dt), P.z + this.lz.til(_l.z, dt));
       if (film) {
         // fiskeøjet holder rytteren i midten, men uden at ryste med hans krop
         if (ny) this.cs.copy(c);
         else this.cs.addScaledVector(v, dt).lerp(c, 1 - Math.exp(-9 * dt));
-        _l.lerp(_b.set(this.cs.x, this.cs.y + 0.1, this.cs.z), 0.6);
+        _l.lerp(_b.set(this.cs.x, this.cs.y + 0.1, this.cs.z), midt);
       }
       this.cam.position
         .copy(this.pos)
         .addScaledVector(right, (Math.sin(t * 1.9) * 0.6 + Math.sin(t * 3.7 + 1) * 0.4) * 0.018 * hd)
         .addScaledVector(UP, (Math.sin(t * 2.3 + 2) * 0.6 + Math.sin(t * 5.1) * 0.25) * 0.018 * hd);
-      if (this.shake > 0.001) {
-        this.cam.position
-          .addScaledVector(right, Math.sin(t * 47) * this.shake * 0.03)
-          .addScaledVector(UP, Math.sin(t * 61 + 1) * this.shake * 0.045);
-        this.shake *= Math.exp(-6 * dt);
-      }
+      // Et slag i landingen: kameraet har masse, så det dykker blødt og dirrer lidt. Rystes selve pladsen, kan man ikke se, hvor man kører hen
+      const ry = rolig ? 0 : this.shake;
+      this.cam.position.y += this.slag.til(-0.07 * ry, dt);
+      this.shake *= Math.exp(-6 * dt);
       this.cam.up.copy(UP);
       this.cam.lookAt(_l);
+      this.cam.rotateX(this.dirX.til(0.011 * ry * (Math.sin(t * 47) * 0.6 + Math.sin(t * 31 + 1) * 0.5), dt));
+      this.cam.rotateY(this.dirY.til(0.009 * ry * (Math.sin(t * 39 + 2) * 0.6 + Math.sin(t * 26) * 0.5), dt));
       this.cam.rotateZ(rul + Math.sin(t * 1.3 + 0.5) * 0.006 * hd);
       this.cam.fov = f;
     }

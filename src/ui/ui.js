@@ -125,6 +125,12 @@ export class UI {
     clearTimeout(this.tt);
     this.tt = setTimeout(() => this.toastEl.classList.remove('on'), ms);
   }
+  /** Sætter et navn på et trick op én gang bag startbilledet. Første gang tager det 30 ms, og de faldt ellers midt i den første landing. */
+  varm() {
+    this.call.replaceChildren(h('h2', null, 'Cork 720 safety'), h('p', null, [h('em', null, '0'), ' s of air']));
+    void this.call.offsetWidth;
+    this.call.replaceChildren();
+  }
   big(t, sub, cls = '') {
     this.call.className = `call ${cls}${t.length > 26 ? ' lang' : ''}`;
     this.callT = performance.now();
@@ -409,6 +415,15 @@ export class UI {
         VIEWS,
         () => g.cam.view,
         (v) => (g.cam.view = v),
+      ),
+      h(
+        'div.row',
+        null,
+        toggle(
+          'Steady camera',
+          () => g.cam.op.rolig,
+          (v) => ((g.cam.op.rolig = v), this.store.save()),
+        ),
       ),
     ];
   }
@@ -946,6 +961,7 @@ export class UI {
         ...r('Grab with your left or right hand', 'Hold a mitten in the air'),
         ...r('Jump straight up', 'Hold POP, let go at the lip'),
         ...r('Butters and presses: weight on the noses or the tails', 'Left thumb up or down'),
+        ...r('Pop off the nose or tail', 'Load it up, then lift your left thumb'),
         ...r('In the air: tuck for flips', 'Left thumb down, right thumb up'),
         ...r('In the air: stretch for spins', 'Left thumb up, right thumb down'),
         ...r('Brake', 'Hold BRAKE'),
@@ -1025,6 +1041,11 @@ export class UI {
           'Spin on the nose or tail in a butter',
           ['R stick: wind up and throw', 'L stick to the side'],
           ['Arrow keys', 'A', 'D'],
+        ),
+        ...r(
+          'Pop off the nose or tail. Let go as you throw to spin off it',
+          ['L stick: load it up, let it snap back'],
+          ['Let go of W', 'S'],
         ),
         ...r('Upper body: wind up and throw', ['R stick'], ['Arrow keys']),
         ...r(
@@ -1130,6 +1151,15 @@ export class UI {
         () => this.store.data.vol ?? 0.8,
         (v) => ((this.store.data.vol = v), g.tell('volume', v), this.store.save()),
         { min: 0, max: 1, step: 0.05, fmt: (v) => `${nf(v * 100)} %` },
+      ),
+      h(
+        'div.row',
+        null,
+        toggle(
+          'Clothes flapping in the wind',
+          () => !!this.store.data.blafrer,
+          (v) => ((this.store.data.blafrer = v), g.tell('blafrer', v), this.store.save()),
+        ),
       ),
       h('h3', null, 'Look'),
       choice(

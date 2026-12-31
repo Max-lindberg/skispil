@@ -13,7 +13,7 @@ const dir = dirname(fileURLToPath(import.meta.url)),
 const jobs = [],
   res = {},
   T = '{"tau":[0.2,0.3,0.4]}';
-// butters på ski: løft, bøjning, sidestabilitet, spin på enden, ud over kanten og press på rails (butter.mjs). De to længste dele deles op efter form.
+// butters på ski: løft, bøjning, poppet fra enden, sidestabilitet, spin på enden, ud over kanten og press på rails (butter.mjs). De længste dele deles op efter form.
 for (const d of ['form', 'baglaens', 'skift', 'drej', 'rod', 'spin', 'kant', 'hop', 'pop', 'rail', 'skraa'])
   jobs.push([`butter ${d} ski`, 'butter.mjs', 'ski', d, 'linjer']);
 for (const d of ['holder', 'skub'])
@@ -21,6 +21,8 @@ for (const d of ['holder', 'skub'])
     jobs.push([`butter ${d} ski`, 'butter.mjs', 'ski', d, 'linjer', form]);
 for (const form of ['noodle', 'carve'])
   jobs.push(['butter spin blød og hård ski', 'butter.mjs', 'ski', 'spin', 'linjer', form]);
+for (const form of ['park', 'noodle', 'carve'])
+  jobs.push(['butter smaeld ski', 'butter.mjs', 'ski', 'smaeld', 'linjer', form]);
 jobs.push(['bue ski', 'bue.mjs', 'linjer', 'ski']); // den tegnede ski buer jævnt
 jobs.push(['hårde sving ski', 'haardesving.mjs', 'ski', 'linjer']); // de bløde ski skal holde sporet på kant
 // den nye park: hele bredden uden styring, tricks på hvert hop, knuckle hucks på hvert knæk, rails og de lange rør, og at hældningen passer til sneen
@@ -123,6 +125,7 @@ for (const g of ['ski', 'board']) {
     for (const dx of [-0.12, 0.12]) jobs.push([`rails skævt ${g}`, 'rail.mjs', g, JSON.stringify({ v, dx })]);
   jobs.push([`ro i kroppen ${g}`, 'ro.mjs', g]);
   if (g === 'ski') jobs.push(['arme lange og løse ski', 'arme.mjs', g, 'v']); // lange arme, der svinger med højre pind
+  if (g === 'ski') jobs.push(['kamera lige bagved ski', 'bagved.mjs']);
   // tuck og strakt i luften. fold.mjs holder selv sine krav, så hver linje her skal være i orden
   if (g === 'ski')
     for (const d of ['flip', 'spin', 'aerlig', 'svar', 'halvt', 'uheld', 'greb', 'sne', 'landing', 'navn', 'brug'])
@@ -277,7 +280,7 @@ const krav = {
   'knapper ski': 0.9,
   'knapper board': 0.85,
 };
-// butters: 50 af 52 spins på parkski og 85 % på de andre, 75 % ud over kanten, press på mindst 6 af 7 rails og 90 % holder. Sidestabiliteten i `skub`, halerne op ad hoppet i `hop` og luften efter et slip i `pop` skal være 100 %
+// butters: 50 af 52 spins på parkski og 85 % på de andre, 75 % ud over kanten, press på mindst 6 af 7 rails og 90 % holder. Sidestabiliteten i `skub`, halerne op ad hoppet i `hop` og luften efter et slip i `pop` skal være 100 %. Poppet fra enden (`smaeld`) skal lykkes i 92 %
 for (const [d, k] of Object.entries({
   form: 1,
   holder: 0.9,
@@ -287,6 +290,7 @@ for (const [d, k] of Object.entries({
   drej: 0.9,
   rod: 1,
   spin: 50 / 52,
+  smaeld: 0.92,
   'spin blød og hård': 0.85,
   kant: 0.75,
   hop: 1,

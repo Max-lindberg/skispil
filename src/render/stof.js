@@ -75,7 +75,7 @@ function decals() {
 }
 
 const HOVED = `
-varying vec3 vR; varying vec2 vI, vFold; uniform vec3 c1, c2, c3, c4, cT, u1, u2; uniform vec3 uFor[4]; uniform int uPat, uFab, uPatU, uPatF, uSnit; uniform float uHem, uKantH; uniform vec2 uSne; uniform sampler2D uDecal;
+varying vec3 vR; varying vec2 vI, vFold; uniform vec3 c1, c2, c3, c4, cT, u1, u2; uniform vec3 uFor[4]; uniform int uPat, uFab, uPatU, uPatF, uSnit; uniform float uHem, uKantH; uniform vec2 uSne; uniform vec4 uBrug; uniform sampler2D uDecal;
 uniform vec3 uGl, uMid; uniform vec4 uMaal, uHals; uniform float uSkul, uSlut; uniform mediump sampler2DArray uMoen; uniform sampler2D uArk, uArkN, uTrykF, uTrykN; uniform mediump sampler2DArray uVaev; uniform vec4 uBryst, uRyg, uStof;
 float h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -86,7 +86,7 @@ float zoneS, armL, legL; vec2 legP;
 // og ikke ved at sammenligne nabopunkter: så er der ingen stribe af forkerte punkter dér, hvor to stykker stof mødes.
 vec2 sM, sMx, sMy, sD, sDx, sDy; float pxS, dArm, dPe; bool under, haette; vec3 dDet, dTryk; float dDaek;
 // gH = hvor meget overfladen stiger pr. billedpunkt til højre og op, lagt sammen af sømme, tryk og tråde. gHul = hvor dybt der er i en søm, gTraad = trådens lyshed
-vec2 gH; float gHul, gTraad; vec3 gMid, gFold; int fab;
+vec2 gH; float gHul, gTraad, gVaad = 0.0, gKrog = 1.0, dFelt = 0.0; vec3 gMid, gFold; int fab;
 `;
 
 /** Fælles for jakke og bukser: mønstre med egne farver, så foret og trøjen indenunder kan have hver sit. */
@@ -119,13 +119,13 @@ void vaev(){
 }
 /** Kantfarve, tråd og mørke tænder oven på stoffet. */
 vec3 paaSyet(vec3 c, vec3 k){ c = mix(c, k, dDet.y); return dDet.z > 0.0 ? mix(c, cT, dDet.z) : c * (1.0 + 0.93 * dDet.z); }
-/** Trykket på bryst eller ryg. Frotté er små løkker af garn, som står op fra stoffet. */
+/** Trykket på bryst eller ryg. Frotté er små løkker af garn, som står op fra stoffet. dFelt = trykket og et par centimeter om det: dér er stoffet glat og tørt, og sneen bliver ikke siddende. Krabben på ryggen er det, man ser mest på i hele spillet, så den skal stå skarpt. */
 void laesTryk(){
   dDaek = 0.0; dTryk = vec3(0.0); if (!gl_FrontFacing) return;
   bool bag = vR.z > 0.0; vec4 r = bag ? uRyg : uBryst; if (r.z == 0.0) return;
   float s = bag ? 1.0 : -1.0; vec2 q = vec2((vR.x - r.x) * s * r.z, (r.y - vR.y) * r.w) + 0.5; if (q.x <= 0.0 || q.x >= 1.0 || q.y <= 0.0 || q.y >= 1.0) return;
   vec2 k = vec2(0.5 * s * r.z, -r.w), uv = vec2((q.x + (bag ? 1.0 : 0.0)) * 0.5, q.y), dx = dFdx(vR).xy * k, dy = dFdy(vR).xy * k;
-  vec4 m = textureGrad(uTrykN, uv, dx, dy); dDaek = m.a; if (dDaek < 0.004) return;
+  vec4 m = textureGrad(uTrykN, uv, dx, dy); dDaek = m.a; dFelt = smoothstep(0.02, 0.22, textureLod(uTrykN, uv, 5.5).a); if (dDaek < 0.004) return;
   dTryk = textureGrad(uTrykF, uv, dx, dy).rgb; { vec2 s = (m.xy - 0.50196) * ${(2 * RELIEF).toFixed(5)} * vec2(textureSize(uTrykN, 0)); gH += vec2(dot(s, dx), dot(s, dy)); }
   // frotté: løkkerne hentes i fleecens flise
   if (m.b > 0.01) { vec4 l = textureGrad(uVaev, vec3(sM / ${FLISE_M}, 2.0), sMx / ${FLISE_M}, sMy / ${FLISE_M}); dTryk *= mix(1.0, 0.45 + 0.8 * l.a, m.b); vec2 s = (l.xy * 255.0 - 128.0) / 127.0 * 1.6 * m.b; gH += vec2(dot(s, sMx), dot(s, sMy)); }
@@ -185,9 +185,10 @@ h = vaffelH(under ? uPatU : haette ? (vI.x > 6.5 ? uPatF : uPat) : uPat);
       jacket
         ? `if (uFab == 1 && !under) { float q = fract((zoneS > 0.5 && zoneS < 2.5 ? armL * 0.56 : vR.y) / 0.078); h += (pow(abs(sin(3.14159 * q)), 0.5) - 1.0) * 0.013; }
     if (!under && !haette) { float s = uMaal.z * smoothstep(-0.135, -0.12, dPe); h -= (seam(dArm, 0.0042) * 0.0022 + seam(dArm + 0.0075, 0.0012) * 0.0007) * s; } // ærmesøm, kun ved ærmet
+    if (!under && !haette && pxS < 0.012 && abs(dArm) < 0.09) { float a = exp(-abs(dArm) * 70.0) * smoothstep(-0.135, -0.12, dPe) * smoothstep(0.09, 0.03, abs(dArm)); h += a * sin(atan(vR.z, dPe) * 34.0 + 5.0 * n3(vR * 22.0)) * 0.0011; } // tråden er kortere end stoffet, så det rynker langs sømmen
     if (uHals.x > 0.0 && !haette && !under) { float q = length(vec2(vR.x / uHals.y, (vR.z - uHals.w) / uHals.z)); if (q < 1.32 && vR.y > 0.34) h += smoothstep(1.27, 1.24, q) * 0.0018 - seam(q - 1.265, 0.02) * 0.0016 - (q < 1.25 ? (0.5 + 0.5 * cos(atan(vR.x, vR.z) * 96.0)) * 0.0011 : 0.0); }
     if (haette) h -= seam(vR.x, 0.0035) * 0.0026 * step(0.1, vR.z) + (seam(vI.x - 6.2, 0.045) + seam(vI.x - 6.0, 0.03) * 0.0) * 0.0012; // midtersøm og kantens stikning`
-        : ''
+        : `if (zoneS > 0.5 && pxS < 0.012) { float o = smoothstep(0.0, 0.05, legP.x), d = legP.y - 0.012, e = armL - 0.955; h += (exp(-abs(d) * 75.0) * o * sin(armL * 190.0 + 5.0 * n3(vR * 20.0)) + exp(-abs(e) * 34.0) * sin(atan(legP.y, legP.x) * 30.0 + 5.0 * n3(vR * 26.0))) * 0.0009; } // tråden er kortere end stoffet, så det rynker langs sidesøm og opslag`
     }
     return h;
   }
@@ -278,6 +279,31 @@ vec3 pattern(){
   return c;
 }`;
 
+/**
+ * Slid og vejr. Stoffet er vådt og mørkt dér, hvor han sidder, knæler og slæber det i sneen, og skiens stålkant har skåret i opslagets inderside.
+ * Krogene mellem arme, krop og ben får kun en del af himlens lys. Hvor meget afhænger af, hvor tæt de ligger lige nu: uBrug = [drys fra skiene, fugt, venstre arm eller benene, højre arm].
+ */
+const BRUG = (jacket) => `
+void brug(inout vec3 al){
+  float n = n3(vR * 19.0 + 3.0) * 0.6 + n3(vR * 57.0 + 7.0) * 0.4, v = 0.0, k = 0.0;
+  ${
+    jacket
+      ? `if (under || haette) return;
+  float ved = vR.x < 0.0 ? uBrug.z : uBrug.w;
+  if (zoneS > 0.5 && zoneS < 2.5) { v = smoothstep(0.80, 1.0, armL) * 0.80; k = smoothstep(0.03, -0.06, dPe) * smoothstep(0.90, 0.30, armL) * ved; }
+  else { v = smoothstep(uHem + 0.11, uHem, vR.y) * 0.78 * smoothstep(-0.02, 0.06, vR.z); k = smoothstep(0.10, 0.20, abs(vR.x)) * smoothstep(0.43, 0.30, vR.y) * smoothstep(-0.18, 0.12, vR.y) * ved; }`
+      : `float bag = smoothstep(-0.01, 0.06, vR.z);
+  v = max(max(bag * smoothstep(0.03, -0.05, vR.y) * smoothstep(-0.32, -0.16, vR.y) * 0.84, smoothstep(0.01, -0.06, legP.y) * smoothstep(0.17, 0.05, abs(armL - 0.50)) * 0.80), smoothstep(0.78, 0.98, armL));
+  k = smoothstep(0.03, -0.07, legP.x) * smoothstep(0.0, 0.10, armL) * smoothstep(1.02, 0.45, armL) * uBrug.z;
+  float ind = smoothstep(0.01, -0.05, legP.x) * smoothstep(0.80, 0.90, armL);
+  if (ind > 0.01 && pxS < 0.006) { // flængerne er for smalle til at ses på afstand
+    vec2 q = vec2(legP.y, (1.0 - armL) * uLimb); float s = n3(vec3(q.x * 30.0 + q.y * 22.0, q.y * 200.0 - q.x * 60.0, 4.0)), f = n3(vec3(q * 900.0, 2.0)), snit = smoothstep(0.78, 0.82, s) * ind, trevl = (smoothstep(0.70, 0.78, s) - smoothstep(0.78, 0.82, s)) * ind;
+    al = mix(al, al * 0.22, snit * 0.9); al = mix(al, al * 0.7 + 0.15, clamp(trevl * f * 1.7 + smoothstep(0.50, 0.80, n) * ind * 0.35, 0.0, 1.0));
+  }`
+  }
+  gVaad = smoothstep(0.50, 0.70, n * 0.5 + v * 0.62) * uBrug.y * (fab < 2 ? 0.6 : 1.0) * (1.0 - dFelt); al *= 1.0 - 0.46 * gVaad; gKrog = 1.0 - 0.55 * k;
+}`;
+
 /** Lommer, klapper og lynlåse er lag på lag af stof. Det fine net løftes så meget, at de også kan ses i omridset og kaster skygge. */
 const UD = (jacket) => `uniform sampler2D uArk; uniform vec4 uMaal; uniform int uSnit, uFab; uniform float uLimb;
 float paaSyetUd(){
@@ -318,6 +344,7 @@ export function stofMateriale(kind, fin = false, felter = null) {
       uHem: { value: -0.2 },
       uDecal: { value: decals() },
       uSne: { value: new Vector2() }, // sne på kroppen og nederst på benene, 0-1 (riderview.js)
+      uBrug: { value: new Vector4(0.45, 0.65, 0.6, 0.6) }, // drys fra skiene, fugt, og hvor tæt arme og ben ligger (riderview.js)
       uLimb: { value: 0.545 },
       uGl: { value: new Vector3() },
       uMaal: { value: new Vector4(0.24, 0.17, 0.135, 0.545) },
@@ -379,12 +406,19 @@ export function stofMateriale(kind, fin = false, felter = null) {
         };
         // Stoffet mærker ikke sig selv, så i en dyb fold kan vrangen ligge en smule foran retsiden. Den skubbes 5 cm bagud, og så ses den kun, når der virkelig er åbent.
         kk += 0.05 * smoothstep(0.02, -0.08, dot(normalize(transformedNormal), -normalize(mvPosition.xyz)));
-        vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + kk / length(mvPosition.xyz)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`,
+        float d = -mvPosition.z, e = d * (1.0 + kk / length(mvPosition.xyz));
+        ${
+          jacket
+            ? ''
+            : `// Kameraet på brystet kommer helt ned til lårene, når han samler benene i luften. Alt nærmere end 8 cm bliver skåret væk, og så så man ned i et hult bukseben. Dybden skubbes ud på den anden side af snittet, så stoffet bliver tegnet
+        e = max(e, 1.05 * projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0) + 0.2 * d);`
+        }
+        gl_Position.z = (projectionMatrix[3][2] / e - projectionMatrix[2][2]) * gl_Position.w; }`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>${fin ? '\n#define BEV_STOF\nvarying highp vec4 vFoer; uniform highp vec2 uBevJ, uBevSz;' : ''}${HOVED}uniform float uLimb;${NYE_MOENSTRE}${jacket ? LOKAL_TOP : LOKAL_BEN}${HOEJDE(jacket)}${MOENSTER(jacket)}`,
+        `#include <common>${fin ? '\n#define BEV_STOF\nvarying highp vec4 vFoer; uniform highp vec2 uBevJ, uBevSz;' : ''}${HOVED}uniform float uLimb;${NYE_MOENSTRE}${jacket ? LOKAL_TOP : LOKAL_BEN}${HOEJDE(jacket)}${MOENSTER(jacket)}${BRUG(jacket)}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -404,6 +438,7 @@ export function stofMateriale(kind, fin = false, felter = null) {
         if (fab == 3) al = mix(al, c2 * gTraad, ryg * 0.35) * (0.93 + 0.14 * n3(vR * vec3(60.0, 14.0, 60.0)));
         else al *= 1.0 + 0.05 * ryg;
         al *= (1.0 + clamp(H0 + dDet.x, -0.012, 0.004) * 26.0) * (1.0 - 0.35 * gHul) * (1.0 - 0.25 * (1.0 - aaben)); // støv samler sig i sømme og folder
+        brug(al); gFold *= gKrog;
         // Vrangen er kun mørk dér, hvor man virkelig ser ind i tøjet: under kanten og i det korte ærme. Alle andre steder er det en fold, og en mørk stribe ligner et hul.
         if (!gl_FrontFacing) al *= ${jacket ? 'mix(0.86, 0.5, zoneS < 0.5 ? smoothstep(uHem + 0.2, uHem + 0.08, vR.y) : uSlut < 0.9 ? smoothstep(uSlut - 0.22, uSlut - 0.1, armL) : 0.0)' : '0.86'};
         ${jacket ? '' : 'al *= mix(1.0, 0.4, smoothstep(uKantH + 0.1, uKantH + 0.22, vR.y)); // inde under trøjen er der mørkt, også når man kigger op gennem et kort ærme'}
@@ -412,7 +447,7 @@ export function stofMateriale(kind, fin = false, felter = null) {
       )
       .replace(
         '#include <roughnessmap_fragment>',
-        '#include <roughnessmap_fragment>\nroughnessFactor = clamp(uStof.w + (1.0 - gTraad) * 0.25 - 0.25 * dDaek, 0.2, 1.0);',
+        '#include <roughnessmap_fragment>\nroughnessFactor = clamp(uStof.w + (1.0 - gTraad) * 0.25 - 0.25 * dDaek - 0.24 * gVaad, 0.2, 1.0);',
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -421,13 +456,25 @@ export function stofMateriale(kind, fin = false, felter = null) {
           vec3 P = -vViewPosition, dX = dFdx(P), dY = dFdy(P), r1 = cross(dY, normal), r2 = cross(normal, dX);
           float det = dot(dX, r1);
           normal = normalize(abs(det) * normal - sign(det) * (gH.x * r1 + gH.y * r2) * faceDirection);
-          // Sne i klumper: den bliver siddende oven på folderne og bedst i løst garn. Nylon ryster det meste af
-          float m = ${jacket ? 'uSne.x' : 'max(uSne.x, uSne.y * smoothstep(0.5, 0.98, armL))'} * (fab < 2 ? 0.7 : 1.0);
-          if (m > 0.01 && gl_FrontFacing) {
-            float op = (vec4(normal, 0.0) * viewMatrix).y, l = n3(vR * 38.0) * 0.5 + n3(vR * 120.0) * 0.3 + n3(vR * 420.0) * 0.2, sne = smoothstep(0.0, 0.09, m * (0.45 + 0.55 * smoothstep(-0.2, 0.7, op)) - l + 0.12);
+          // Sne i klumper: den bliver siddende oven på folderne og bedst i løst garn. Nylon ryster det meste af.
+          // Skiene kaster også et fint drys op. Det sætter sig i folder, på det, der vender opad, nederst på benene og på skuldrene. Det ligger i pletter med bart stof imellem: et jævnt lag lignede tåge foran benene
+          float glat = (fab < 2 ? 0.7 : 1.0) * (1.0 - dFelt), m = ${jacket ? 'uSne.x' : 'max(uSne.x, uSne.y * smoothstep(0.5, 0.98, armL))'} * glat, d = uBrug.x * glat * (${
+            jacket
+              ? 'haette ? 0.42 : under ? 0.0 : zoneS > 0.5 ? 0.30 * smoothstep(0.30, 0.0, armL) + 0.55 * smoothstep(0.70, 1.0, armL) : 0.45 * smoothstep(0.36, 0.46, vR.y) + 0.75 * smoothstep(uHem + 0.20, uHem, vR.y) * smoothstep(-0.03, 0.06, vR.z)'
+              : 'pow(smoothstep(0.45, 1.06, armL + 0.30 * (n3(vR * vec3(15.0, 9.0, 15.0) + 11.0) - 0.5)), 1.35) * (0.62 + 0.38 * smoothstep(-0.05, 0.06, legP.y)) * 1.12'
+          });
+          if (m + d > 0.01 && gl_FrontFacing) {
+            float op = (vec4(normal, 0.0) * viewMatrix).y, l = n3(vR * 38.0) * 0.5 + n3(vR * 120.0) * 0.3 + (pxS < 0.0025 ? n3(vR * 420.0) : 0.5) * 0.2, sne = smoothstep(0.0, 0.09, m * (0.45 + 0.55 * smoothstep(-0.2, 0.7, op)) - l + 0.12);
+            float dal = clamp(max(vFold.x, 0.0) * 0.14 + max(vFold.y, 0.0) * 0.06 + gHul * 0.6, 0.0, 1.0), korn = pxS < 0.0010 ? mix(smoothstep(0.38, 0.80, n3(vR * 1100.0)), 0.52, smoothstep(0.0003, 0.0010, pxS)) : 0.52;
+            float drys = clamp((0.16 * d + 0.74 * smoothstep(-0.12, 0.20, d * (0.34 + 0.42 * smoothstep(-0.35, 0.75, op) + dal) - 0.75 * l + 0.05)) * (0.45 + 1.1 * korn), 0.0, 0.92);
+            sne = max(sne, drys);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.94), sne); roughnessFactor = mix(roughnessFactor, 0.8, sne); gFold = mix(gFold, vec3(1.0), sne * 0.6);
           }
         }`,
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * dDaek; material.specularF90 *= 1.0 - 0.7 * dDaek; // trykfarven er mat. Himlens genskin i den gjorde den sorte krabbe grå',
       )
       .replace(
         '#include <lights_fragment_end>',
@@ -442,13 +489,15 @@ export function stofMateriale(kind, fin = false, felter = null) {
           #if NUM_DIR_LIGHTS > 0
           vec3 L = directionalLights[0].direction, Hv = normalize(V + L); float nl = saturate(dot(normal, L)), nh = saturate(dot(normal, Hv));
           reflectedLight.directDiffuse += directionalLights[0].color * gSol * nl * (4.0 * (1.0 - nh * nh) / 6.2831853) / (4.0 * (nl + nv - nl * nv) + 0.02) * glo * uStof.z * 0.8;
+          // Modlys: fibrene står et par millimeter ud fra stoffet, så solen når dem, også hvor fladen selv vender væk. Derfor lyser trøjens kant, når han kører mod solen. Skyggen slås op lige uden for stoffet
+          { float r = pow(1.0 - nv, 3.2) * uStof.z * smoothstep(-0.85, 0.05, dot(normal, L)) * 1.05 - 0.05; if (r > 0.0) { vec3 ud = (vec4(normal, 0.0) * viewMatrix).xyz; reflectedLight.directDiffuse += directionalLights[0].color * solSkygge(gP + ud * 0.022 + uSolD * 0.03, uSolD) * r * (0.30 + 0.70 * pow(saturate(-dot(V, L)), 2.0)) * (diffuseColor.rgb * 0.75 + 0.05) * 0.62; } }
           // løst garn lukker lyset et stykke ind, så kanten mellem sol og skygge bliver blød
           { float w = dot(normal, L), k = 0.16 * uStof.z; reflectedLight.directDiffuse += directionalLights[0].color * gSol * (saturate((w + k) / (1.0 + k)) - saturate(w)) * diffuseColor.rgb * RECIPROCAL_PI; }
           #endif
         }`,
       );
   };
-  m.customProgramCacheKey = () => `stof10-${kind}-${fin}`;
+  m.customProgramCacheKey = () => `stof12-${kind}-${fin}`;
   return m;
 }
 

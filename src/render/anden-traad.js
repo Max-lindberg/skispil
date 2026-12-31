@@ -1,23 +1,36 @@
 import { Color, Matrix3, Matrix4, Quaternion, Scene, Vector3 } from 'three';
+import { ryd } from '../ryd.js';
 import { LAG, moenstre } from './moenster.js';
 import { RiderView } from './riderview.js';
 import { harVaevet, vaevede, vaevet, vaevninger } from './vaev.js';
 
 /**
- * Baggrundstråd: én anden spiller på bakken. Her bygges han med spillets egen rytterkode (riderview.js), og her regnes hans tøj.
- * Så kan han komme til, uden at ens eget spil mærker det: at bygge en rytter tager op til et halvt sekund, og det sker på en anden kerne.
+ * Baggrundstråd: andre ryttere på bakken. Her bygges de med spillets egen rytterkode (riderview.js), og her regnes deres tøj.
+ * Så kan de komme til, uden at ens eget spil mærker det: at bygge en rytter tager op til et halvt sekund, og det sker på en anden kerne.
+ * Hver spiller har sin egen tråd.
  *
  * Ens egen rytter tegnes i over 30 stykker. En anden pakkes i tre: kroppen med ski, bukserne og overdelen.
  * Tråden har intet grafikkort. Relieffet i syninger og tryk bliver derfor sendt som tegning, og skærmen regner det (anden.js).
- *   ind  {byg: {cfg, look, S, skala, vaevet}}   hvem han er, hvordan han står lige nu, og de stoffer, skærmen har i forvejen
- *   ud   {klar: {krop, ark, stof, segs, …}}      alt, skærmen skal bruge (anden.js)
- *   ind  {nr, S, dt, vind, tom}                  en ny stilling. tom = et brugt lager, der kan bruges igen
- *   ud   {nr, b}                                 tøjets punkter i den stilling, regnet fra kroppens midte, og til sidst stavene, hvis han har dem
+ * id er figurens nummer og er med i alle beskeder.
+ *   ind  {id, byg: {cfg, look, S, skala, vaevet, sidste}}   hvem han er, hvordan han står lige nu, og de stoffer, skærmen har i forvejen. sidste = der kommer ikke flere i denne tråd
+ *   ud   {id, klar: {krop, ark, stof, segs, …}}  alt, skærmen skal bruge (anden.js)
+ *   ind  {id, nr, S, dt, vind, tom, klip}        en ny stilling. tom = et brugt lager, der kan bruges igen. klip = han er sat ned et nyt sted
+ *   ud   {id, nr, b}                             tøjets punkter i den stilling, regnet fra kroppens midte, og til sidst stavene, hvis han har dem
+ *   ind  {id, slip}                              han skal ikke tegnes mere
  */
-globalThis.document ??= { createElement: () => new OffscreenCanvas(1, 1) }; // rytteren tegner tryk og ski på lærreder, og i en tråd er der ingen side
+const laerreder = [];
+/** Rytteren tegner tryk og ski på lærreder, og i en tråd er der ingen side. De tegnes af processoren: billederne skal alligevel læses tilbage, og et grafikkort til tråden alene fylder 40 MB. */
+function laerred() {
+  const c = new OffscreenCanvas(1, 1),
+    hent = c.getContext.bind(c);
+  c.getContext = (slags, valg) => hent(slags, { ...valg, willReadFrequently: true });
+  laerreder.push(c);
+  return c;
+}
+globalThis.document ??= { createElement: laerred };
 
-let view = null,
-  tøj = null; // {pants, jacket}: hvor mange punkter, og hætten, som sidder fast på brystet
+const figurer = new Map(), // id → {view, tøj, stofnet}. tøj = {pants, jacket}: hvor mange punkter, og hætten, som sidder fast på brystet
+  sendt = new Set(); // mønstre, skærmen har fået herfra
 
 /** Et materiales egne værdier. Nogle af dem findes først, når det bliver sat sammen med shaderen, så her lader vi, som om det sker. */
 const vaerdier = (m) => {
@@ -33,21 +46,21 @@ const bland = (a, b, t) => a + (b - a) * t;
 /** Nogle dele tegnes lidt længere væk, end de er, så stoffet altid dækker dem: bagved() i riderview.js. Dens navn og meter står i materialets nøgle, og her er, hvor på delen det gælder. */
 const BAG = {
   fyld: (p, del) => (del === 2 ? 0.18 + 0.82 * Math.max(ss(0.06, -0.02, p.y), ss(0.1, 0.13, Math.abs(p.x))) : 1),
-  haand: (p) => ss(-view.sk.fore / 2 - 0.02, -view.sk.fore / 2 + 0.02, p.y),
-  stoevle: (p) =>
-    view.board
+  haand: (p, del, R) => ss(-R.sk.fore / 2 - 0.02, -R.sk.fore / 2 + 0.02, p.y),
+  stoevle: (p, del, R) =>
+    R.board
       ? ss(-0.01, 0.05, p.y)
       : Math.max(ss(-0.01, 0.05, p.y), 0.6 * ss(-0.06, -0.035, p.y) * ss(-0.05, 0.01, p.z)),
   skaft: () => 1,
 };
-function bagved(m) {
+function bagved(m, R) {
   const [, navn, meter] = /bagved (\S+) ([\d.]+)/.exec(Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : '') ?? []; // prettier-ignore
   if (!navn) return () => 0;
   if (!Object.hasOwn(BAG, navn)) {
     console.warn(`anden-traad.js: BAG has no «${navn}»`); // et nyt navn i riderview.js skal også stå her
     return () => 0;
   }
-  return (p, del) => meter * BAG[navn](p, del);
+  return (p, del) => meter * BAG[navn](p, del, R);
 }
 
 /** Huden, som hud() i hoved.js maler den: blegere end farven og rød i kinder og næse, med hår i nakken og skægskygge. Det fine, som porer og læbernes kant, kan ikke ses på afstand. */
@@ -57,24 +70,24 @@ function hudfarve(c, p, u, ansigt) {
     l = 0.3 * c.r + 0.6 * c.g + 0.1 * c.b,
     ax = Math.abs(p.x);
   if (!hud) return 0;
-  let roed = 0.1,
+  let roed = 0.08,
     skaeg = 0,
     haar = 0;
   if (ansigt) {
-    const k = [(ax - 0.044) / 0.024, (p.y + 0.026) / 0.02, (p.z + 0.062) / 0.034],
-      t = [p.x / 0.014, (p.y + 0.026) / 0.012, (p.z + 0.113) / 0.016],
+    const k = [(ax - 0.041) / 0.021, (p.y + 0.024) / 0.019, (p.z + 0.066) / 0.03],
+      t = [p.x / 0.015, (p.y + 0.024) / 0.0115, (p.z + 0.112) / 0.017],
       oere = Math.hypot((ax - 0.0805) / 0.0125, (p.y + 0.007) / 0.0345, (p.z - 0.0165) / 0.0205),
       lav = bland(bland(-0.02, -0.034, ss(0.004, 0.034, p.z)), -0.062, ss(0.036, 0.074, p.z));
     roed +=
-      0.42 * Math.exp(-(k[0] ** 2 + k[1] ** 2 + k[2] ** 2)) + 0.5 * Math.exp(-(t[0] ** 2 + t[1] ** 2 + t[2] ** 2));
-    roed += 0.3 * ss(0.074, 0.082, ax);
-    skaeg = 0.35 * ss(-0.026, -0.05, p.y + 0.35 * Math.max(0, p.z + 0.02)) * ss(-0.118, -0.098, p.y) * ss(0.02, -0.01, p.z); // prettier-ignore
+      0.3 * Math.exp(-(k[0] ** 2 + k[1] ** 2 + k[2] ** 2)) + 0.52 * Math.exp(-(t[0] ** 2 + t[1] ** 2 + t[2] ** 2));
+    roed += 0.42 * ss(0.0735, 0.0815, ax);
+    skaeg = 0.9 * ss(-0.03, -0.056, p.y + 0.42 * Math.max(0, p.z + 0.022)) * ss(-0.128, -0.1, p.y) * ss(0.022, 0.004, p.z); // prettier-ignore
     haar = Math.min(1, 1.1 * ss(lav - 0.021, lav + 0.017, p.y) * ss(-0.028, -0.014, p.z) * ss(0.96, 1.22, oere));
   }
-  roed = Math.min(0.75, roed);
+  roed = Math.min(0.85, roed);
   ['r', 'g', 'b'].forEach((q, i) => {
-    const h = bland(l, c[q], 0.7) * [1.04, 0.97, 0.98][i] * bland(1, [0.8, 0.83, 0.88][i], skaeg);
-    c[q] = bland(c[q], bland(h * bland(1, [1.07, 0.8, 0.76][i], roed), u.uHaar.value[q], haar * 0.93), hud);
+    const h = bland(bland(l, c[q], 0.62) * [1.03, 0.985, 0.98][i] * bland(1, [0.76, 0.8, 0.86][i], skaeg * 0.62), u.uHaar.value[q] * 0.9, skaeg * 0.17); // prettier-ignore
+    c[q] = bland(c[q], bland(h * bland(1, [1.05, 0.73, 0.68][i], roed), u.uHaar.value[q], haar * 0.93), hud);
   });
   return hud;
 }
@@ -88,7 +101,7 @@ function overflade(m, g) {
     F = m.vertexColors ? A.color : null,
     hjelm = m.defines?.HJELM !== undefined,
     noegle = m.customProgramCacheKey?.() ?? '',
-    ansigt = noegle.includes('hud3true'),
+    ansigt = noegle.includes('hud4true'),
     hue = noegle.includes('strik'),
     o = { c: new Color(), ru: 0, me: 0, c2: new Color(), ru2: 0, me2: 0, graense: -1 };
   return (i, p) => {
@@ -133,7 +146,7 @@ function punkter(t, skala) {
 }
 
 /** Alle faste dele samlet i ét net: hvert punkt ved, hvilken kropsdel det sidder på, sin farve, hvor blankt det er, og hvor langt bagved det tegnes. Stavene er del 24 og 25. */
-function samlKrop(R, stofnet, segs) {
+function samlKrop(R, stofnet, segs, skala) {
   const del = new Map(R.parts.map(({ part, obj }) => [obj, part]));
   R.skis.forEach((s, i) => del.set(s.group, 14 + i * 5));
   R.stave?.S.forEach((s, i) => del.set(s.net, 24 + i));
@@ -166,10 +179,12 @@ function samlKrop(R, stofnet, segs) {
     M = new Matrix4(),
     N = new Matrix3(),
     p = new Vector3(),
-    // arket: 1024 højt, én spalte pr. billede og en hvid til alt det andet
-    H = 1024,
-    B = 128,
-    spalte = (i, x, y) => [(i * B + 6 + x * (B - 12)) / ((ark.size + 1) * B), y];
+    // arket: 1024 højt, én spalte pr. billede og en hvid til alt det andet. Den, der kun ses på afstand, får det halve
+    halv = skala < 0.5 ? 0.5 : 1,
+    H = 1024 * halv,
+    B = 128 * halv,
+    luftet = 6 * halv,
+    spalte = (i, x, y) => [(i * B + luftet + x * (B - 2 * luftet)) / ((ark.size + 1) * B), y];
   let v0 = 0,
     i0 = 0;
   for (const { o, a, del: d, map, g } of T) {
@@ -177,7 +192,7 @@ function samlKrop(R, stofnet, segs) {
       P = g.attributes.position,
       Q = g.attributes.normal,
       U = g.attributes.uv,
-      bag = bagved(m),
+      bag = bagved(m, R),
       hvordan = overflade(m, g),
       ski = o.isSkinnedMesh,
       staaende = map && map.image.height >= map.image.width,
@@ -228,7 +243,7 @@ function samlKrop(R, stofnet, segs) {
   for (const [t, i] of ark) {
     const { image: b } = t;
     // billedet lægges to gange: først lidt for bredt, så farven går ud i kanten, og naboens ikke blandes ind på afstand
-    for (const luft of [0, 6]) {
+    for (const luft of [0, luftet]) {
       k.save();
       k.beginPath();
       k.rect(i * B, 0, B, H);
@@ -250,9 +265,10 @@ function samlKrop(R, stofnet, segs) {
   };
 }
 
-/** Tøjets faste oplysninger. Punkternes sted kommer med hver ny stilling. */
+/** Tøjets faste oplysninger. Punkternes sted kommer med hver ny stilling. ud = det, der skal sendes, og tøj = det, tråden selv skal bruge. */
 function samlStof(R, stofnet) {
-  const ud = {};
+  const ud = {},
+    tøj = {};
   R.garments.forEach((G) => {
     const jakke = G.kind === 'jacket',
       // hætten er syet af det samme stof som trøjen, men sidder fast på brystet
@@ -270,9 +286,9 @@ function samlStof(R, stofnet) {
       v += g.attributes.position.count;
     }
     ud[G.kind] = { n, rest, info, ix: Uint32Array.from(ix) };
-    (tøj ??= {})[G.kind] = { G, fast, n };
+    tøj[G.kind] = { G, fast, n };
   });
-  return ud;
+  return { ud, tøj };
 }
 /** Tøjets farver, tryk og detaljer, så de kan sendes: tal, farver, vektorer og billeder. */
 function farver(m, skala) {
@@ -291,17 +307,17 @@ function farver(m, skala) {
   return ud;
 }
 
-function byg({ cfg, look, S, skala, vaevet: har = [] }) {
+function byg(id, { cfg, look, S, skala, vaevet: har = [], sidste }) {
   const t0 = performance.now();
   harVaevet(har);
-  view = new RiderView(new Scene(), cfg, look);
-  view.update(S, 1 / 60);
-  view.root.updateMatrixWorld(true);
-  const R = view,
+  for (const { image: b } of [moenstre(), vaevninger()]) b.data ??= new Uint8Array(b.width * b.height * b.depth * 4); // de blev smidt væk efter den forrige
+  const R = new RiderView(new Scene(), cfg, look),
     stofnet = new Set();
+  R.update(S, 1 / 60);
+  R.root.updateMatrixWorld(true);
   R.root.traverse((o) => o.isMesh && o.geometry.attributes.rest && stofnet.add(o));
-  const stof = samlStof(R, stofnet),
-    { krop, ark } = samlKrop(R, stofnet, R.segs),
+  const { ud: stof, tøj } = samlStof(R, stofnet),
+    { krop, ark } = samlKrop(R, stofnet, R.segs, skala),
     { jacket, pants } = look,
     data = R.mjacket.userData.u.uMoen.value.image,
     fylde = data.width * data.height * 4,
@@ -312,8 +328,8 @@ function byg({ cfg, look, S, skala, vaevet: har = [] }) {
       farver: { pants: farver(R.mpants, skala), jacket: farver(R.mjacket, skala) },
       // de tegnede mønstre deles af alle ryttere, så kun dem, han bruger, sendes med
       moenstre: [...new Set([jacket.pattern, jacket.under?.pattern, jacket.foer?.pattern, pants.pattern])]
-        .filter((n) => n in LAG)
-        .map((n) => [n, data.data.slice(LAG[n] * fylde, (LAG[n] + 1) * fylde)]),
+        .filter((n) => n in LAG && !sendt.has(n))
+        .map((n) => (sendt.add(n), [n, data.data.slice(LAG[n] * fylde, (LAG[n] + 1) * fylde)])),
       vaev: vaevede()
         .filter((n) => !har.includes(n))
         .map((n) => [n, vaevet(n)]),
@@ -334,7 +350,22 @@ function byg({ cfg, look, S, skala, vaevet: har = [] }) {
   // mønstre og stoffer er sendt og skal ikke bruges mere her. De fylder 26 MB
   moenstre().image.data = vaevninger().image.data = null;
   klar.ms = performance.now() - t0;
-  postMessage({ klar }, [...flyt]);
+  figurer.set(id, { view: R, tøj, stofnet });
+  postMessage({ id, klar }, [...flyt]);
+  // tegningerne er sendt, og tøjets net bruger dem ikke. De fylder ellers, så længe figuren er her. De små er pensler, som den næste skal bruge
+  for (const c of laerreder.splice(0)) if (c.width * c.height > 65536) c.width = c.height = 1;
+  if (sidste) {
+    toem();
+    setTimeout(ryd); // når den her er helt færdig, så det, den brugte, også kan gå
+  }
+}
+/** Kroppens net er sendt, og herfra bruges kun tøjets. Udstyret, som alle figurerne er bygget af, ligger i de samme net, så det må først slippes efter den sidste. */
+function toem() {
+  for (const { view, stofnet } of figurer.values())
+    view.root.traverse((o) => {
+      if (!o.isMesh || stofnet.has(o)) return;
+      for (const g of [o.geometry, o.userData.fjern, o.userData.naer]) if (g) ((g.attributes = {}), (g.index = null));
+    });
 }
 
 const _p = new Vector3(),
@@ -346,7 +377,9 @@ const _p = new Vector3(),
  * Sætter kroppen i en ny stilling og regner tøjet derhen. Svaret er bukser og overdel efter hinanden, hver med punkter og så retninger.
  * De er regnet ud fra kroppens midte i bækkenets egne retninger. Så følger de med rundt i et spin, når skærmen finder stedet mellem to stillinger.
  */
-function skridt({ nr, S, dt, vind, tom }) {
+function skridt({ id, nr, S, dt, vind, tom, klip }) {
+  const { view, tøj } = figurer.get(id);
+  if (klip) view.last = null; // så falder tøjet på plads forfra (riderview.js), også når han kun er flyttet en meter
   view.update(S, dt, { wind: vind, t: nr / 30, sub: Math.max(3, Math.min(10, Math.round(dt * 240))) });
   const b = tom ?? new ArrayBuffer((tøj.pants.n + tøj.jacket.n) * 24 + (view.stave ? 56 : 0)),
     c = view.last;
@@ -379,7 +412,11 @@ function skridt({ nr, S, dt, vind, tom }) {
     v += n;
   }
   if (view.stave) new Float32Array(b, v * 24).set(view.stave.led);
-  postMessage({ nr, b }, [b]);
+  postMessage({ id, nr, b }, [b]);
 }
 
-onmessage = ({ data }) => (data.byg ? byg(data.byg) : skridt(data));
+onmessage = ({ data }) => {
+  if (data.byg) byg(data.id, data.byg);
+  else if (data.slip) figurer.delete(data.id);
+  else if (figurer.has(data.id)) skridt(data);
+};

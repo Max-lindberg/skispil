@@ -32,7 +32,7 @@ export const ANDSKYGGE = {
 /**
  * Hvad der er tilbage i skyggen. Først himlens farve mod solens (grøn = 1), så hvor mange gange stærkere end himlen solen er. Om dagen er alt det direkte lys solens (ALT).
  * Om natten kommer en del fra lamperne, og månens del svinger fra 17 % lige under en mast til det hele på toppen. Himlen og månen er lige stærke overalt,
- * så månens del kan regnes ud fra himlens del i punktet. Forholdet er målt 12 steder i begge parker og er det samme (3,7-4,3 i grøn).
+ * så månens del kan regnes ud fra himlens del i punktet. Forholdet er målt 12 steder i begge parker og er det samme.
  * Målt på sneen i det rå billede, med og uden ens egen skygge. Ændres lyset i world.js, skal tallene måles igen (tests/andrefalsk.mjs holder øje).
  */
 const ALT = [1e4, 1e4, 1e4];
@@ -41,7 +41,7 @@ const LYS = {
   middag: [0.644, 1, 1.86, ...ALT],
   solnedgang: [0.694, 1, 3.34, ...ALT],
   overskyet: [0.914, 1, 1.071, ...ALT],
-  nat: [1, 1, 1, 3.5, 4, 4.9],
+  nat: [1, 1, 1, 1.2, 1.59, 2.21], // regnet om fra 3,5 4 4,9, da månen blev svagere og blåere
 };
 export const ANDSKYGGE_GLSL = `
 uniform highp sampler2D uSkO; uniform highp vec4 uSkA[${PLADSER}]; uniform int uSkAn;

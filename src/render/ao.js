@@ -41,13 +41,26 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(tS, 0) - 1; vec2
   for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { if ((x == 0 && y == 0) || abs(x) + abs(y) > 2) continue; vec2 q = texelFetch(tS, clamp(p + ivec2(x, y), ivec2(0), mx), 0).rg; float k = exp(-float(x * x + y * y) * 0.22) * max(0.0, 1.0 - abs(q.g - m.g) / m.g * 30.0); s += q.r * k; w += k; }
   ud = vec4(s / w, m.g, 0.0, 1.0); }`;
 
-/** Ganges ind på scenen. Hvid sne kaster lys videre ind i sine egne kroge, så den bliver mindre mørk end sort stof. */
-export const AO_PAA = `uniform highp sampler2D tD, tO; uniform sampler2D tA; uniform float uK;
+/**
+ * Ganges ind på scenen. Hvid sne kaster lys videre ind i sine egne kroge, så den bliver mindre mørk end sort stof.
+ * Skyernes skygger kommer på samtidig: gAux.r siger, hvor meget af lyset der er himlens, og kun resten, solens, bliver dæmpet. Derfor bliver sneen blå under en sky og ikke bare mørk.
+ */
+export const AO_PAA = (
+  skyer,
+) => `uniform highp sampler2D tD, tO; uniform sampler2D tA; uniform float uK; uniform highp mat4 uInv; uniform highp vec3 uKam; uniform vec3 uSkyS, uSkyH;
 ${LIN}
+${skyer}
 void main(){
-  vec4 a = texelFetch(tA, ivec2(gl_FragCoord.xy), 0); if (a.r < 0.004) discard;
-  float z = lin(texelFetch(tD, ivec2(gl_FragCoord.xy), 0).r), s = 0.0, w = 0.0; ivec2 mx = textureSize(tO, 0) - 1; vec2 h = uv * vec2(textureSize(tO, 0)) - 0.5, f = fract(h); ivec2 i = ivec2(floor(h));
+  float d = texelFetch(tD, ivec2(gl_FragCoord.xy), 0).r; if (d >= 0.99999) discard; vec4 a = texelFetch(tA, ivec2(gl_FragCoord.xy), 0); vec3 sky = vec3(1.0);
+  if (uSkyK > 0.0) {
+    highp vec4 w = uInv * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); vec3 P = w.xyz / w.w; float L = length(P), k = mix(1.0, skysol(uKam + P), mix(0.62, 1.0, smoothstep(60.0, 420.0, L)) * smoothstep(3200.0, 1300.0, L));
+    vec3 h = uSkyH * (a.r / max(1.0 - a.r, 0.02) * dot(uSkyS, vec3(0.3, 0.6, 0.1)) / dot(uSkyH, vec3(0.3, 0.6, 0.1))); sky = (uSkyS * k + h) / (uSkyS + h);
+  }
+  float z = lin(d), s = 0.0, w = 0.0; ivec2 mx = textureSize(tO, 0) - 1; vec2 h = uv * vec2(textureSize(tO, 0)) - 0.5, f = fract(h); ivec2 i = ivec2(floor(h));
   for (int k = 0; k < 4; k++) { ivec2 o = ivec2(k & 1, k >> 1); vec2 q = texelFetch(tO, clamp(i + o, ivec2(0), mx), 0).rg, g = mix(1.0 - f, f, vec2(o)); float v = (g.x * g.y + 0.02) / (0.004 + abs(q.g - z) / z); s += q.r * v; w += v; }
-  float o = mix(1.0, s / w, uK), b = (a.g > 0.5 && a.g < 0.97 ? (a.g - 0.55) * 2.5 : a.a) * 0.92, m = max(o, ((o * (2.0404 * b - 0.3324) + (-4.7951 * b + 0.6417)) * o + (2.7552 * b + 0.6903)) * o);
-  ud = vec4(1.0 - a.r * (1.0 - pow(vec3(m), vec3(1.12, 1.03, 0.9))), 1.0);
+  float o = mix(1.0, s / w, uK);
+  // Yderst på rytteren ser den halve størrelse forkert, hvilken vej fladen vender. Så skyggede han for sig selv i en mørk streg hele vejen rundt om omridset
+  if (a.g > 0.5) { ivec2 c = ivec2(gl_FragCoord.xy); if (min(min(texelFetch(tA, c + ivec2(2, 0), 0).g, texelFetch(tA, c - ivec2(2, 0), 0).g), min(texelFetch(tA, c + ivec2(0, 2), 0).g, texelFetch(tA, c - ivec2(0, 2), 0).g)) < 0.5) o = mix(o, 1.0, 0.45); }
+  float b = (a.g > 0.5 && a.g < 0.97 ? (a.g - 0.55) * 2.5 : a.a) * 0.92, m = max(o, ((o * (2.0404 * b - 0.3324) + (-4.7951 * b + 0.6417)) * o + (2.7552 * b + 0.6903)) * o);
+  ud = vec4((1.0 - a.r * (1.0 - pow(vec3(m), vec3(1.12, 1.03, 0.9)))) * sky, 1.0);
 }`;

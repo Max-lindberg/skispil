@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three';
 import { Net } from './net.js';
 import { baneNr, hilsen, laesBesked, laesKort, mellem, mitKort, pak, pakUd } from './pakke.js';
 import AndenTraad from './render/anden-traad.js?worker&inline';
@@ -43,22 +44,78 @@ const plads = (q) => {
   return true;
 };
 
-/** Én spiller, som han er på vej til at blive tegnet: hans tråd, hans figur og hans tøj i de seneste stillinger. */
+/** En tråd, der bygger en rytter og regner hans tøj (anden-traad.js). Hver spiller har sin egen, og den lukkes, når figuren er væk. */
+class Toejtraad {
+  constructor() {
+    this.F = new Map(); // figurens nummer → det, der skal kaldes med dens svar. null = tråden er gået i stykker
+    this.nr = 0;
+    this.traad = new AndenTraad();
+    this.traad.onmessage = ({ data }) => this.F.get(data.id)?.(data);
+    this.traad.onerror = (e) => this.onerror(e);
+  }
+  /** Tråden er gået i stykker, og det får alle dens figurer at vide. */
+  onerror(e) {
+    e.preventDefault?.();
+    for (const f of [...this.F.values()]) f(null);
+  }
+  send(d, flyt) {
+    this.traad.postMessage(d, flyt);
+  }
+  ny(f) {
+    this.F.set(++this.nr, f);
+    return this.nr;
+  }
+  slip(id) {
+    if (!this.F.delete(id)) return;
+    if (this.F.size) this.send({ id, slip: true });
+    else {
+      this.traad.terminate();
+      this.lukket = true;
+    }
+  }
+}
+
+const _p = new Vector3(),
+  _q = new Quaternion(),
+  _r = new Quaternion(),
+  _fra = new Vector3(),
+  _til = new Vector3(),
+  SKI = 16 * 7; // midten af hans venstre ski
+/**
+ * Tøjet regnes i tråden, og lige efter et klip er det nogle billeder bagud. Fik kroppen den nye stilling med det gamle tøj, hang hænder og støvler løse i luften uden for ærmer og bukseben.
+ * Så længe står han, som han stod, da tøjet blev regnet, men på skiene, hvor de er nu. A = den gamle stilling, S = den nye, som får den gamle krop. Svaret flytter også stavene med.
+ */
+function somSyet(A, S) {
+  _r.fromArray(S, SKI + 3).multiply(_q.fromArray(A, SKI + 3).conjugate());
+  _fra.fromArray(A, SKI);
+  _til.fromArray(S, SKI);
+  const flyt = (X, ud = X) => {
+    for (let j = 0; j < X.length; j += 7) {
+      _p.fromArray(X, j).sub(_fra).applyQuaternion(_r).add(_til).toArray(ud, j);
+      _q.fromArray(X, j + 3)
+        .premultiply(_r)
+        .toArray(ud, j + 3);
+    }
+  };
+  flyt(A, S);
+  return flyt;
+}
+
+/** Én spiller, som han er på vej til at blive tegnet: hans tråd, hans figur og hans tøj i de seneste stillinger. sidste = der kommer ikke flere figurer i den tråd. */
 class Figur {
-  constructor(kort, S, skala, { klar, doed }) {
+  constructor(kort, S, skala, traad, sidste, { klar, doed }) {
     this.kort = kort;
     this.T = new Map(); // stillingens nummer → tøjets punkter i den
     this.tomme = [];
     this.ude = 0; // stillinger, tråden ikke har svaret på endnu
     this.vis = 0;
-    this.traad = new AndenTraad();
+    this.traad = traad;
     const ur = setTimeout(doed, 30000);
-    this.traad.onerror = (e) => {
-      e.preventDefault?.();
-      clearTimeout(ur);
-      doed();
-    };
-    this.traad.onmessage = ({ data }) => {
+    this.id = traad.ny((data) => {
+      if (!data) {
+        clearTimeout(ur);
+        return doed();
+      }
       if (!data.klar) {
         this.ude--;
         this.T.set(data.nr, data.b);
@@ -67,32 +124,35 @@ class Figur {
       clearTimeout(ur);
       this.segs = data.klar.segs;
       klar(data.klar);
-    };
-    this.stop = () => (clearTimeout(ur), this.traad.terminate());
-    this.traad.postMessage({ byg: { cfg: kort.cfg, look: kort.look, S, skala, vaevet: vaevede() } });
+    });
+    this.stop = () => (clearTimeout(ur), traad.slip(this.id));
+    if (sidste) traad.fuld = true;
+    traad.send({ id: this.id, byg: { cfg: kort.cfg, look: kort.look, S, skala, vaevet: vaevede(), sidste } });
   }
-  /** En ny stilling er kommet: få tøjet regnet derhen. Er tråden bagud, springes den over. */
-  skridt(p, vind) {
+  /** En ny stilling er kommet: få tøjet regnet derhen. Er tråden bagud, springes den over. klip = han er sat ned et nyt sted, så tøjet skal falde på plads forfra og ikke rives med derhen. */
+  skridt(p, vind, klip = false) {
+    this.klip ||= klip;
     if (!this.segs || this.ude > 4) return;
     const dt = this.t ? klem(p.t - this.t, 0.004, 0.1) : 1 / HZ,
       tom = this.tomme.pop();
     this.t = p.t;
     this.ude++;
-    this.traad.postMessage({ nr: p.nr, S: p.S, dt, vind, tom }, tom ? [tom] : []);
+    this.traad.send({ id: this.id, nr: p.nr, S: p.S, dt, vind, tom, klip: this.klip }, tom ? [tom] : []);
+    this.klip = false;
   }
-  /** Lægger tøjet til stillingerne a og b på figuren. Falsk, hvis tråden ikke har svaret endnu. */
+  /** Lægger tøjet til stillingerne a og b på figuren. Svaret er den stilling, det er syet til, hvis det ikke er de to, og ellers null. Falsk, hvis tråden ikke har svaret endnu. */
   toej(a, b) {
-    const A = this.T.has(a.nr) ? a.nr : this.T.has(b.nr) ? b.nr : this.A,
-      B = this.T.has(b.nr) ? b.nr : A;
-    if (!this.T.has(A)) return false;
-    this.anden.toej({ nr: A, lager: this.T.get(A) }, { nr: B, lager: this.T.get(B) });
+    const A = this.T.has(a.nr) ? a : this.T.has(b.nr) ? b : this.A,
+      B = this.T.has(b.nr) ? b : A;
+    if (!A || !this.T.has(A.nr)) return false;
+    this.anden.toej({ nr: A.nr, lager: this.T.get(A.nr) }, { nr: B.nr, lager: this.T.get(B.nr) });
     this.A = A;
     for (const [n, l] of this.T)
-      if (n < A) {
+      if (n < A.nr) {
         this.T.delete(n);
         if (this.tomme.length < 3) this.tomme.push(l);
       }
-    return true;
+    return A === a && B === b ? null : A;
   }
   fjern() {
     this.stop();
@@ -324,18 +384,7 @@ export class Andre {
   #rund() {
     const g = this.g,
       t = nu();
-    if (this.kortBane !== g.map) {
-      this.kortBane = g.map;
-      this.bane = baneNr(g.map);
-    }
-    // kortet sendes først, når det har stået stille en runde, så en skyder, der trækkes i, ikke sender hundrede
-    const j = JSON.stringify(mitKort(g.cfg[g.gear], g.look, this.bane));
-    if (j !== this.mit && (j === this.foer || !this.mit)) {
-      this.mit = j;
-      this.net.sendKort(JSON.parse(j));
-    }
-    this.foer = j;
-    if (billedtid() - this.sendt > 0.4) this.#send(true); // man står i menuen eller ser replay
+    if (this.net) this.#kortUd();
 
     const K = [];
     for (const [id, r] of this.L) {
@@ -349,7 +398,9 @@ export class Andre {
     }
     const tegnet = [...this.L.values()].filter((r) => r.fig).length;
     // game.tilpas() gør scenen mindre skarp, når det går for langsomt. Så ryger den fjerneste af de andre, og først efter et minut prøves der med én mere
-    if (g.skarp.k < 0.9 && tegnet && t - this.presset > 3) {
+    if (window.manual)
+      this.loft = this.max; // en optager har tid nok, og her siger farten intet om grafikkortet
+    else if (g.skarp.k < 0.9 && tegnet && t - this.presset > 3) {
       this.loft = Math.max(1, Math.min(this.loft, tegnet) - 1);
       this.presset = t;
     } else if (g.skarp.k > 0.98 && t - this.presset > 60 && this.loft < this.max) {
@@ -366,12 +417,28 @@ export class Andre {
     // de andre skal have haft tid til at sige deres numre først
     if (
       !this.p &&
-      this.net.online &&
+      this.net?.online &&
       t - this.ringet > 4 &&
       [...this.L.values()].every((r) => r.p || r.gaaet || t - r.kom > 3)
     )
       this.#vaelg();
-    this.#tael(this.net.online ? this.net.antal + 1 : null);
+    this.#tael(this.net?.online ? this.net.antal + 1 : null);
+  }
+  /** Er jeg klædt om eller på en ny bane, får de andre et nyt kort. */
+  #kortUd() {
+    const g = this.g;
+    if (this.kortBane !== g.map) {
+      this.kortBane = g.map;
+      this.bane = baneNr(g.map);
+    }
+    // kortet sendes først, når det har stået stille en runde, så en skyder, der trækkes i, ikke sender hundrede
+    const j = JSON.stringify(mitKort(g.cfg[g.gear], g.look, this.bane));
+    if (j !== this.mit && (j === this.foer || !this.mit)) {
+      this.mit = j;
+      this.net.sendKort(JSON.parse(j));
+    }
+    this.foer = j;
+    if (billedtid() - this.sendt > 0.4) this.#send(true); // man står i menuen eller ser replay
   }
   #byg(r) {
     r.bygget = nu();
@@ -379,7 +446,7 @@ export class Andre {
         if (r.ny === fig) r.ny = null;
         if (this.bygger === fig) this.bygger = null;
       },
-      fig = new Figur(r.kort, r.P.at(-1).S, this.skala, {
+      fig = new Figur(r.kort, r.P.at(-1).S, this.skala, new Toejtraad(), true, {
         doed: () => {
           r.daarlig = true; // indtil han tager noget andet på
           fig.fjern();
@@ -389,20 +456,25 @@ export class Andre {
       });
     this.bygger = r.ny = fig;
   }
+  /**
+   * Plads til de andres skygger, og filmen skal kende deres bevægelse. Det giver nye shadere til de to største pas (post.js), og første gang de bruges, må billedet vente på grafikkortet.
+   * Derfor sker det først, når den første af de andre bliver gjort klar.
+   */
+  film() {
+    const { renderer, post } = this.g;
+    this.skygge ??= new AndenSkygge(renderer, this.mobil ? 256 : 512);
+    return post.medAndre(ANDSKYGGE_PAA, { ...SKYGGE, ...ANDSKYGGE });
+  }
   /** Lægger ham på grafikkortet i små bidder, så intet billede bliver længere af det. */
   #klargoer(fig, P, r, slut) {
     const { renderer: gl, world, camera, post } = this.g,
       T = [],
       vent = (f) => this.koe.push(() => this.bygger === fig && f());
-    vent(() => {
-      // den første af alle: plads til hans skygge, og filmen skal kende hans bevægelse
-      this.skygge ??= new AndenSkygge(gl, this.mobil ? 256 : 512);
-      T.push(post.medAndre(ANDSKYGGE_PAA, { ...SKYGGE, ...ANDSKYGGE }));
-    });
+    vent(() => T.push(this.film())); // den første af alle
     vent(() => {
       const a = (fig.anden = new Anden(P));
       for (const t of a.teksturer) vent(() => gl.initTexture(t));
-      for (const f of a.trin) vent(() => f(gl));
+      for (const f of a.trin.splice(0)) vent(() => f(gl)); // de holder på mønstre på 4 MB stykket
       for (const m of a.alle)
         vent(() => {
           // shaderen skal være til filmens billede og ikke til skærmen, ellers bliver den lavet om
@@ -479,14 +551,17 @@ export class Andre {
       const a = P[i],
         b = P[i + 1] ?? a,
         S = (this.S[a.S.length] ??= new Float32Array(a.S.length));
-      if (!f.toej(a, b)) {
+      const syet = f.toej(a, b);
+      if (syet === false) {
         f.anden.skjul();
         continue;
       }
       const k = mellem(a.S, b.S, b === a ? 0 : klem((t - a.t) / (b.t - a.t), 0, 1), S),
+        flyt = syet && somSyet(syet.S, S),
+        tilMig = Math.hypot((S[0] + S[14]) / 2 - g.com.x, (S[1] + S[15]) / 2 - g.com.y, (S[2] + S[16]) / 2 - g.com.z),
         // er han der, hvor jeg selv står, eller lige foran kameraet, toner han væk. Alle begynder det samme sted
         naer = Math.min(
-          blød(0.4, 0.9, Math.hypot(S[0] - g.com.x, S[1] - g.com.y, S[2] - g.com.z)),
+          blød(0.4, 0.9, tilMig),
           blød(0.5, 1.3, Math.hypot(S[0] - oeje.x, S[1] - oeje.y, S[2] - oeje.z)),
         ),
         vis = f.vis * naer;
@@ -494,7 +569,7 @@ export class Andre {
         f.anden.skjul();
         continue;
       }
-      f.anden.tegn(S, k, vis, oeje, this.fase);
+      f.anden.tegn(S, k, vis, oeje, this.fase, flyt);
       andV[f.plads + 1].copy(f.anden.v);
       const afst = f.anden.midte.distanceTo(oeje);
       if (afst < 160) skygge.push({ plads: f.plads, midte: f.anden.midte, rod: f.anden.rod, vis });

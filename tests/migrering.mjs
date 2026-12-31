@@ -1,7 +1,7 @@
 // Ser et outfit, der er gemt med en ældre udgave af spillet, ud som før, og er alt andet i gemmestedet urørt?
 // Åbner spillet med otte slags gamle gemmer i browseren og ser, hvad der kommer ud. node tests/migrering.mjs
 import { open } from './web.mjs';
-import { OUTFITS } from '../src/render/looks.js';
+import { OUTFITS, foerSyv } from '../src/render/looks.js';
 const NOEGLE = 'tordenparken-1',
   kopi = (x) => JSON.parse(JSON.stringify(x));
 let ok = 0,
@@ -24,6 +24,10 @@ const gammelTorden = { ...smal('torden', '#0d0f12', '#ff7a1a', '#e8ecf1'), navn:
     goggles: { ...kopi(OUTFITS.natskift.goggles), form: 'retro', glas: 'obsidian', rem: 'skraa' },
   },
   guld = { ...kopi(natskift), goggles: { ...kopi(natskift.goggles), glas: 'guld' } };
+const egneSki = foerSyv(),
+  egenTroeje = foerSyv();
+egneSki.gear.c3 = '#2a6cf0';
+egenTroeje.jacket.c1 = '#36415c';
 const SAGER = [
   // Udgave 5: Havregryn (Oatmeal) er standard for alle, så den, der aldrig har rettet i Steez, skifter med
   ['udgave 3, urørt Steez bliver til Oatmeal', { v: 3, look: steez, coach: 5 }, OUTFITS.havregryn],
@@ -45,6 +49,10 @@ const SAGER = [
     { v: 3, look: gammelTorden, coach: 5 },
     { ...kopi(OUTFITS.torden), navn: 'Torden' },
   ],
+  // Udgave 7: standardsættet har fået mørke ski. De følger kun med, hvis alt i sættet er urørt. Huden er ens egen
+  ['udgave 6, urørt Oatmeal får de mørke ski', { v: 6, look: { ...foerSyv(), skin: '#57341f' }, coach: 5 }, { ...kopi(OUTFITS.havregryn), skin: '#57341f' }], // prettier-ignore
+  ['udgave 6, egne ski beholdes', { v: 6, look: egneSki, coach: 5 }, egneSki],
+  ['udgave 6, egen trøje: skiene er også urørte', { v: 6, look: egenTroeje, coach: 5 }, egenTroeje],
   ['udgave 1, aldrig rørt', { look: gammelTorden }, OUTFITS.havregryn],
   ['ny spiller', null, OUTFITS.havregryn],
 ];
@@ -115,7 +123,7 @@ for (const [navn, gemt, vent] of SAGER) {
     (!mangler(gemt.outfits, R.gemt.outfits).length && R.gemt.vol === gemt.vol && R.gemt.maps?.x?.name === 'Min bane');
   tjek(
     navn,
-    !M.length && !M2.length && form && rest && R.foer.v === 6 && R.gemt.v === 6 && !log.length,
+    !M.length && !M2.length && form && rest && R.foer.v === 7 && R.gemt.v === 7 && !log.length,
     `${R.foer.look.navn}, ${R.foer.look.jacket.type} og ${R.foer.look.pants.type}, ${R.foer.look.goggles.form} brille, udgave ${R.foer.v}${M.length || M2.length ? `, ændret: ${[...M, ...M2].join('; ')}` : ', intet ændret'}${gemt?.outfits ? `, egne outfits, baner og lyd ${rest ? 'urørt' : 'ØDELAGT'}` : ''} ${log.join(' ').slice(0, 200)}`,
   );
   await close();

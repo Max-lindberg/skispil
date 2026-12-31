@@ -14,7 +14,7 @@ import { LOOKS } from './render/post.js';
 import { FINGRE } from './enhed.js';
 import { FxSound, Replay } from './replay.js';
 import { FX } from './render/spray.js';
-import { OUTFITS, defaultLook, fuld, nyBrille } from './render/looks.js';
+import { OUTFITS, defaultLook, foerSyv, fuld, nyBrille } from './render/looks.js';
 import { h } from './ui/dom.js';
 import { checkMap } from './ui/editor.js';
 import { Kort } from './ui/kort.js';
@@ -77,17 +77,22 @@ const store = {
     }
     // Udgave 6: hjelmene er runde og matte og har et stort glas uden stel. Det kommer før udgave 5, som sammenligner med sættet, som det ser ud nu.
     if (d.v < 6 && d.look?.goggles) d.look.goggles = nyBrille(d.look);
+    // Er alt i sættet a også i b? Huden er ens egen, og navnet kan være dansk
+    const ens = (a, b) =>
+      a && typeof a === 'object'
+        ? Object.keys(a).every((k) => k === 'skin' || k === 'navn' || ens(a[k], b?.[k]))
+        : a === b;
     if (d.v < 5) {
-      // Udgave 5: Havregryn er standard for alle. Går man stadig i Steez fra før uden selv at have rettet i det, skifter man med. Huden er ens egen.
-      const ens = (a, b) =>
-        a && typeof a === 'object'
-          ? Object.keys(a).every((k) => k === 'skin' || k === 'navn' || ens(a[k], b?.[k]))
-          : a === b;
+      // Udgave 5: Havregryn er standard for alle. Går man stadig i Steez fra før uden selv at have rettet i det, skifter man med.
       if (d.look && ens(fuld(OUTFITS.steez), fuld(d.look)))
         d.look = { ...defaultLook(), ...(d.look.skin && { skin: d.look.skin }) };
       d.v = 5;
     }
-    if (d.v < 6) d.v = 6;
+    if (d.v < 7) {
+      // Udgave 7: standardsættet har fået mørke ski med en lys kant. Har man rettet det mindste i sættet, beholder man sine
+      if (d.look && ens(foerSyv(), d.look)) d.look.gear = defaultLook().gear;
+      d.v = 7;
+    }
     d.look = mix(defaultLook(), d.look);
     // gemte navne fra den danske udgave bliver til de engelske
     const EN = {
@@ -169,6 +174,7 @@ const store = {
       gear: g.gear,
       tid: g.time0,
       view: g.cam.view,
+      steady: g.cam.op.rolig || undefined,
       pixels: g.maxPixels,
       quality: g.quality,
       invertY: g.input.invertY,
@@ -198,6 +204,8 @@ async function start() {
   // Lad startbilledet blive tegnet én gang, før det tunge begynder. Fanen kan være skjult, og så kommer der intet billede at vente på.
   await new Promise((r) => (requestAnimationFrame(() => setTimeout(r)), setTimeout(r, 150)));
   store.load();
+  // Browserens lydtjeneste kan være flere sekunder om at vågne, og den første AudioContext står stille og venter på den. Et spørgsmål til den vækker den, mens alt det andet bliver hentet
+  navigator.mediaDevices?.enumerateDevices?.().catch(() => {});
   // skrifterne bruges også på flag, tøj og ski
   await Promise.all([
     document.fonts.load('400 40px "Archivo Black"'),
@@ -226,12 +234,15 @@ async function start() {
   }); // til prøverne
 
   // ---- lyd (må først starte efter et klik eller tast)
-  let snd = null;
+  let snd = null,
+    sover = null; // hele motoren, bygget bag startbilledet
+  Sound.sted = game.natur;
+  const lyd = () =>
+    new Sound(new AudioContext({ latencyHint: 'interactive' }), store.data.vol ?? 0.8, !!store.data.blafrer);
   const wake = (e) => {
     if (e?.type === 'pointerdown' && e.pointerType === 'touch') return; // en finger tæller først som et tryk, når den slipper glasset
     if (!snd) {
-      const ctx = new AudioContext({ latencyHint: 'interactive' });
-      snd = new Sound(ctx, store.data.vol ?? 0.8);
+      snd = sover ?? lyd();
       game.fxs = new FxSound(snd);
       rp.sound = new FxSound(snd);
       window.snd = snd;
@@ -240,6 +251,7 @@ async function start() {
   };
   for (const e of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(e, wake, { passive: true });
   game.on('volume', (v) => snd?.volume(v));
+  game.on('blafrer', (v) => snd && (snd.blafrer = v));
 
   let wasRail = 0,
     wasG = 1;
@@ -260,6 +272,14 @@ async function start() {
       game.cam.bump(1.2);
     }
     if (ev.some((e) => e.type === 'grab')) I.rumble(0.15, 0.5, 60);
+    // I en butter kan man mærke skien blive ladt op, og det giver et dunk, når den smider ham op
+    const lad = game.sim.ctrl.butter.lad;
+    if (lad > 0.05 && game.frameN % 6 === 0) I.rumble(0, 0.35 * lad * lad, 110);
+    for (const e of ev)
+      if (e.type === 'pop') {
+        I.rumble(0.3 + 0.6 * e.lad, 0.5, 130);
+        snd?.hit('pop', 0.5 + 0.6 * e.lad);
+      }
     wasRail = fx[FX.rail];
     wasG = fx[FX.ground];
   });
@@ -443,9 +463,18 @@ async function start() {
   };
   if (!store.data.alene) andre.opvarm();
   if (!location.search.includes('kold')) await game.warmup();
+  // Lyden bygges her og sover, til man rører noget. I klikket på Ride stod billedet stille imens. Vil browseren ikke være med til det, bygges den i klikket
+  try {
+    sover = lyd();
+    sover.ctx.suspend().catch(() => {});
+    sover.rum.byg();
+  } catch {
+    sover = null;
+  }
   last = performance.now();
   step(0.016);
   game.post.klar(game.world.scene, game.camera);
+  ui.varm();
   if (!location.search.includes('direkte')) ui.open('kør');
   requestAnimationFrame(loop);
   load.classList.add('aaben'); // kæberne åbner sig, og bakken kommer til syne

@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Quaternion, Sphere, Vector3 } from 'three';
 import { FELT, KERNE } from './cloth-kernel.js';
 import { cone, len, smin, surfaceNets, project } from './sdf.js';
-import { BUKSER, HAETTEHUL, TOPPE, bukser, kant, overdel, skoed } from './snit.js';
+import { BUKSER, HAETTEHUL, TOPPE, bukser, forneden, kant, overdel, skoed } from './snit.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
   lerp = (a, b, t) => a + (b - a) * t,
@@ -239,7 +239,7 @@ export function cut(kind, sk, o) {
         d = [e[0] - b[0], e[1] - b[1], e[2] - b[2]],
         n = len(...d),
         u = d.map((q) => q / n),
-        ex = 0.055 + (o.length ?? 0);
+        ex = forneden(o.length);
       return {
         a,
         b,
@@ -278,7 +278,7 @@ export function cut(kind, sk, o) {
   const info = (x, y, z) => {
     const i = x < 0 ? 0 : 1,
       A = legs[i],
-      tot = sk.thigh + sk.shin + 0.055 + (o.length ?? 0),
+      tot = sk.thigh + sk.shin + forneden(o.length),
       al = clamp(((x - A.a[0]) * A.u[0] + (y - A.a[1]) * A.u[1] + (z - A.a[2]) * A.u[2]) / tot, 0, 1),
       hip = ss(-0.12, 0.02, y);
     return {
@@ -549,6 +549,18 @@ export class Garment {
       haeng = kind === 'jacket' ? this.#haengende(C.P[2].p) : this.rest,
       krymp = (this.krymp = new Float32Array(n)),
       antal = new Uint8Array(n);
+    // Bukserne er løse rundt om benet, men ikke på langs (snit.js): en tråd får sin del af det løse efter, hvilken vej den løber
+    const paaLangs = (a, b, l) => {
+      const r = this.rest,
+        c = (r[a * 3 + 1] - r[b * 3 + 1]) / (l || 1);
+      return (
+        1 +
+        c *
+          c *
+          (C.paaLangs((r[a * 3] + r[b * 3]) / 2, (r[a * 3 + 1] + r[b * 3 + 1]) / 2, (r[a * 3 + 2] + r[b * 3 + 2]) / 2) -
+            1)
+      );
+    };
     // Blandet rækkefølge i faste portioner, så trækket ikke altid løber samme vej
     const stiff = o.stiff ?? 0.5,
       T = [];
@@ -568,7 +580,7 @@ export class Garment {
         T.push([
           a,
           b,
-          Math.max(0.3 * h * sk.k, L * lerp(1, C.slack, loose)),
+          Math.max(0.3 * h * sk.k, L * (1 + (C.slack - 1) * loose * (C.paaLangs ? paaLangs(a, b, L0) : 1))),
           t === 0 ? 0.92 : t === 1 ? 0.3 : lerp(0.035 + 0.16 * stiff, 0.8, (tryk[a] + tryk[b]) / 2),
         ]);
       }

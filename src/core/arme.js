@@ -9,12 +9,12 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
  * bag/op = pinden ned og op: armene bagud, når han folder sig frem, og helt åbne, når han lægger sig tilbage.
  */
 const SVING = { foerer: [28, -40], foelger: [-42, 36], bag: [6, -44], op: [30, 26] },
-  RO = { ud: 10, frem: -5, fri: 13 }, // ro: begge hænder lavt ved lommerne, og armen over det frie ben lidt foran
+  RO = { ud: 10, frem: -5, fri: 20 }, // ro: begge hænder lavt ved lommerne, og armen over det frie ben lidt foran
   RAIL = [62, 12], // på rails er armene ude og holder balancen
   INDE = [26, -22], // i et sving hænger den inderste hånd lavt og bagved
   YDRE = [44, 16], // og den yderste er ude og lidt fremme
-  SNUDE = [34, -30], // nose butter: kroppen er ude over snuden, så armene er modvægt bagved
-  HALE = [34, 34], // tail butter: omvendt
+  SNUDE = [56, -40], // nose butter: kroppen er ude over snuden, så armene er modvægt bagved
+  HALE = [54, 40], // tail butter: omvendt
   // I luften styrer armene, hvor hurtigt han drejer: [helt ude, helt inde]. Helt inde er langs siden og ikke foran maven.
   SPIN = [62, 7],
   FLIP = [48, 9];
@@ -29,6 +29,11 @@ export class Arme {
     this.c = c;
     this.a = [0, 1].map(() => ({ x: 0, y: 0, dx: 0, dy: 0, ud: RO.ud * DEG, frem: 0 }));
     this.ref = V(0, -1, 0); // den vej, armene hænger, set fra brystet
+    this.hvil = V(0, -1, 0); // det samme, når de er i ro
+    this.pen = V(0, -1, 0); // og når de svinger som penduler
+    this.dpen = V(); // så hurtigt svinger de
+    this.vb = V(); // brystets fart sidst
+    this.ab = V(); // og hvor hårdt der bliver trukket i skuldrene, m/s²
     this.hjem = 0; // så længe er armene spændte endnu efter en tuck, sekunder
   }
 
@@ -43,14 +48,34 @@ export class Arme {
     // En arm er tung og kommer lidt bagefter, når ryggen vipper. Uden det følger hænderne hver lille bevægelse i kroppen og ser nervøse ud.
     _v.copy(UP).negate().applyQuaternion(r.quat(2, _q).conjugate()).lerp(NED, c.luftA);
     if (_v.lengthSq() < 1e-4) _v.copy(NED);
-    this.ref.lerp(_v.normalize(), 1 - Math.exp(-lerp(2.5, 40, c.luftA) * dt)).normalize();
+    this.hvil.lerp(_v.normalize(), 1 - Math.exp(-lerp(2.5, 40, c.luftA) * dt)).normalize();
+    // Kører han bare, hænger de som penduler: de bliver også trukket i, når skuldrene skifter fart, og svinger et par gange, før de falder til ro.
+    // De svinger frem og tilbage på 1,26 s. Skifter han kant hvert 0,6 s, er det næsten samme takt, og så byggede de sig op og væltede ham. Derfor er de kun løse, når han ikke arbejder.
+    const loes = c.liv.m, // 0, når han vrider op, kaster, roterer eller lander
+      fri = loes * (1 - Math.max(c.luftA, c.railS ?? 0, smooth(0.1, 0.35, c.liv.sving)));
+    _f.set(r.vel[6], r.vel[7], r.vel[8]);
+    if (this.vb.lengthSq())
+      this.ab.lerp(_x.copy(_f).sub(this.vb).divideScalar(dt).clampLength(0, 25), 1 - Math.exp(-10 * dt));
+    this.vb.copy(_f);
+    _v.copy(UP)
+      .multiplyScalar(-c.tw.gravity)
+      .addScaledVector(this.ab, -0.6)
+      .normalize()
+      .applyQuaternion(r.quat(2, _q).conjugate());
+    this.dpen.addScaledVector(_v.sub(this.pen), 25 * dt).multiplyScalar(Math.exp(-2 * lerp(1, 0.3, fri) * 5 * dt));
+    this.pen.addScaledVector(this.dpen, dt).normalize();
+    this.dpen.addScaledVector(this.pen, -this.dpen.dot(this.pen));
+    this.ref
+      .copy(this.hvil)
+      .lerp(this.pen, fri * 0.5)
+      .normalize(); // det halve er nok. Med det hele hænger de to hænder for ens
     for (let i = 0; i < 2; i++) {
       const a = this.a[i],
         sg = i ? 1 : -1,
         w = sg * (rs.x - a.x) > 0 ? 17 : 12;
-      a.dx += (w * w * (rs.x - a.x) - 2 * 0.55 * w * a.dx) * dt;
+      a.dx += (w * w * (rs.x - a.x) - 2 * lerp(0.55, 0.45, loes) * w * a.dx) * dt;
       a.x += a.dx * dt;
-      a.dy += (14 * 14 * (rs.y - a.y) - 2 * 0.6 * 14 * a.dy) * dt;
+      a.dy += (14 * 14 * (rs.y - a.y) - 2 * lerp(0.6, 0.48, loes) * 14 * a.dy) * dt;
       a.y += a.dy * dt;
     }
   }
@@ -61,18 +86,32 @@ export class Arme {
     if (air) {
       const [u, n] = c.flipping ? FLIP : SPIN;
       o.set(lerp(u, n, c.armsIn), lerp(-6, 4, c.armsIn), 0);
+      // I svævet er der tid til at være løs: hver arm tegner sin egen lille, rolige cirkel
+      const k = c.liv.loes * lerp(1, 0.35, Math.min(1, Math.abs(c.wspin ?? 0) / 4)),
+        t = c.time * 2.3 + i * 1.9;
+      o.x += 7 * k * Math.sin(t);
+      o.y += 11 * k * Math.cos(t * 0.93);
     } else {
       const t = c.time * 0.55 + i * 2.1, // lidt liv, så de to arme aldrig står helt ens
         fri = (0.5 - 0.5 * sg * c.hv) * c.ro, // 1 = armen over det frie ben
         up = c.r.stance.arms,
         bu = c.butter;
-      o.set(RO.ud + 1.6 * Math.sin(t), RO.frem + RO.fri * fri + 2.6 * Math.sin(t * 0.83 + 1), 0);
+      const l = c.liv.m; // er han løs, rører de sig mere
+      o.set(
+        RO.ud + lerp(1.6, 2.4, l) * Math.sin(t),
+        RO.frem + RO.fri * fri + lerp(2.6 * Math.sin(t * 0.83 + 1), 4.5 * Math.sin(t * 1.63 + 1), l),
+        0,
+      );
       o.lerp(_v.set(70, 22, 0), up); // «Arme ud til siden» i menuen
       o.lerp(
         sg * c.svS > 0 ? _v.set(INDE[0], INDE[1], 0) : _v.set(YDRE[0], YDRE[1], 0),
         Math.min(1, Math.abs(c.svS) * 1.5),
       );
-      if (bu.s) o.lerp(bu.e > 0 ? _v.set(SNUDE[0], SNUDE[1], 0) : _v.set(HALE[0], HALE[1], 0), bu.s * 0.8);
+      if (bu.s) {
+        o.lerp(bu.e > 0 ? _v.set(SNUDE[0], SNUDE[1], 0) : _v.set(HALE[0], HALE[1], 0), bu.s);
+        o.y -= bu.e * bu.s * clamp(bu.dw * 6, 0, 32); // de bliver kastet den modsatte vej, når han lægger sig ud
+        o.x -= sg * bu.s * clamp(bu.vs * 45, -26, 26); // og de svinger til siden, når han vakler, som på en slap line
+      }
       o.lerp(_v.set(RAIL[0], RAIL[1], 0), c.railS * 0.85);
     }
     return o.multiplyScalar(DEG);
@@ -90,7 +129,7 @@ export class Arme {
       a = this.a[i],
       sg = i ? 1 : -1,
       g = this.#grund(i, sg, air, _g),
-      fart = air ? 11 : c.landT < 0.5 ? 5 : 7;
+      fart = air ? 11 : c.butter.s > 0.1 ? 10 : c.landT < 0.5 ? 5 : 7;
     a.ud = damp(a.ud, g.x, fart, dt);
     a.frem = damp(a.frem, g.y, fart, dt);
     // I luften må pinden ikke tage magten fra armene, når de er helt ude for at bremse eller helt inde for at speede op.

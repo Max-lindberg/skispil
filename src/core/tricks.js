@@ -353,7 +353,7 @@ export class TrickTracker {
         60 * a.t +
         (n.skrue * 1.1 + n.k * 420) * skaev +
         n.grabs.reduce((s, g) => s + Math.min(1.6, g.t) * 260, 0) +
-        (a.but ? 120 : 0),
+        (a.but ? 150 + 70 * a.but.t + 200 * a.but.max + n.skrue * 0.4 : 0), // et trick fra en butter er sværere: ladet på enden tæller med, og spinnet giver mere
     };
   }
 

@@ -23,244 +23,75 @@ import {
   UnsignedByteType,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderTarget,
 } from 'three';
-import { clamp, lerp, smooth } from '../core/math.js';
+import { lerp, smooth } from '../core/math.js';
+import { bevoks } from './bevoksning.js';
 import { HOEJDE, POLAR } from './fjeld.js';
 import { LAG } from './skygge.js';
+import { ARTER, FJERNE, kvistark, mulberry, traeGeometri } from './traeer.js';
 
 /**
- * Skoven. Tæt på er hver gran et par hundrede grene med nåle og sne på (tegnet nål for nål ved opstart).
- * Længere væk er den et billede af det samme træ, taget fra otte sider med farve, retning og skygge, så lyset stadig falder rigtigt på det.
+ * Skoven. Tæt på er hvert træ et par hundrede grene med nåle og puder af sne (traeer.js). Hvilken art der står hvor, og hvor meget sne den bærer, står i bevoksning.js.
+ * Længere væk er det et billede af det samme træ, taget fra otte sider med farve, retning, dybde og skygge, så lyset stadig falder rigtigt på det.
  * Derfor kan der stå over 20.000 træer op ad fjeldsiderne. Træerne langs pisten står, hvor banen siger (terrain.js), for dem kan man køre ind i.
  */
-const SLAGS = 3,
-  SIDER = 8,
-  BRED = 0.5, // billedets bredde i forhold til træets højde
-  NAER = 44, // herfra og ind tegnes grenene. De sidste meter blandes de to udgaver
-  BLAND = 8;
-
-function mulberry(a) {
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** To grene som flade trekanter: til venstre set ovenfra, til højre fra siden med hængende kviste. R = tone, G = sne, B = bark. */
-function grenGeometri() {
-  const rng = mulberry(31),
-    P = [],
-    C = [];
-  let ox = -1; // hvilken halvdel af billedet
-  const tri = (a, b, c, f) => {
-      for (const [x, y] of [a, b, c]) {
-        P.push(ox + clamp(x, 0.002, 0.998), clamp(y, -0.495, 0.495) * 2, 0);
-        C.push(...f);
-      }
-    },
-    streg = (x, y, v, l, w, f) => {
-      const c = Math.cos(v),
-        s = Math.sin(v);
-      tri([x - s * w, y + c * w], [x + s * w, y - c * w], [x + c * l, y + s * l], f);
-    },
-    naale = (x, y, v, l, tone) => {
-      streg(x, y, v, l, 0.0035, [0.3, 0, 0.7]);
-      for (let q = 0; q < l; q += 0.0042) {
-        const px = x + Math.cos(v) * q,
-          py = y + Math.sin(v) * q,
-          k = 0.027 * (0.75 + rng() * 0.5) * (1 - 0.35 * (q / l));
-        for (const d of [-1, 1])
-          streg(px, py, v + d * (0.55 + rng() * 0.45), k, 0.0021, [clamp(tone + (rng() - 0.5) * 0.5, 0, 1), 0, 0]);
-      }
-    },
-    sne = (x, y, r, fl = 1) => {
-      const n = 9,
-        f = [0.82 + rng() * 0.18, 1, 0],
-        a0 = rng() * 6,
-        k = Array.from({ length: n }, (_, i) => {
-          const a = a0 + (i / n) * 6.2832,
-            q = r * (0.7 + rng() * 0.45);
-          return [x + Math.cos(a) * q, y + Math.sin(a) * q * fl];
-        });
-      for (let i = 0; i < n; i++) tri([x, y], k[i], k[(i + 1) % n], f);
-    },
-    G = [];
-  // ovenfra: en vifte
-  const bred = (u) => 0.45 * (1 - u) ** 0.62 * smooth(-0.06, 0.24, u) + 0.03;
-  naale(0, 0, 0, 0.97, 0.5);
-  for (let i = 0; i < 19; i++)
-    for (const d of [-1, 1]) {
-      const u = 0.03 + (i / 19) * 0.92 + rng() * 0.02,
-        v = d * (0.72 + rng() * 0.28),
-        l = Math.min(bred(u) / Math.sin(Math.abs(v)), 1.02 - u) * (0.75 + rng() * 0.32),
-        tone = 0.25 + rng() * 0.5;
-      for (let j = 1; j < 5; j++) {
-        const q = (j / 5) * l;
-        for (const e of [-1, 1])
-          if (rng() < 0.85)
-            naale(u + Math.cos(v) * q, Math.sin(v) * q, v + e * (0.55 + rng() * 0.3), (l - q) * 0.42 + 0.02, tone);
-      }
-      naale(u, 0, v, l, tone + 0.15);
-      G.push([u, 0, v, l]);
-    }
-  for (const [u, y, v, l] of G)
-    for (let q = 0.02; q < l; q += 0.03)
-      if (rng() < 0.62) sne(u + Math.cos(v) * q, y + Math.sin(v) * q, 0.014 + rng() * 0.026 * (1 - (0.5 * q) / l));
-  for (let q = 0.03; q < 0.95; q += 0.028) if (rng() < 0.8) sne(q, (rng() - 0.5) * 0.02, 0.022 + rng() * 0.024);
-  // fra siden: kviste, der hænger
-  ox = 0;
-  const ryg = (u) => 0.3 - u * u * 0.12;
-  for (let i = 0; i < 46; i++) {
-    const u = 0.02 + (i / 46) * 0.94,
-      l = (0.62 * (1 - u) ** 0.7 * smooth(-0.1, 0.3, u) + 0.05) * (0.5 + rng() * 0.6),
-      v = -1.5 + (rng() - 0.35) * 0.55;
-    naale(u, ryg(u), v, l, 0.2 + rng() * 0.45);
-    for (let j = 1; j < 4; j++)
-      naale(
-        u + Math.cos(v) * l * j * 0.25,
-        ryg(u) + Math.sin(v) * l * j * 0.25,
-        v + (rng() < 0.5 ? 0.6 : -0.6),
-        l * 0.24,
-        0.2 + rng() * 0.4,
-      );
-  }
-  for (let u = 0; u < 0.95; u += 0.05) naale(u, ryg(u), -0.24 * u, 0.06, 0.5);
-  for (let u = 0.02; u < 0.96; u += 0.024) if (rng() < 0.86) sne(u, ryg(u) + 0.012, 0.024 + rng() * 0.02, 0.62);
-  // et hjørne med ren bark til stammen
-  tri([0.96, -0.5], [1, -0.5], [1, -0.44], [0.5, 0, 1]);
-  tri([0.96, -0.5], [1, -0.44], [0.96, -0.44], [0.5, 0, 1]);
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(Float32Array.from(P), 3));
-  g.setAttribute('c', new BufferAttribute(Float32Array.from(C), 3));
-  return g;
-}
-
-/** En gran med højden 1: stamme, grene i kranse og hængende kviste. `ao` = hvor meget lys der når derind. */
-function traeGeometri(slags, kranse, tal) {
-  const rng = mulberry(slags * 97 + 5),
-    smal = [0.165, 0.195, 0.14][slags],
-    P = [],
-    N = [],
-    U = [],
-    A = [],
-    I = [],
-    v3 = (x, y, z, n, u, v, ao) => {
-      const l = Math.hypot(...n) || 1;
-      P.push(x, y, z);
-      N.push(n[0] / l, n[1] / l, n[2] / l);
-      U.push(u, v);
-      A.push(ao);
-      return P.length / 3 - 1;
-    };
-  // stammen
-  for (let i = 0; i < 6; i++)
-    for (const [y, r] of [
-      [-0.04, 0.0135],
-      [0.96, 0.002],
-    ]) {
-      const a = (i / 5) * 6.2832;
-      v3(Math.sin(a) * r, y, Math.cos(a) * r, [Math.sin(a), 0.1, Math.cos(a)], 0.99, 0.02, y < 0 ? 0.55 : 0.4);
-    }
-  for (let i = 0; i < 5; i++) I.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
-  let az = rng() * 6;
-  for (let i = 0; i < kranse; i++) {
-    const t = 0.075 + 0.895 * (i / (kranse - 1)) ** 0.94,
-      L = smal * (1 - t) ** 0.78 * (0.88 + rng() * 0.24) + 0.013,
-      n = t > 0.93 ? 3 : t > 0.8 ? tal - 2 : tal;
-    for (let b = 0; b < n; b++) {
-      az += 6.2832 / n + (rng() - 0.5) * 0.7 + (b ? 0 : 1.1);
-      const l = L * (0.58 + rng() * 0.66),
-        op = lerp(-0.34, 0.95, t ** 2.1) + (rng() - 0.5) * 0.24,
-        haeng = l * (0.34 * (1 - t) + 0.04),
-        y0 = t + (rng() - 0.5) * 0.045 * (1 - t * 0.7),
-        s = Math.sin(az),
-        c = Math.cos(az),
-        w = l * lerp(0.52, 0.42, t),
-        k0 = P.length / 3,
-        dyb = lerp(0.62, 1, t);
-      for (let j = 0; j < 4; j++) {
-        const q = j / 3,
-          r = q * l * Math.cos(op) + 0.004,
-          y = y0 + q * l * Math.sin(op) - haeng * q * q;
-        for (const v of [-1, 0, 1])
-          v3(
-            s * r + c * v * w,
-            y - Math.abs(v) * w * 0.3,
-            c * r - s * v * w,
-            [s * (0.35 + 0.5 * q) + c * v * 0.45, 0.85, c * (0.35 + 0.5 * q) - s * v * 0.45],
-            q * 0.5,
-            0.5 + v * 0.5,
-            clamp(0.16 + 0.84 * q ** 0.8 + Math.abs(v) * 0.12, 0, 1) * dyb,
-          );
-      }
-      for (let j = 0; j < 3; j++)
-        for (let v = 0; v < 2; v++) {
-          const q = k0 + j * 3 + v;
-          I.push(q, q + 3, q + 1, q + 1, q + 3, q + 4);
-        }
-      // de hængende kviste under grenen
-      if (t < 0.93) {
-        const k1 = P.length / 3,
-          hh = l * 0.62;
-        for (let j = 0; j < 4; j++) {
-          const q = j / 3,
-            r = q * l * Math.cos(op) + 0.004,
-            y = y0 + q * l * Math.sin(op) - haeng * q * q + hh * 0.2,
-            d = b % 2 ? 1 : -1;
-          for (const v of [0, 1])
-            v3(
-              s * r + c * d * v * hh * 0.12,
-              y - v * hh,
-              c * r - s * d * v * hh * 0.12,
-              [s * 0.9 + c * d * 0.45, 0.25, c * 0.9 - s * d * 0.45],
-              0.5 + q * 0.5,
-              1 - v,
-              clamp(0.12 + 0.7 * q, 0, 1) * dyb * (1 - v * 0.35),
-            );
-        }
-        for (let j = 0; j < 3; j++) {
-          const q = k1 + j * 2;
-          I.push(q, q + 1, q + 2, q + 2, q + 1, q + 3);
-        }
-      }
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(Float32Array.from(P), 3));
-  g.setAttribute('normal', new BufferAttribute(Float32Array.from(N), 3));
-  g.setAttribute('uv', new BufferAttribute(Float32Array.from(U), 2));
-  g.setAttribute('ao', new BufferAttribute(Float32Array.from(A), 1));
-  g.setIndex(I);
-  return g;
-}
+const SIDER = 8,
+  BRED = 0.5625, // billedets bredde i forhold til træets højde
+  DYB = 0.6, // så dybt er billedet
+  NAER = 38, // herfra og ind tegnes grenene. De sidste meter blandes de to udgaver
+  BLAND = 8,
+  PLADSER = 90,
+  SYN = 150, // så langt væk ses driverne om træer og ting
+  /** Et tal mellem 0 og 1, som hører til stedet, så det samme træ er ens tæt på og langt væk */
+  egetTal = (x, z) => Math.abs(Math.sin(x * 12.9898 + z * 4.1414) * 4375.85) % 1;
 
 const STOEJ = `float skNoise(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
-/** Nåle, bark og sne. tone, sne og bark fra billederne. fr = træets eget tal, så to graner aldrig er helt ens. */
+/**
+ * Nåle, bark og sne. Gran er næsten sort mod sneen, og kun spidserne er grønne. Cembra er blåligere, lærkens kviste er gulbrune og et dødt træ gråt.
+ * tone og bark kommer fra billederne. fr = træets eget tal, så to af samme art aldrig er helt ens.
+ */
 const FARVE = `
-vec3 granfarve(vec3 t, float fr, float op){
-  vec3 n = mix(vec3(0.011, 0.024, 0.014), vec3(0.058, 0.090, 0.040), t.r * t.r); n *= mix(0.7, 1.3, fr); n = mix(n, vec3(0.115, 0.085, 0.062) * (0.4 + t.r), t.b);
-  float s = clamp(t.g * mix(0.55, 1.2, fract(fr * 7.3)) * op, 0.0, 1.0); return mix(n, vec3(0.86, 0.885, 0.92) * (0.86 + 0.14 * t.r), s); }`;
-/** Lyset i en krone: himlens lys når ikke ind til stammen, og sneen på grenene lyser igennem, når solen står bag træet. */
+const vec3 NM[10] = vec3[10](vec3(0.0065, 0.0125, 0.0075), vec3(0.0075, 0.0140, 0.0080), vec3(0.0085, 0.0125, 0.0070), vec3(0.0070, 0.0130, 0.0080), vec3(0.0065, 0.0130, 0.0100), vec3(0.050, 0.032, 0.018), vec3(0.060, 0.055, 0.050), vec3(0.0085, 0.0165, 0.0085), vec3(0.0070, 0.0130, 0.0085), vec3(0.05, 0.04, 0.03));
+const vec3 NL[10] = vec3[10](vec3(0.046, 0.064, 0.026), vec3(0.050, 0.072, 0.029), vec3(0.056, 0.060, 0.026), vec3(0.046, 0.066, 0.028), vec3(0.030, 0.050, 0.033), vec3(0.175, 0.118, 0.066), vec3(0.23, 0.22, 0.205), vec3(0.056, 0.088, 0.032), vec3(0.046, 0.070, 0.036), vec3(0.2, 0.15, 0.1));
+vec3 naalefarve(float tone, float bark, float fr, int art){
+  vec3 n = mix(NM[art], NL[art], tone * tone) * mix(0.72, 1.28, fr); n = mix(n, n * vec3(1.22, 1.0, 0.80), fract(fr * 13.7) * 0.7);
+  vec3 b = art == 5 || art == 6 ? n : art == 8 ? mix(vec3(0.030, 0.017, 0.012), vec3(0.135, 0.085, 0.060), tone) : mix(vec3(0.030, 0.023, 0.018), vec3(0.150, 0.130, 0.108), tone); // lav på barken giver de lyse pletter
+  return mix(n, b, bark); }
+const vec3 SNE = vec3(0.875, 0.895, 0.925);`;
+/**
+ * Lyset i en krone. Himlens lys når ikke ind til stammen. Nåle og sne er tynde: står solen bag træet, kommer en del af lyset igennem, varmest i spidserne.
+ */
 const KRONELYS = `
-  reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO; reflectedLight.directSpecular *= 0.4;
+  reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO * 0.5; reflectedLight.directSpecular *= 0.05 + 0.15 * gSne;
   #if NUM_DIR_LIGHTS > 0
-  { vec3 l = directionalLights[0].direction; float bag = clamp(dot(-geometryNormal, l) * 0.6 + 0.4, 0.0, 1.0); reflectedLight.directDiffuse += directionalLights[0].color * gSol * bag * gAO * diffuseColor.rgb * RECIPROCAL_PI * 0.42; reflectedLight.directDiffuse *= mix(0.35, 1.0, gAO); }
+  { vec3 l = directionalLights[0].direction; float bag = clamp(dot(-geometryNormal, l) * 0.6 + 0.4, 0.0, 1.0), imod = clamp(dot(geometryViewDir, -l), 0.0, 1.0); imod *= imod; imod *= imod;
+    reflectedLight.directDiffuse *= mix(0.30, 1.0, gAO);
+    reflectedLight.directDiffuse += directionalLights[0].color * gSol * RECIPROCAL_PI * gAO * (diffuseColor.rgb * bag * 0.42 + mix(vec3(0.052, 0.045, 0.011), vec3(0.42, 0.41, 0.40), gSne) * gTynd * imod); }
   #endif`;
+/** Hvor meget sne bærer denne side af træet? Solsiden har smidt sin, og vinden har pakket den fast i læ. uSolside = fra træet mod middagssolen */
+const LAST = `uniform vec2 uSolside; uniform vec4 uVind; uniform float uNysne;
+float lastHer(float last, vec2 ud){ return clamp(last + uNysne - 0.20 * dot(ud, uSolside), 0.0, 1.0); }
+vec2 svaj(vec3 fod, float y, float h, float fr){ float a = uVind.w * (1.5 - 0.05 * h) + fod.x * 0.05 + fod.z * 0.031 + fr * 2.0; return uVind.xy * (y * y * h * 0.0042 * uVind.z) * (0.45 + 0.55 * sin(a) + 0.3 * sin(a * 2.3 + fr * 6.0)); }`;
 
 export class Skov {
   constructor(renderer, fjeld, lille = false) {
     this.r = renderer;
     this.fjeld = fjeld;
     this.lille = lille;
-    this.geo = [0, 1, 2].map((k) => traeGeometri(k, lille ? 17 : 23, lille ? 5 : 6));
+    const former = ARTER.map((_, k) => traeGeometri(k, lille));
+    this.geo = former.map((f) => f.g);
+    this.kast = former.map((f) => f.skygge);
+    this.antal = new Uint16Array(ARTER.length);
     this.u = {
       uGren: { value: this.#gren() },
       uFoto: { value: null },
       uFotoN: { value: null },
       uNaer: { value: new Vector2(NAER - BLAND, NAER) },
+      uSolside: { value: new Vector2(-0.5, -0.86) },
+      uVind: { value: new Vector4(1, 0, 0, 0) }, // retning, styrke i m/s og tid
+      uNysne: { value: 0 },
       ...fjeld.u,
     };
     this.#fotos();
@@ -271,7 +102,8 @@ export class Skov {
     this.dybde.colorWrite = false;
     this.gruppe = new Group();
     this.naerMesh = this.geo.map((g) => {
-      const m = new InstancedMesh(g, this.mNaer, 90);
+      const m = new InstancedMesh(g, this.mNaer, PLADSER);
+      g.setAttribute('iL', (m.userData.last = new InstancedBufferAttribute(new Float32Array(PLADSER * 3), 3)));
       m.count = 0;
       m.frustumCulled = false;
       m.receiveShadow = true;
@@ -279,12 +111,14 @@ export class Skov {
       return m;
     });
     this.sidst = new Vector3(1e9, 0, 0);
+    this.taetpaa = []; // de træer, der tegnes med grene lige nu
+    this.naerved = []; // driverne om træer og ting (ting.js). De er så lave, at man kun ser dem på nært hold
   }
   #gren() {
     const s = new Scene(),
       c = new OrthographicCamera(-1, 1, 1, -1, -1, 1),
-      g = grenGeometri(),
-      t = new WebGLRenderTarget(1024, 512, {
+      g = kvistark(),
+      t = new WebGLRenderTarget(this.lille ? 1024 : 2048, this.lille ? 512 : 1024, {
         type: UnsignedByteType,
         format: RGBAFormat,
         minFilter: LinearMipmapLinearFilter,
@@ -306,7 +140,7 @@ export class Skov {
     t.texture.anisotropy = 4;
     q.frustumCulled = false;
     s.add(q);
-    this.#tegn(t, s, c, new Color(0.4, 0.3, 0), 0);
+    this.#tegn(t, s, c, new Color(0, 0, 0), 0);
     g.dispose();
     m.dispose();
     return t.texture;
@@ -323,13 +157,16 @@ export class Skov {
     r.setClearColor(f, a);
     r.setRenderTarget(gl);
   }
-  /** Billederne af hver slags gran fra otte sider. Tegnes i dobbelt størrelse og skaleres ned, så hver nål tæller med. */
+  /**
+   * Billederne af hver art fra otte sider. Tegnes i dobbelt størrelse og skaleres ned, én art ad gangen, så hver nål tæller med.
+   *   farve  R = tone (under 0,2 er det bark), G = sne på et træ med lidt på, B = sne på et tungt træ
+   *   form   RG = fladens retning set fra kameraet, B = dybde, A = hvor meget himmel der når ind
+   */
   #fotos() {
-    const w = this.lille ? 128 : 256,
-      h = w * 2,
+    const w = this.lille ? 126 : 234,
+      h = this.lille ? 224 : 416,
       W = w * SIDER,
-      H = h * SLAGS,
-      stor = new WebGLRenderTarget(W * 2, H * 2, {
+      stor = new WebGLRenderTarget(W * 2, h * 2, {
         type: UnsignedByteType,
         format: RGBAFormat,
         minFilter: LinearFilter,
@@ -337,7 +174,7 @@ export class Skov {
         generateMipmaps: false,
         count: 2,
       }),
-      lille = new WebGLRenderTarget(W, H, {
+      ark = new WebGLRenderTarget(W, h * FJERNE, {
         type: UnsignedByteType,
         format: RGBAFormat,
         minFilter: LinearMipmapLinearFilter,
@@ -349,10 +186,11 @@ export class Skov {
       m = new RawShaderMaterial({
         glslVersion: GLSL3,
         uniforms: { uGren: this.u.uGren, uV: { value: 0 } },
-        vertexShader: `in vec3 position, normal; in vec2 uv; in float ao; uniform mat4 projectionMatrix, viewMatrix; uniform float uV; out vec2 u; out vec3 n; out float a;
-          void main(){ float c = cos(uV), s = sin(uV); mat3 R = mat3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c); u = uv; n = R * normal; a = ao; gl_Position = projectionMatrix * viewMatrix * vec4(R * position, 1.0); }`,
-        fragmentShader: `precision highp float; uniform sampler2D uGren; in vec2 u; in vec3 n; in float a; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
-          void main(){ vec4 t = texture(uGren, u); if (t.a < 0.4) discard; vec3 N = normalize(n); if (!gl_FrontFacing) t.g *= 0.25; o0 = vec4(t.rgb, 1.0); o1 = vec4(N * 0.5 + 0.5, a); }`,
+        vertexShader: `in vec3 position, normal; in vec2 uv; in vec3 a, pu; uniform mat4 projectionMatrix, viewMatrix; uniform float uV; out vec2 u; out vec3 n; out vec3 b; out float z;
+          void main(){ float c = cos(uV), s = sin(uV); mat3 R = mat3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c); u = uv; n = R * normal; b = vec3(a.x, a.z, 0.0); vec3 p = R * (position - pu * (1.0 - smoothstep(a.z, a.z + 0.3, 0.75))); z = p.z; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+        fragmentShader: `precision highp float; uniform sampler2D uGren; in vec2 u; in vec3 n; in vec3 b; in float z; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+          void main(){ vec4 t = texture(uGren, u); if (t.a < 0.4) discard; t.rgb /= t.a; vec3 N = normalize(n); if (N.z < 0.0) N.z = -N.z * 0.5; bool klat = b.y > -0.5; if (klat) t = vec4(0.35, 1.0 - b.y - 0.1, 0.0, 1.0); else if (!gl_FrontFacing) t.g *= 0.2;
+            o0 = vec4(mix(0.25 + 0.75 * t.r, 0.2 * t.r, step(0.5, t.b)), smoothstep(0.60, 0.72, t.g), smoothstep(0.14, 0.24, t.g), 1.0); o1 = vec4(normalize(N).xy * 0.5 + 0.5, z / ${DYB} + 0.5, b.x); }`,
         side: DoubleSide,
       }),
       ned = new RawShaderMaterial({
@@ -367,44 +205,49 @@ export class Skov {
         blending: NoBlending,
       }),
       s = new Scene(),
+      s2 = new Scene(),
       c = new OrthographicCamera(-BRED / 2, BRED / 2, 1.03, -0.03, 0.1, 10),
       r = this.r,
       gl = r.getRenderTarget(),
       auto = r.autoClear,
       f = r.getClearColor(new Color()),
-      a = r.getClearAlpha();
+      a = r.getClearAlpha(),
+      g = new BufferGeometry();
     c.position.set(0, 0, 5);
     c.updateMatrixWorld();
-    r.setRenderTarget(stor);
+    g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const hel = new Mesh(g, ned);
+    hel.frustumCulled = false;
+    s2.add(hel);
     r.setClearColor(0, 0);
-    r.clear();
     r.autoClear = false;
-    for (let k = 0; k < SLAGS; k++) {
+    for (let k = 0; k < FJERNE; k++) {
       const q = new Mesh(this.geo[k], m);
       q.frustumCulled = false;
       s.add(q);
+      stor.viewport.set(0, 0, W * 2, h * 2);
+      r.setRenderTarget(stor);
+      r.clear();
       for (let i = 0; i < SIDER; i++) {
         m.uniforms.uV.value = (i / SIDER) * Math.PI * 2;
         m.uniformsNeedUpdate = true;
-        stor.viewport.set(i * w * 2, k * h * 2, w * 2, h * 2);
+        stor.viewport.set(i * w * 2, 0, w * 2, h * 2);
         r.setRenderTarget(stor);
         r.render(s, c);
       }
       s.remove(q);
+      // three laver mindre udgaver af arket, hver gang der er tegnet i det. Det er kun nødvendigt efter den sidste
+      ark.texture.generateMipmaps = ark.textures[1].generateMipmaps = k === FJERNE - 1;
+      ark.viewport.set(0, k * h, W, h);
+      r.setRenderTarget(ark);
+      r.render(s2, c);
     }
     r.autoClear = auto;
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    const q = new Mesh(g, ned);
-    q.frustumCulled = false;
-    s.add(q);
-    r.setRenderTarget(lille);
-    r.render(s, c);
     r.setClearColor(f, a);
     r.setRenderTarget(gl);
-    for (const t of lille.textures) t.anisotropy = 2;
-    this.u.uFoto.value = lille.textures[0];
-    this.u.uFotoN.value = lille.textures[1];
+    for (const t of ark.textures) t.anisotropy = 2;
+    this.u.uFoto.value = ark.textures[0];
+    this.u.uFotoN.value = ark.textures[1];
     stor.dispose();
     m.dispose();
     ned.dispose();
@@ -415,27 +258,44 @@ export class Skov {
       U = this.u;
     m.defines = { ...m.defines, EGEN_SOL: 1 };
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uGren: U.uGren, uNaer: U.uNaer });
+      Object.assign(s.uniforms, {
+        uGren: U.uGren,
+        uNaer: U.uNaer,
+        uSolside: U.uSolside,
+        uVind: U.uVind,
+        uNysne: U.uNysne,
+      });
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
-          '#include <common>\nattribute float ao; varying vec2 vU; varying float vA, vF; varying vec3 vW;',
+          `#include <common>\nattribute vec3 a, pu, iL; varying vec2 vU; varying vec4 vA; varying vec3 vW; flat varying vec3 vL;\n${LAST}`,
+        )
+        .replace(
+          '#include <beginnormal_vertex>',
+          '#include <beginnormal_vertex>\nfloat spejl = fract(iL.y * 5.7) < 0.5 ? -1.0 : 1.0; objectNormal.x *= spejl;',
         )
         .replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvU = uv; vA = ao; vec4 w0 = instanceMatrix * vec4(position, 1.0); vW = w0.xyz; vF = fract(instanceMatrix[3].x * 3.17 + instanceMatrix[3].z * 1.31);',
+          `#include <begin_vertex>
+          // iL = last af sne, træets eget tal, art. Hvert andet træ er spejlvendt
+          transformed.x *= spejl; vec3 r0 = mat3(instanceMatrix) * vec3(transformed.x, 0.0, transformed.z); float rl = length(r0.xz), hh = length(instanceMatrix[1].xyz);
+          float bz = lastHer(iL.x, r0.xz / max(rl, 1e-3) * smoothstep(0.1, 0.5, rl)); if (a.z > -0.5) transformed -= pu * vec3(spejl, 1.0, 1.0) * (1.0 - smoothstep(a.z, a.z + 0.3, bz));
+          vec2 sv = svaj(instanceMatrix[3].xyz, position.y, hh, iL.y); sv += uVind.xy * a.y * sin(uVind.w * 2.6 + iL.y * 40.0 + a.x * 9.0 + position.y * 31.0) * 0.004 * uVind.z; transformed += (vec3(sv.x, 0.0, sv.y) * mat3(instanceMatrix)) / (hh * hh);
+          vU = uv; vA = vec4(a, bz); vL = vec3(iL.y, iL.z, spejl); vW = (instanceMatrix * vec4(transformed, 1.0)).xyz;`,
         );
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-          uniform sampler2D uGren; uniform vec2 uNaer; varying vec2 vU; varying float vA, vF; varying vec3 vW; float gAO;\n${STOEJ}\n${FARVE}`,
+          uniform sampler2D uGren; uniform vec2 uNaer; varying vec2 vU; varying vec4 vA; varying vec3 vW; flat varying vec3 vL; float gAO, gTynd, gSne;\n${STOEJ}\n${FARVE}`,
         )
         .replace(
           '#include <color_fragment>',
           `float st = skNoise(gl_FragCoord.xy + 17.0 * uSkDyb.w); vec4 t = texture2D(uGren, vU); float al = (t.a - 0.42) / max(fwidth(t.a), 0.001) + 0.5; if (al < 0.2 + 0.6 * st) discard;
           if (smoothstep(uNaer.x, uNaer.y, distance(cameraPosition.xz, vW.xz)) > skNoise(gl_FragCoord.yx + 5.0 + 31.0 * uSkDyb.w)) discard;
-          gAO = vA; diffuseColor.rgb = granfarve(t.rgb, vF, gl_FrontFacing ? 1.0 : 0.22); gSol = solSkygge(vW + uSolD * 0.25, uSolD);`,
+          t.rgb /= max(t.a, 0.05); float gr = 1.0 - vA.w, op = (gl_FrontFacing == (vL.z > 0.0)) ? t.g : t.g * 0.2, br = max(0.05, fwidth(t.g));
+          gSne = smoothstep(gr - br, gr + br, op); if (vA.z > -0.5) { if (dot(normalize(vNormal), normalize(vViewPosition)) < 0.34 * st) discard; t = vec4(0.9, 1.0, 0.0, 1.0); gSne = 1.0; } // kanten er løs sne og ikke en skåret form
+          gAO = vA.x; gTynd = vA.y * vA.y * (abs(vL.y - 4.0) < 0.5 ? 0.35 : 1.0); diffuseColor.rgb = mix(naalefarve(t.r, clamp(t.b, 0.0, 1.0), vL.x, int(vL.y + 0.5)), SNE * (0.90 + 0.10 * t.r), gSne); gSol = solSkygge(vW + uSolD * 0.25, uSolD);`,
         )
         .replace(
           '#include <normal_fragment_begin>',
@@ -443,7 +303,7 @@ export class Skov {
         )
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${KRONELYS}`);
     };
-    m.customProgramCacheKey = () => 'gran-naer';
+    m.customProgramCacheKey = () => 'trae-naer';
     return m;
   }
   #fjernMat() {
@@ -456,32 +316,39 @@ export class Skov {
         .replace(
           '#include <common>',
           `#include <common>
-          attribute vec4 iP, iV; uniform vec2 uNaer; uniform sampler2D uFjS; varying vec2 vQ; varying vec3 vR, vB, vW; varying float vH; flat varying float vS, vK, vF, vFj;\n${POLAR}\n${HOEJDE}`,
+          attribute vec4 iP, iV; uniform vec2 uNaer; uniform sampler2D uFjS; varying vec2 vQ; varying vec3 vR, vB, vW; varying float vH; flat varying float vS, vFj; flat varying vec4 vT;\n${POLAR}\n${HOEJDE}\n${LAST}
+          const float TOP[${FJERNE}] = float[${FJERNE}](0.36, 0.44, 0.56, 0.50, 0.86, 0.70, 0.60, 0.50);`,
         )
         .replace(
           '#include <begin_vertex>',
-          `// iP = sted og højde, iV = drejning, slags, eget tal, 1 = højden hentes i fjeldets kort
-          vec3 c = iP.xyz; vec2 po = polar(c.xz); if (iV.w > 0.5) c.y = fjeldhoejde(po) - 0.5;
-          vec2 ud = cameraPosition.xz - c.xz; float af = length(ud); ud /= max(af, 1e-3);
-          vB = vec3(ud.x, 0.0, ud.y); vR = vec3(ud.y, 0.0, -ud.x); vQ = position.xy; vH = iP.w; vS = (atan(ud.x, ud.y) - iV.x) * ${(SIDER / (Math.PI * 2)).toFixed(6)}; vK = iV.y; vF = iV.z; vFj = textureLod(uFjS, vec2(po.x, max(po.y, 0.01)), 0.0).r;
-          vec3 transformed = c + (vR * position.x * ${BRED.toFixed(2)} + vec3(0.0, position.y * 1.06 - 0.03, 0.0)) * iP.w; vW = transformed; if (af < uNaer.x) transformed = vec3(0.0, -1e5, 0.0);`,
+          `// iP = sted og højde, iV = drejning, art + last af sne, eget tal, 0 = højden er regnet ud, ellers hentes den i fjeldets kort, og resten er, hvor tæt skoven står
+          vec3 c = iP.xyz; vec2 po = polar(c.xz); bool fjeldtrae = iV.w > 0.5; if (fjeldtrae) c.y = fjeldhoejde(po) - 0.5; float art = floor(iV.y), sp = fract(iV.z * 5.7) < 0.5 ? -1.0 : 1.0;
+          vec2 ud = cameraPosition.xz - c.xz; float af = length(ud); ud /= max(af, 1e-3); vec2 p2 = position.xy; if (p2.y > 0.9) p2.x *= TOP[int(min(art, ${FJERNE - 1}.0))];
+          vB = vec3(ud.x, 0.0, ud.y); vR = vec3(ud.y, 0.0, -ud.x) * sp; vQ = vec2(p2.x * sp, p2.y); vH = iP.w; vS = sp * (atan(ud.x, ud.y) - iV.x) * ${(SIDER / (Math.PI * 2)).toFixed(6)};
+          vT = vec4(art, (iV.y - art) / 0.98, iV.z, fjeldtrae ? (iV.w - 1.0) / 0.9 : -1.0); vFj = textureLod(uFjS, vec2(po.x, max(po.y, 0.01)), 0.0).r;
+          vec2 sv = svaj(c, p2.y, iP.w, iV.z); vec3 transformed = c + (vR * vQ.x * ${BRED} + vec3(0.0, p2.y * 1.06 - 0.03, 0.0)) * iP.w + vec3(sv.x, 0.0, sv.y); vW = transformed; if (af < uNaer.x || art > ${FJERNE - 1}.5) transformed = vec3(0.0, -1e5, 0.0);`,
         );
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-          uniform sampler2D uFoto, uFotoN; uniform vec2 uNaer; varying vec2 vQ; varying vec3 vR, vB, vW; varying float vH; flat varying float vS, vK, vF, vFj; float gAO; vec3 gFN;\n${STOEJ}\n${FARVE}`,
+          uniform sampler2D uFoto, uFotoN; uniform vec2 uNaer; varying vec2 vQ; varying vec3 vR, vB, vW; varying float vH; flat varying float vS, vFj; flat varying vec4 vT; float gAO, gTynd, gSne; vec3 gFN;\n${STOEJ}\n${FARVE}\n${LAST}`,
         )
         .replace(
           '#include <color_fragment>',
           `float st = skNoise(gl_FragCoord.xy + 17.0 * uSkDyb.w), st2 = skNoise(gl_FragCoord.yx + 5.0 + 31.0 * uSkDyb.w);
           if (smoothstep(uNaer.x, uNaer.y, distance(cameraPosition.xz, vW.xz)) <= st2) discard;
-          vec2 q0 = vec2(vQ.x + 0.5, vQ.y) / vec2(${SIDER}.0, ${SLAGS}.0), dx = dFdx(q0), dy = dFdy(q0); float side = mod(floor(vS) + step(st2, fract(vS)), ${SIDER}.0);
-          vec2 q = q0 + vec2(side, vK) / vec2(${SIDER}.0, ${SLAGS}.0); vec4 t = textureGrad(uFoto, q, dx, dy), nn = textureGrad(uFotoN, q, dx, dy); float px = max(length(dFdx(vQ)), length(dFdy(vQ))) * 512.0;
+          // to billeder blandes kun midt imellem deres retninger, ellers bliver kronen dobbelt og sløret
+          vec2 q0 = vec2(vQ.x + 0.5, vQ.y) / vec2(${SIDER}.0, ${FJERNE}.0), dx = dFdx(q0), dy = dFdy(q0); float side = mod(floor(vS) + step(st2, smoothstep(0.32, 0.68, fract(vS))), ${SIDER}.0);
+          vec2 q = q0 + vec2(side, vT.x) / vec2(${SIDER}.0, ${FJERNE}.0); vec4 t = textureGrad(uFoto, q, dx, dy); float px = max(length(dFdx(vQ)), length(dFdy(vQ))) * 416.0;
           float al = mix((t.a - 0.42) * 3.0 + 0.5, t.a * 1.35, clamp((px - 1.5) / 4.0, 0.0, 1.0)); if (al < 0.06 + 0.9 * st) discard;
-          t.rgb /= max(t.a, 0.02); nn /= max(t.a, 0.02); vec3 n3 = nn.rgb * 2.0 - 1.0; gFN = normalize(vR * n3.x + vec3(0.0, n3.y, 0.0) + vB * n3.z);
-          gAO = clamp(nn.a, 0.0, 1.0) * mix(0.55, 1.0, smoothstep(0.0, 0.5, vQ.y)); diffuseColor.rgb = granfarve(t.rgb, vF, 1.0);
-          gSol = vFj * skyggeEn(vW + uSolD * (0.2 * vH * (1.0 - vQ.y) + 0.8));`,
+          vec4 nn = textureGrad(uFotoN, q, dx, dy); t.rgb /= max(t.a, 0.02); nn /= max(t.a, 0.02); vec2 nxy = nn.rg * 2.0 - 1.0; vec3 n3 = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.04))); gFN = normalize(vR * n3.x + vec3(0.0, n3.y, 0.0) + vB * n3.z);
+          float dy2 = (nn.b - 0.5) * ${DYB}; vec2 ud = (vR.xz * vQ.x * ${BRED} + vB.xz * dy2) * vH; float bz = lastHer(vT.y, ud / max(length(ud), 0.5));
+          gSne = mix(t.g * smoothstep(0.0, 0.33, bz), t.b, smoothstep(0.33, 0.86, bz)); gAO = clamp(nn.a, 0.0, 1.0); gTynd = gAO * gAO * (1.6 - t.a) * (vT.x == 4.0 ? 0.35 : 1.0); // cembraens nåle er tykke og slipper ikke meget lys igennem
+          float bark = 1.0 - smoothstep(0.20, 0.25, t.r); diffuseColor.rgb = mix(naalefarve(mix((t.r - 0.25) / 0.75, t.r * 5.0, bark), bark, vT.z, int(vT.x + 0.5)), SNE * 0.96, gSne);
+          vec3 P = vW + vB * dy2 * vH; gSol = vFj * skyggeEn(P + uSolD * 0.35);
+          // oppe ad fjeldet er der intet skyggekort: træerne skygger for hinanden forneden og for sig selv på den side, der vender bort
+          if (vT.w >= 0.0) { float ind = mix(1.0, smoothstep(0.05, 0.85, vQ.y + (vT.z - 0.5) * 0.35), vT.w); gAO *= mix(0.5, 1.0, ind); gSol *= ind * smoothstep(-0.35, 0.45, dot(normalize(vec3(ud.x, 0.12 * vH, ud.y)), uSolD)); }`,
         )
         .replace(
           '#include <normal_fragment_begin>',
@@ -489,7 +356,7 @@ export class Skov {
         )
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${KRONELYS}`);
     };
-    m.customProgramCacheKey = () => 'gran-fjern';
+    m.customProgramCacheKey = () => 'trae-fjern';
     return m;
   }
 
@@ -499,7 +366,7 @@ export class Skov {
     const L = [], // [x, y, z, højde, drejning, slags]
       rng = mulberry(4242),
       y = (x, s, h) => T.base(x, s) + T.powder(x, -s) * 0.5 - 0.02 * h;
-    for (const t of T.trees) L.push([t.x, y(t.x, t.s, t.h), -t.s, t.h * 1.08, t.rot, t.kind % SLAGS]);
+    for (const t of T.trees) L.push([t.x, y(t.x, t.s, t.h), -t.s, t.h * 1.08, t.rot, 0]);
     // Længere ude end man kan køre, står skoven tættere, i klynger
     const skov = T.map.skov ?? 1,
       ekstra = (this.lille ? 500 : 1500) * lerp(0.6, 1, skov);
@@ -511,10 +378,9 @@ export class Skov {
         k = noise(x * 0.017, s * 0.017) * 0.75 + noise(x * 0.055 + 9, s * 0.055) * 0.4 + smooth(60, 120, d) * 0.45;
       if (k < rng() * 0.9 - 0.08) continue;
       const h = 5.5 + rng() ** 1.6 * 8.5;
-      L.push([x, y(x, s, h), -s, h, rng() * 6.28, Math.floor(rng() * SLAGS)]);
+      L.push([x, y(x, s, h), -s, h, rng() * 6.28, 0]);
       n++;
     }
-    this.taet = L;
     // op ad fjeldsiderne. Højden slås op på grafikkortet
     const F = [],
       cz = this.fjeld.u.uCz.value,
@@ -527,34 +393,49 @@ export class Skov {
       if (Math.abs(x) < 170 && z > -(T.len + 78) && z < 36) continue;
       const k = this.fjeld.taethed(x, z);
       if (k < 0.12 || k < rng() * 0.9) continue;
-      F.push([x, 0, z, (7 + rng() * 8) * (R > 900 ? 1.25 : 1), rng() * 6.28, Math.floor(rng() * SLAGS)]);
+      F.push([x, 0, z, (7 + rng() * 8) * (R > 900 ? 1.25 : 1), rng() * 6.28, 0, 0, k]);
     }
+    bevoks(L, F, T, noise, this.lille); // art, alder og last af sne
+    this.taet = L;
     const alle = [...L, ...F],
       g = new InstancedBufferGeometry(),
       p = new Float32Array(alle.length * 4),
       v = new Float32Array(alle.length * 4);
-    alle.forEach(([x, yy, z, h, r, k], i) => {
+    alle.forEach(([x, yy, z, h, r, k, last, taet], i) => {
       p.set([x, yy, z, h], i * 4);
-      v.set([r, k, (x * 3.17 + z * 1.31 + 4000) % 1, i < L.length ? 0 : 1], i * 4);
+      v.set([r, k + last * 0.98, egetTal(x, z), i < L.length ? 0 : 1 + taet * 0.9], i * 4);
     });
     g.setAttribute(
       'position',
-      new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3),
+      new BufferAttribute(
+        new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, 1, 0, -0.5, 1, 0]),
+        3,
+      ),
     );
-    g.setAttribute('normal', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.setAttribute(
+      'normal',
+      new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3),
+    );
+    g.setIndex([0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5]);
     g.setAttribute('iP', new InstancedBufferAttribute(p, 4));
     g.setAttribute('iV', new InstancedBufferAttribute(v, 4));
     g.instanceCount = alle.length;
     this.fjern = new Mesh(g, this.mFjern);
     this.fjern.frustumCulled = false;
     this.gruppe.add(this.fjern);
-    // usynlige i billedet: de her træer kaster kun skygge
-    this.skygger = this.geo.map((geo, k) => {
-      const l = L.filter((t) => t[5] === k && Math.abs(t[0]) < 150),
-        m = new InstancedMesh(geo, this.dybde, l.length);
+    // usynlige i billedet: de her træer kaster kun skygge. Delt i stykker ned ad banen, så det nære kort kun tegner dem omkring rytteren
+    const S = new Map();
+    for (const t of L) {
+      if (Math.abs(t[0]) >= 150) continue;
+      const k = `${t[5]} ${Math.floor(t[2] / 90)}`;
+      if (!S.has(k)) S.set(k, []);
+      S.get(k).push(t);
+    }
+    this.skygger = [...S.values()].map((l) => {
+      const m = new InstancedMesh(this.kast[l[0][5]], this.dybde, l.length);
       l.forEach((t, i) => m.setMatrixAt(i, this.#matrix(t)));
       m.layers.set(LAG.fast);
+      m.matrixAutoUpdate = false;
       m.castShadow = true;
       m.userData.dybde = this.dybde;
       m.computeBoundingSphere();
@@ -570,16 +451,21 @@ export class Skov {
   naer(c) {
     if (!this.taet || this.sidst.distanceToSquared(c) < 2) return;
     this.sidst.copy(c);
-    const n = [0, 0, 0],
+    this.taetpaa.length = 0;
+    for (const [m, fra, til] of this.naerved) m.visible = c.z > fra - SYN && c.z < til + SYN;
+    const n = this.antal.fill(0),
       m2 = (NAER + 2) ** 2;
     for (const t of this.taet) {
-      if ((t[0] - c.x) ** 2 + (t[2] - c.z) ** 2 > m2 || n[t[5]] >= 90) continue;
-      this.naerMesh[t[5]].setMatrixAt(n[t[5]]++, this.#matrix(t));
+      const k = t[5];
+      if ((t[0] - c.x) ** 2 + (t[2] - c.z) ** 2 > m2 || n[k] >= PLADSER) continue;
+      this.taetpaa.push(t);
+      this.naerMesh[k].setMatrixAt(n[k], this.#matrix(t));
+      this.naerMesh[k].userData.last.setXYZ(n[k]++, t[6], egetTal(t[0], t[2]), k);
     }
     this.naerMesh.forEach((m, k) => {
       m.count = n[k];
       m.visible = n[k] > 0;
-      m.instanceMatrix.needsUpdate = true;
+      m.instanceMatrix.needsUpdate = m.userData.last.needsUpdate = n[k] > 0;
     });
   }
   slip() {

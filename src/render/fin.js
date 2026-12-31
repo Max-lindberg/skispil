@@ -1,18 +1,15 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  Camera,
   DataTexture,
   FloatType,
   GLSL3,
   HalfFloatType,
-  Mesh,
   NearestFilter,
   NoBlending,
   RGBAFormat,
   RGBAIntegerFormat,
   RawShaderMaterial,
-  Scene,
   ShaderMaterial,
   Sphere,
   DoubleSide,
@@ -22,6 +19,7 @@ import {
   Vector4,
   WebGLRenderTarget,
 } from 'three';
+import { samlet, tegnPas } from './pas.js';
 import { stoej } from './sdf.js';
 
 /**
@@ -395,7 +393,7 @@ function forLangt(G, zone, al, y) {
   if (G.kind === 'pants') {
     if (!z) return [0.015, 0.01];
     return [
-      0.015 + 0.02 * top(0.3, 0.48, 0.66, al) + (0.03 + 0.036 * fit) * top(0.62, 0.86, 1.01, al),
+      0.014 + 0.016 * top(0.3, 0.47, 0.66, al) + (0.026 + 0.032 * fit) * top(0.8, 0.92, 1.01, al),
       0.006 + 0.006 * fit + 0.14 * rib * top(0.84, 0.93, 0.985, al),
     ];
   }
@@ -458,14 +456,6 @@ export class Fin {
     A.u.tK.value = this.tK;
     this.geoFjern = this.#net(A, k);
     this.geo = null;
-    // ---- regnestykkerne
-    this.cam = new Camera();
-    this.s = new Scene();
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    this.q = new Mesh(g);
-    this.q.frustumCulled = false;
-    this.s.add(this.q);
     /** Til materialerne, der tegner tøjet. */
     this.felter = dele.map(([, , f]) => f);
     dele.forEach(([, s, f]) => (f.uTyk.value = (TYK[s] ?? 0.002) * k));
@@ -479,7 +469,7 @@ export class Fin {
     m.colorWrite = false;
     m.allowOverride = false;
     this.dybde = m;
-    this.skrald.push(m, ...this.geoFjern, g);
+    this.skrald.push(m, ...this.geoFjern);
   }
   /** Deler hvert felt i nettet under i fire. */
   #del(under, navn, t) {
@@ -689,9 +679,16 @@ export class Fin {
         y = hvile[v * 3 + 1] / k,
         z = hvile[v * 3 + 2] / k,
         zone = info[v * 2],
-        w = (stoej(x * 7 + 3, y * 7, z * 7) - 0.5) * 1.5,
+        al = info[v * 2 + 1],
+        // Knæet trækker i stoffet fra alle sider, så folderne på lår og læg løber på skrå ind mod det, og de krydser hinanden i knæhasen. Kun over støvlen ligger de på tværs
+        u = x - Math.sign(x) * (0.092 + Math.max(0, -0.06 - y) * 0.151),
+        kryds =
+          G.kind === 'pants' && zone > 0.5
+            ? (-u / (Math.abs(u) + 0.025)) * ((al - 0.47) / (Math.abs(al - 0.47) + 0.05)) * ss(0.92, 0.8, al)
+            : 0,
+        w = (stoej(x * 7 + 3, y * 7, z * 7) - 0.5) * (1.5 - 0.6 * Math.abs(kryds)) + 0.95 * kryds,
         styrke = (0.45 + 1.1 * stoej(x * 9 + 40, y * 9, z * 9)) * stift(G, zone, x, y, z),
-        [paa, om] = forLangt(G, zone, info[v * 2 + 1], y);
+        [paa, om] = forLangt(G, zone, al, y);
       O[v * 5] = paa * styrke * stof.mere;
       O[v * 5 + 1] = om * styrke * stof.mere;
       O[v * 5 + 2] = Math.cos(w);
@@ -767,9 +764,7 @@ export class Fin {
     return ix;
   }
   #koer(m, til) {
-    this.q.material = m;
-    this.r.setRenderTarget(til);
-    this.r.render(this.s, this.cam);
+    tegnPas(this.r, m, til);
   }
   /** Stoffet er flyttet uden at bevæge sig derhen: folderne begynder forfra. */
   nulstil() {
@@ -795,35 +790,37 @@ export class Fin {
     this.tK.needsUpdate = true;
     r.autoClear = false;
     this.rund = (this.rund ?? 0) + 1;
-    this.trin.forEach((L, t) => {
-      if (t && fjern) return;
-      const { U, X, O, F, u, pas } = L,
-        gem = () => {
-          u.tX.value = t ? X[L.sidst].texture : O.textures[1];
-          this.#koer(pas[4], F);
-        },
-        fulgte = !L.ny && L.rund === this.rund - 1; // var nettet også med i forrige billede?
-      if (fulgte) gem();
-      if (t) u.tK.value = this.trin[0].O.textures[1];
-      u.uNy.value = +L.ny;
-      this.#koer(pas[0], U);
-      this.#koer(pas[1], X[0]);
-      let a = 0;
-      for (let k = L.ny ? 40 : skridt[t]; k > 0; k--) {
-        u.tX.value = X[a].texture;
-        a ^= 1;
-        this.#koer(pas[2], X[a]);
-      }
-      u.tX.value = X[a].texture;
-      this.#koer(pas[3], O);
-      L.sidst = a;
-      L.ny = false;
-      L.rund = this.rund;
-      if (!fulgte) gem(); // det begynder forfra og har ikke flyttet sig
-    });
+    samlet(r, () => this.trin.forEach((L, t) => this.#folder(L, t, skridt[t], fjern)));
     this.#vis(fjern);
     r.setRenderTarget(foer);
     r.autoClear = auto;
+  }
+  /** Et trin af folderne: 0 = de store, 1 = de små rynker. */
+  #folder(L, t, skridt, fjern) {
+    if (t && fjern) return;
+    const { U, X, O, F, u, pas } = L,
+      gem = () => {
+        u.tX.value = t ? X[L.sidst].texture : O.textures[1];
+        this.#koer(pas[4], F);
+      },
+      fulgte = !L.ny && L.rund === this.rund - 1; // var nettet også med i forrige billede?
+    if (fulgte) gem();
+    if (t) u.tK.value = this.trin[0].O.textures[1];
+    u.uNy.value = +L.ny;
+    this.#koer(pas[0], U);
+    this.#koer(pas[1], X[0]);
+    let a = 0;
+    for (let k = L.ny ? 40 : skridt; k > 0; k--) {
+      u.tX.value = X[a].texture;
+      a ^= 1;
+      this.#koer(pas[2], X[a]);
+    }
+    u.tX.value = X[a].texture;
+    this.#koer(pas[3], O);
+    L.sidst = a;
+    L.ny = false;
+    L.rund = this.rund;
+    if (!fulgte) gem(); // det begynder forfra og har ikke flyttet sig
   }
   dispose() {
     for (const q of this.skrald) q.dispose();

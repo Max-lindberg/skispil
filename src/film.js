@@ -173,6 +173,7 @@ export class Film {
     g.view.fint();
     this.tekst.klar(this.klip.map((k) => k.tekst).filter(Boolean));
     g.post.klarTekst();
+    g.post.klar(g.world.scene, g.camera); // byen har to lamper mere end parken, så alle materialer skal oversættes igen, også tøjet, der først ses tæt på
     this.til(0);
   }
   #park() {

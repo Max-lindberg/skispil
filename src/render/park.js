@@ -3,7 +3,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   CylinderGeometry,
-  DoubleSide,
   Group,
   InstancedMesh,
   Matrix4,
@@ -15,8 +14,11 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lerp } from '../core/math.js';
+import { braet, krabbehus, rude, stue } from './krabbehus.js';
 import { slidt } from './lift.js';
 import { krabbe } from './logo.js';
+import { netform, netstof, tegnNet } from './ting-net.js';
+import { snetag } from './ting-sne.js';
 
 /**
  * Alt det, der står i den store park: sorte jibs med plader, trappen, portaler til linjerne, net i svingene, liftstationer og huset i dalen.
@@ -43,6 +45,7 @@ class Bunker {
       if (!uv) for (const g of L) g.deleteAttribute('uv');
       const o = new Mesh(mergeGeometries(L), mat);
       o.castShadow = !mat.userData.flad;
+      if (mat.userData.dybde) o.userData.dybde = mat.userData.dybde;
       o.receiveShadow = true;
       til.add(o);
       for (const g of L) g.dispose();
@@ -91,6 +94,7 @@ function hjoerner(P) {
 
 /** W = World, hj = dens hjælpere: tryk (canvas til materiale), rampe (snerampen op til et rail). */
 export function bygPark(W, hj) {
+  W.uJord ??= { value: 0 }; // højden af husets terrasse
   const T = W.terrain,
     P = T.linjer,
     st = W.snow.uniforms.uSnow.value,
@@ -98,19 +102,30 @@ export function bygPark(W, hj) {
     B = new Bunker(),
     mat = (navn, o, s) =>
       ((W.parkMat ??= {})[navn] ??= s ? slidt(new MeshStandardMaterial(o), st, s) : new MeshStandardMaterial(o)),
+    // materialer med deres egen shader bygges kun én gang, ellers ryger det, luft() har lagt oveni
+    eget = (navn, o, f) => ((W.parkMat ??= {})[navn] ??= f(new MeshStandardMaterial(o))),
     M = {
-      sort: mat('sort', { color: 0x121317, metalness: 0.15, roughness: 0.55 }, { slid: 0.3, rim: 0.15 }),
-      top: mat('top', { color: 0x17191e, metalness: 0.2, roughness: 0.5 }, { slid: 0.5, rim: 0.04 }), // oversiden af en kasse: lange slidstriber og næsten ingen rim, ellers ligner det camouflage
+      sort: mat('sort', { color: 0x24262b, metalness: 0.1, roughness: 0.5 }, { slid: 0.3, rim: 0.15, rust: 0.1 }),
+      top: mat('top', { color: 0x2a2d33, metalness: 0.15, roughness: 0.4 }, { slid: 0.5, rim: 0.08, rust: 0.06 }), // oversiden af en kasse: lange slidstriber og næsten ingen rim, ellers ligner det camouflage
       ror: mat('ror', { color: 0x2b2e34, metalness: 0.85, roughness: 0.3 }, { slid: 0.95, rim: 0.2 }),
       staal: mat('staal', { color: 0xa9b1ba, metalness: 0.95, roughness: 0.34 }, { slid: 0.7, rim: 0.25 }),
       orange: mat('orange', { color: 0xff4d14, metalness: 0.1, roughness: 0.42 }, { slid: 0.6, rim: 0.3 }),
-      trae: mat('trae', { color: 0x6a4a31, roughness: 0.85 }, { slid: 0.04, rim: 0.16 }),
-      beton: mat('beton', { color: 0x6c7077, roughness: 0.9 }, { slid: 0.1, rim: 0.9 }),
+      trae: mat('trae', { color: 0x6a4a31, roughness: 0.85 }, { slid: 0.04, rim: 0.16, rust: 0 }),
+      beton: mat('beton', { color: 0x6c7077, roughness: 0.9 }, { slid: 0.1, rim: 0.9, rust: 0 }),
       sne: mat('sne', { color: 0xf2f5fa, roughness: 0.9 }),
-      glas: mat('glas', { color: 0x1b2733, metalness: 0.6, roughness: 0.12, emissive: 0xffb36a, emissiveIntensity: 0 }),
+      is: mat('is', { color: 0xb9d2de, roughness: 0.1 }),
+      glas: eget('glas', { color: 0x07090c, roughness: 0.07, emissive: 0xffd2a0 }, stue),
+      facade: eget('facade', { color: 0x2f2822, roughness: 0.84 }, (m) => braet(m, 0.145, W.uJord)),
+      toemmer: eget('toemmer', { color: 0x8a6745, roughness: 0.8 }, (m) => braet(m, 0, W.uJord)),
+      doer: eget('doer', { color: 0xa93a17, roughness: 0.6 }, (m) => braet(m, 0.16, W.uJord)),
+      braende: mat('braende', { color: 0x94714c, roughness: 0.9 }),
+      saek: mat('saek', { color: 0x2b323c, roughness: 0.95 }),
+      paere: mat('paere', { color: 0xffe2b8, emissive: 0xffa850 }),
     };
   W.mGlas = M.glas;
-  M.glas.emissiveIntensity = W.T?.night ? 1.5 : 0.06;
+  W.foedder = []; // [x, z, radius, bredde, højde] på det, der skal have en drive om foden (ting.js)
+  W.mPaere = M.paere;
+  if (W.T) W.ruder(W.T);
 
   const maerkat = hj.tryk(
     'jibmaerke',
@@ -202,7 +217,7 @@ export function bygPark(W, hj) {
         ]);
       }),
       t = (a, b, c) => p.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z),
-      fir = (a, b, c, d) => (t(a, b, c), t(a, c, d));
+      fir = (a, b, c, d) => (t(a, c, b), t(a, d, c)); // udad: vender de indad, ser man bagsiden af pladen gennem forsiden, og lyset falder på den forkerte side
     for (let i = 0; i < P.length - 1; i++) {
       const [v0, h0] = R[i],
         [v1, h1] = R[i + 1];
@@ -355,6 +370,7 @@ export function bygPark(W, hj) {
       },
       { roughness: 0.65 },
     );
+  T.portaler = []; // benene, så filmeren kan styre udenom (operatoer.js)
   P.L.forEach((l, k) => {
     const s = 47,
       x = P.midte(k, s),
@@ -363,6 +379,8 @@ export function bygPark(W, hj) {
     for (const d of [-1, 1]) {
       const px = x + d * (b / 2 + 0.2);
       B.put(M.sort, kasse(0.2, 6.6, 0.2, px, T.base(px, s) + 3, -s), -s);
+      W.foedder.push([px, -s, 0.12, 1.3, 0.24]);
+      T.portaler.push([px, -s, T.base(px, s) + 6.3]);
     }
     const m = skilt(l.navn, l.o.niveau ?? '', l.o.farve ?? '#ff4d14', b, 1.55),
       f = new Mesh(new PlaneGeometry(b, 1.55), m),
@@ -372,6 +390,7 @@ export function bygPark(W, hj) {
     bag.rotation.y = Math.PI;
     f.castShadow = true;
     G.add(f, bag);
+    B.put(M.sne, snetag(b, 0.17, 0.14, x, y + 6.26, -s, k + 1), -s);
   });
 
   // pistepæle langs hver linje, i linjens farve
@@ -404,63 +423,16 @@ export function bygPark(W, hj) {
   G.add(pi);
 
   // ---------------------------------------------------------------------------------- net
-  const netMat = hj.tryk(
-    'net',
-    256,
-    256,
-    (g) => {
-      g.clearRect(0, 0, 256, 256);
-      g.strokeStyle = '#ff4a12';
-      g.lineWidth = 7;
-      for (let i = -8; i <= 16; i++) {
-        g.beginPath();
-        g.moveTo(i * 32, 0);
-        g.lineTo(i * 32 + 128, 256);
-        g.moveTo(i * 32 + 128, 0);
-        g.lineTo(i * 32, 256);
-        g.stroke();
-      }
-      g.lineWidth = 16;
-      g.beginPath();
-      g.moveTo(0, 6);
-      g.lineTo(256, 6);
-      g.moveTo(0, 250);
-      g.lineTo(256, 250);
-      g.stroke();
-    },
-    { alphaTest: 0.35, side: DoubleSide, roughness: 0.7 },
-  );
+  const netMat = netstof(hj.tryk('net', 1024, 1024, tegnNet, { roughness: 0.7 }));
   netMat.map.wrapS = 1000;
   /** Et net gennem punkterne [x, s]. */
   const net = (L, h = 1.5) => {
-    const p = [],
-      n = [],
-      uv = [];
-    let u = 0;
-    for (let i = 0; i < L.length; i++) {
-      const [x, s] = L[i],
-        y = T.height(x, -s) + T.powder(x, -s) * 0.7;
-      B.put(M.sort, kasse(0.05, h + 0.6, 0.05, x, y + h / 2, -s), -s);
-      if (!i) continue;
-      const [a, b] = L[i - 1],
-        ya = T.height(a, -b) + T.powder(a, -b) * 0.7,
-        l = Math.hypot(x - a, s - b),
-        nx = -(s - b) / l,
-        nz = -(x - a) / l,
-        k = [
-          [a, ya + 0.12, -b, u, 0],
-          [x, y + 0.12, -s, u + l / h, 0],
-          [x, y + h, -s, u + l / h, 1],
-          [a, ya + h, -b, u, 1],
-        ];
-      for (const q of [0, 1, 2, 0, 2, 3]) {
-        p.push(k[q][0], k[q][1], k[q][2]);
-        n.push(nx, 0, nz);
-        uv.push(k[q][3], k[q][4]);
-      }
-      u += l / h;
+    const K = L.map(([x, s]) => [x, T.height(x, -s) + T.powder(x, -s) * 0.7, -s]);
+    for (const [x, y, z] of K) {
+      B.put(M.sort, kasse(0.05, h + 0.6, 0.05, x, y + h / 2, z), z);
+      W.foedder.push([x, z, 0.03, 0.5, 0.13]);
     }
-    B.put(netMat, geo(p, n, uv), -L[0][1]);
+    B.put(netMat, netform(K, h, L[0][1]), K[0][2]);
   };
   // i ydersiden af hvert sving
   P.L.forEach((l, k) => {
@@ -515,34 +487,9 @@ export function bygPark(W, hj) {
       },
       { roughness: 0.6 },
     );
-  /** Et hus. Forsiden vender op ad bakken, mod dem der kommer kørende. */
-  const hus = (x, s, b, h, d, txt) => {
-    const y = T.base(x, s),
-      z = -s;
-    B.put(M.sort, kasse(b, h, d, x, y + h / 2 - 0.6, z - d / 2), z);
-    B.put(M.sne, kasse(b + 2.2, 0.5, d + 3, x, y + h - 0.1, z - d / 2 + 0.6), z);
-    B.put(M.trae, kasse(b + 1.8, 0.34, d + 2.6, x, y + h - 0.52, z - d / 2 + 0.6), z);
-    // glas i hele forsiden med sprosser
-    B.put(M.glas, kasse(b * 0.7, h * 0.56, 0.1, x + b * 0.1, y + h * 0.36, z + 0.05), z);
-    const n = Math.round((b * 0.7) / 1.7);
-    for (let i = 0; i <= n; i++)
-      B.put(M.sort, kasse(0.09, h * 0.58, 0.16, x + b * 0.1 - b * 0.35 + (b * 0.7 * i) / n, y + h * 0.36, z + 0.09), z);
-    B.put(M.sort, kasse(b * 0.7, 0.09, 0.16, x + b * 0.1, y + h * 0.36, z + 0.09), z);
-    // terrasse og dør
-    B.put(M.trae, kasse(b + 1, 0.3, 5.5, x, y + 0.02, z + 2.6), z);
-    B.put(M.orange, kasse(1.5, 2.3, 0.14, x - b * 0.38, y + 1.25, z + 0.06), z);
-    const sk = new Mesh(new PlaneGeometry(b * 0.72, 1.5), flade(txt, b * 0.72, 1.5));
-    sk.position.set(x, y + h * 0.79, z + 0.1);
-    G.add(sk);
-    // sækkestole
-    for (let i = 0; i < 7; i++)
-      B.put(
-        i % 2 ? M.orange : M.sort,
-        kasse(0.9, 0.5, 0.9, x - b * 0.3 + i * b * 0.1, y + 0.42, z + 3.4 + (i % 3) * 0.6, i),
-        z,
-      );
-  };
-  hus(20, E - 12, 30, 8.4, 14, 'CRAB HOUSE');
+  // huset i dalen. Musikken kommer derfra (lyd/steder.js)
+  T.hus = { x: 20, s: E - 12 };
+  krabbehus(W, { B, M, G, kasse, skilt: (b, h) => flade('CRAB HOUSE', b, h) }, T.hus.x, T.hus.s, 30, 8.4, 14);
   // liftstationerne: en sort skal med rund top
   const station = (x, s, txt, ned) => {
     const y = T.base(x, s),
@@ -577,8 +524,9 @@ export function bygPark(W, hj) {
     G.add(sk2);
     // vagthytten
     B.put(M.trae, kasse(3.4, 2.8, 3.2, x + 8.6, T.base(x + 8.6, s + ned * 2) + 1.2, z - ned * 2), z);
-    B.put(M.sne, kasse(3.9, 0.35, 3.7, x + 8.6, T.base(x + 8.6, s + ned * 2) + 2.75, z - ned * 2), z);
-    B.put(M.glas, kasse(2.4, 1, 0.1, x + 8.6, T.base(x + 8.6, s + ned * 2) + 1.7, z - ned * 2 + 1.62), z);
+    B.put(M.sne, snetag(4, 3.8, 0.6, x + 8.6, T.base(x + 8.6, s + ned * 2) + 2.58, z - ned * 2, 2), z);
+    const gulv = T.base(x + 8.6, s + ned * 2);
+    B.put(M.glas, rude(kasse(2.4, 1, 0.1, x + 8.6, gulv + 1.7, z - ned * 2 + 1.62), gulv + 0.2, gulv + 2.9), z);
   };
   station(T.liftX, -26, 'CRAB LIFT', 1);
   station(T.liftX, E - 34, 'CRAB LIFT', -1);

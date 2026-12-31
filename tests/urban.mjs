@@ -121,7 +121,7 @@ try {
         maling: w.snow.uniforms.uMaling.value,
         noegle: !!w.noegle,
         film: !!g.post.filmlook,
-        stoev: g.spray.u.uC.value.toArray().map((x) => +x.toFixed(4)),
+        stoev: [...g.spray.korn.u.uE.value, ...g.spray.korn.u.uSun.value].map((x) => +x.toFixed(4)), // lyset på sneen i luften (spray-lys.js)
         by: !!w.byen?.gruppe.visible,
       };
     });

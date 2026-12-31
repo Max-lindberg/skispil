@@ -11,8 +11,8 @@ import {
   DataUtils,
   DirectionalLight,
   DoubleSide,
+  FloatType,
   FogExp2,
-  SpotLight,
   Group,
   HalfFloatType,
   InstancedMesh,
@@ -23,30 +23,34 @@ import {
   PMREMGenerator,
   PlaneGeometry,
   Quaternion,
-  RGBAFormat,
+  RGFormat,
   SRGBColorSpace,
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  SpotLight,
   TorusGeometry,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DU, SKRAENT, kantH, kantV, murKant, side, sted } from '../core/former.js';
 import { clamp, fbm, lerp, makeNoise, smooth } from '../core/math.js';
+import { delMast, lamper, mastehoejde, tynd } from '../natur/luftrum-lamper.js';
 import { By } from './by.js';
 import { Fjeld } from './fjeld.js';
 import { Himmel, LUFT, luft, solfarve } from './himmel.js';
+import { Hopform } from './hopform.js';
 import { liftmast, liftstol, lysmast, slidt } from './lift.js';
 import { krabbe } from './logo.js';
 import { bygPark, samlSne } from './park.js';
 import { Skov } from './skov.js';
 import { LAG, SKYGGE, Skygger } from './skygge.js';
+import { haeng, pynt, wirer } from './ting.js';
 
 /**
  * Lysstemninger. az = solens retning (90 = lige frem ned ad bakken, 180 = til venstre), el = højde.
  * E = solens styrke uden for atmosfæren. Så regnes solens og himlens farver ud (himmel.js), og mie er, hvor diset luften er. Uden E er farverne valgt i hånden (nat og snevejr).
- * hvid = hvidbalance (0-1), lys = hvor lyst kameraet stiller sig ind (i blændetrin). skyer/skyBase/skyTyk/slør: skydækket. dis = hvor hurtigt fjeldene forsvinder i det fjerne, [blåt, hvidt]. glow/straal/flare/exp: filmen (post.js).
+ * kold = himlens lys inde i sneen: rødt forsvinder på vejen, så skygger på sne er blå (snow.js). hvid = hvidbalance (0-1), lys = hvor lyst kameraet stiller sig ind (i blændetrin). skyer/skyBase/skyTyk/skyTæt: de lave skyer, makrel: et lag af små puder højere oppe, slør: iskrystaller øverst. bælte: farven på Venusbæltet over for solen, mat: hvor meget dis i højden dæmper himlens blå. luftD = hvor hurtigt fjeldene forsvinder i det fjerne, [blåt, hvidt]. taage = den lave luft med solstriber (natur/luftrum.js): [dis pr. meter, bundtåge pr. meter, tågen i dalen 0-1]. skySkygge = hvor meget af solen en drivende sky tager. glow/straal/flare/exp: filmen (post.js).
  */
 export const TIMES = {
   formiddag: {
@@ -58,13 +62,16 @@ export const TIMES = {
     env: 0.55,
     exp: 1.05,
     hvid: 0.85,
+    kold: [0.94, 0.99, 1.05],
     glint: 1,
     skyer: 0.3,
     skyBase: 1.6,
     skyTyk: 2.2,
     skySeed: 3.7,
     slør: 0.6,
-    luftD: [0.00009, 0.00004],
+    luftD: [0.00005, 0.00004], // mere, og skoven et par hundrede meter væk bliver blå som bjerge i det fjerne
+    taage: [0.0002, 0.013, 0.8],
+    skySkygge: 0.62,
     straal: 0.3,
     glow: 0.05,
   },
@@ -75,8 +82,9 @@ export const TIMES = {
     E: 10,
     mie: 0.5,
     env: 0.55,
-    exp: 0.8,
+    exp: 0.94, // solbeskinnet sne ligger på 235-245 som på et foto
     hvid: 0.85,
+    kold: [0.94, 0.99, 1.05],
     glint: 1.2,
     skyer: 0.05,
     skyBase: 2.0,
@@ -84,6 +92,8 @@ export const TIMES = {
     skySeed: 11.2,
     slør: 0.3,
     luftD: [0.00008, 0.00003],
+    taage: [0.0001, 0, 0.12],
+    skySkygge: 0.5,
     straal: 0.2,
     glow: 0.045,
   },
@@ -96,14 +106,21 @@ export const TIMES = {
     env: 0.8,
     exp: 0.5,
     lys: -0.42,
-    hvid: 0.3,
-    glint: 0.8,
-    skyer: 0.34,
-    skyBase: 2.2,
-    skyTyk: 1.2,
+    hvid: 0.5, // målt mod billeder af rigtig sne i lav sol: solsiden er lys og lun, og skyggerne er blå. Ved 0.3 lignede den sand
+    kold: [0.9, 0.98, 1.12], // 29 fotos af sne i lav sol: blåt er 1,5 gange rødt i skyggen. Ved 0,81/1,22 var det 2,0
+    glint: 1.3,
+    skyer: 0.2,
+    skyBase: 2.1,
+    skyTyk: 0.8,
     skySeed: 17.9,
-    slør: 0.35,
+    skyTæt: 15,
+    makrel: 0.7,
+    slør: 0.7,
+    bælte: [0.005, 0.0018, 0.002],
+    mat: 0.14,
     luftD: [0.0001, 0.00007],
+    taage: [0.0004, 0.022, 1],
+    skySkygge: 0.45,
     straal: 0.6,
     glow: 0.08,
   },
@@ -117,6 +134,7 @@ export const TIMES = {
     hor: [0.62, 0.69, 0.78],
     env: 1.0,
     exp: 1.1,
+    kold: [1.04, 1.0, 0.95],
     lys: -0.55,
     glint: 0.2,
     luftD: [0, 0.0027],
@@ -130,14 +148,14 @@ export const TIMES = {
     navn: 'Northern lights',
     az: 118,
     el: 33,
-    sun: [0.55, 0.7, 1.0],
-    si: 1.0,
+    sun: [0.42, 0.62, 1.0],
+    si: 0.3,
     top: [0.004, 0.009, 0.032],
     hor: [0.02, 0.036, 0.085],
-    env: 1.05,
+    env: 0.7,
     exp: 0.85,
-    lys: -2.1,
-    glint: 1.2,
+    lys: -1.85,
+    glint: 0.65,
     night: 1,
     skyer: 0.1,
     skyBase: 1.9,
@@ -149,6 +167,7 @@ export const TIMES = {
     dis: 0.1,
     nord: 1,
     luftD: [0.0001, 0.0001],
+    taage: [0.00045, 0.009, 0.7],
     glow: 0.11,
   },
 };
@@ -161,6 +180,7 @@ for (const T of Object.values(TIMES))
   }
 
 const V = (x, y, z) => new Vector3(x, y, z);
+const STREG = 0.01; // så meget ligger de malede streger over sneen, m. Lå de højere, dækkede de skiene
 
 /** Fra 0 til L i lige store skridt på højst st, mindst n af dem. */
 const jaevnt = (L, st, n = 1) => {
@@ -191,7 +211,6 @@ const raekkerPaa = (k, L) => {
  * three går ellers efter materialernes nummer, og så bliver skov, fjelde og himmel regnet ud bag hop og rytter. Det kostede op til 1 ms pr. billede i 2560 x 1440.
  * Et materiale får sin plads i userData.plads. Rytteren kendes på sit skyggelag, og hop og ting er alt det, der ikke har en plads.
  */
-const MASTELYS = [1.0, 0.955, 0.88];
 const PLADS = { rytter: -2, ting: -1, sne: 0, skov: 1, fjeld: 2, himmel: 3 },
   plads = (e) => e.material.userData.plads ?? (e.object.layers.mask & (1 << LAG.rytter) ? PLADS.rytter : PLADS.ting),
   forfra = (a, b) =>
@@ -220,14 +239,6 @@ export class World {
     this.himmel = new Himmel(renderer, skygge < 4096);
     this.sky = this.himmel.mesh;
     this.scene.add(this.sky);
-    // projektører: de to nærmeste master lyser på rytteren, resten males på sneen i snow.js
-    this.spots = [0, 1].map(() => {
-      const s = new SpotLight(0xfff6ea, 0, 95, 1.05, 0.9, 1.6);
-      s.visible = false;
-      s.layers.enableAll();
-      this.scene.add(s, s.target);
-      return s;
-    });
     this.course = new Group();
     this.scene.add(this.course);
     this.mSnow = snow.material({ displace: true });
@@ -237,7 +248,8 @@ export class World {
     this.mRamp = snow.material({ dye: true });
     this.mRamp.side = DoubleSide;
     this.mLine = snow.material({ dye: true });
-    Object.assign(this.mLine, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40 });
+    // Forskydningen i dybden holder stregerne fri af sneen langt væk (units). Var factor større, blev de trukket ind foran skiene, når han kører over dem
+    Object.assign(this.mLine, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -80 });
     for (const [m, n] of [
       [this.mSnow, PLADS.sne],
       [this.skov.mNaer, PLADS.skov],
@@ -257,7 +269,7 @@ export class World {
       e = (T.el * Math.PI) / 180;
     this.dir = V(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e)).normalize();
     this.sun.position.copy(this.dir);
-    this.skygger.sol(this.dir);
+    this.skygger.sol(this.dir, false, !!T.night && !T.lampe); // i byen er det ikke masternes kort, der gælder
     this.sun.color.setRGB(...T.sun);
     this.sun.intensity = T.si;
     this.himmel.setTime(T, this.dir);
@@ -266,11 +278,14 @@ export class World {
     LUFT.uLSol.value.copy(this.dir);
     LUFT.uLSolC.value.set(...T.sun).multiplyScalar(T.si);
     LUFT.uLH.value = this.terrain.base(0, 300);
-    this.snow.uniforms.uSun.value.copy(this.dir);
-    this.snow.uniforms.uLampF.value.set(...(T.lampe ?? MASTELYS));
-    this.snow.uniforms.uGlint.value = T.glint;
+    this.snow.sol(this.dir, T);
+    if (T.lampe) this.snow.uniforms.uLampF.value.set(...T.lampe); // gadelygterne i Urban film
     this.renderer.toneMappingExposure = T.exp;
-    // omgivelseslys: himlen foroven, sneens lys forneden
+    // Omgivelseslys: himlen foroven, sneens lys forneden. Bakken hælder, så en lav sol for enden af den rammer sneen meget mere lige på, end den rammer en vandret flade.
+    // Kun en tredjedel af forskellen regnes med, for når solen står lavt, ligger en stor del af bakken i lange skygger
+    const v = Math.atan((this.terrain.base(0, 0) - this.terrain.base(0, this.terrain.len)) / this.terrain.len),
+      bakke = Math.max(T.E ? 0.02 : 0.3, lerp(this.dir.y, this.dir.y * Math.cos(v) - this.dir.z * Math.sin(v), 0.33));
+    this.genskin = V(...T.sun).multiplyScalar(T.si * (T.E ? 0.2 : 0.16) * bakke); // solens lys på vej op igen fra sneen
     const s = new Scene(),
       sky = this.sky.clone(),
       gr = new Mesh(
@@ -282,8 +297,7 @@ export class World {
           uniforms: {
             c: {
               value: new Color()
-                .setRGB(...T.sun)
-                .multiplyScalar(T.si * (T.E ? 0.2 : 0.16) * Math.max(T.E ? 0.02 : 0.3, Math.sin(e)))
+                .setRGB(...this.genskin)
                 .add(new Color().setRGB(...(T.hor ?? [0.12, 0.2, 0.36])).multiplyScalar(0.34)),
             },
           },
@@ -308,21 +322,15 @@ export class World {
     pm.dispose();
     if (this.mLamp) this.mLamp.emissiveIntensity = T.night ? 7 : 0;
     if (this.mOeje) this.mOeje.emissiveIntensity = T.night ? 1.6 : 0.28;
-    if (this.mGlas) this.mGlas.emissiveIntensity = T.night ? 1.5 : 0.06; // vinduerne i huset
+    this.ruder(T);
     this.#flagLys();
-    this.#lampestyrke();
-    this.snow.uniforms.uLamp.value = T.night ? 1 : 0;
   }
 
-  /** På en smal piste står lamperne tættere på hinanden og på rytteren. De dæmpes, så sneen midt på er lige så lys som på den brede, de er stemt til. */
-  #lampestyrke() {
-    const half = this.terrain?.linjer ? 22 : (this.terrain?.half ?? 44),
-      m = (x) => Math.exp(-(((x - 20) * 0.034) ** 2));
-    this.snow.uniforms.uLampK.value = Math.min(1, m(44) / m(half));
-    for (const q of this.spots) {
-      q.visible = !!this.T.night;
-      q.intensity = this.T.night ? 900 * Math.min(1, half / 44) ** 1.6 : 0;
-    }
+  /** Lyset i huset i dalen og i vagthytterne. Om dagen er stuen næsten mørk set udefra, og ved solnedgang er der tændt. */
+  ruder(T) {
+    const k = T.night ? 2 : T.el < 12 ? 1 : 0;
+    if (this.mGlas) this.mGlas.emissiveIntensity = [0.2, 1.8, 3][k]; // om aftenen er ruderne det varmeste i dalen
+    if (this.mPaere) this.mPaere.emissiveIntensity = [0.3, 5, 9][k];
   }
 
   // ------------------------------------------------------------------ bane
@@ -332,24 +340,27 @@ export class World {
       if (o.geometry) o.geometry.dispose();
     });
     this.course.clear();
+    delete this.course.updateMatrixWorld;
     this.snow.uniforms.uHalf.value = T.half;
-    this.snow.uniforms.uMast.value = T.map.len ? T.masts.length / 2 - 1 : 7;
-    this.#lampestyrke();
     this.noise = makeNoise((T.map.seed ?? 11) + 5);
     this.chunks = new Map();
+    this.halvt = null; // det fine felt, der er ved at blive regnet
     this.queue = [];
     this.#far();
     this.#linjekort();
-    for (const k of T.kickers) k.type ? this.#laebe(k) : this.#ramp(k, true);
-    for (const f of T.former) if (f.type !== 'laebe') f.klods ? this.#klods(f) : this.#bord(f);
+    this.hop = new Hopform(this); // hop skåret i ét stykke. Resten tegnes herunder
+    for (const k of T.kickers) if (!this.hop.har(k)) k.type ? this.#laebe(k) : (this.hop.rampe(k), this.#landing(k));
+    for (const f of T.former) if (f.type !== 'laebe' && !this.hop.har(f)) f.klods ? this.#klods(f) : this.#bord(f);
     for (const o of T.map.objects) if (o.type === 'tryk') this.#sneTryk(o);
     for (const k of T.knaek) if (k.o?.type === 'knaek') this.#bakkeknaek(k);
     if (T.linjer) {
-      bygPark(this, { tryk: (...a) => this.#tryk(...a), rampe: (k) => this.#ramp(k, true) });
+      bygPark(this, { tryk: (...a) => this.#tryk(...a), rampe: (k) => this.hop.rampe(k) });
       samlSne(this.course, [this.mRamp, this.mLine]);
     } else for (const r of T.rails) this.#rail(r);
+    this.hop.saml();
     this.skov.plant(T, this.noise);
     this.#props();
+    pynt(this);
     this.#gridAll();
     this.scene.traverse((o) => [].concat(o.material ?? []).forEach((m) => luft(m)));
     // skyggekortet over hele banen: pisten, skoven langs den og liften
@@ -362,9 +373,12 @@ export class World {
       }
     this.skygger.bane(this.course, P, [this.mSnow, this.mRamp], [-T.half - 22, T.half + 22, -(T.len + 70), 30]);
     for (const m of this.skov.skygger) this.skygger.med(m);
+    // intet på banen flytter sig, når den er bygget, så dens mange hundrede ting skal ikke regnes igennem igen for hvert billede
+    this.course.updateMatrixWorld(true);
+    this.course.updateMatrixWorld = () => {};
   }
 
-  /** Linjerne set oppefra til sneens shader (snow.js): R = meter ud over linjens kant, G = linjens midte (rillerne følger den), B = lyset fra masterne om natten. */
+  /** Linjerne set oppefra til sneens shader (snow.js): R = meter ud over linjens kant, G = linjens midte (rillerne følger den). */
   #linjekort() {
     const T = this.terrain,
       P = T.linjer,
@@ -377,18 +391,10 @@ export class World {
       z0 = -(T.len + 90),
       w = 360,
       h = Math.ceil(T.len + 90 + 70),
-      D = new Uint16Array(w * h * 4),
-      lys = new Float32Array(w * h),
-      F = DataUtils.toHalfFloat;
-    for (const m of T.masts) {
-      const lx = m.x - m.d * 17,
-        ls = m.s + 4,
-        cx = Math.round(lx - x0),
-        cz = Math.round(-ls - z0);
-      for (let j = Math.max(0, cz - 60); j < Math.min(h, cz + 60); j++)
-        for (let i = Math.max(0, cx - 75); i < Math.min(w, cx + 75); i++)
-          lys[j * w + i] += Math.exp(-(((i - cx) * 0.034) ** 2) - ((j - cz) * 0.045) ** 2);
-    }
+      // 32 bit, hvor grafikkortet kan: i 16 bit er der 3 cm mellem to tal, når linjen svinger 40 m ud, og så stod rillerne forskudt for hinanden som mursten
+      fin = this.renderer.extensions.has('OES_texture_float_linear'),
+      D = new (fin ? Float32Array : Uint16Array)(w * h * 2),
+      F = fin ? (x) => x : DataUtils.toHalfFloat;
     for (let j = 0; j < h; j++) {
       const s = -(z0 + j + 0.5),
         L = P.L.map((l, k) => [P.midte(k, s), P.bredde(k, s), l.o.midte.at(-3)?.[1] ?? 0]);
@@ -403,14 +409,12 @@ export class World {
             m = c - n; // kun svinget, så tallet er lille og nøjagtigt
           }
         }
-        const k = (j * w + i) * 4;
+        const k = (j * w + i) * 2;
         D[k] = F(clamp(d, -20, 20));
         D[k + 1] = F(m);
-        D[k + 2] = F(Math.min(3.2, lys[j * w + i]) * 0.62);
-        D[k + 3] = F(1);
       }
     }
-    const t = (this.kort = new DataTexture(D, w, h, RGBAFormat, HalfFloatType));
+    const t = (this.kort = new DataTexture(D, w, h, RGFormat, fin ? FloatType : HalfFloatType));
     t.minFilter = t.magFilter = LinearFilter;
     t.needsUpdate = true;
     U.uKort.value = t;
@@ -522,7 +526,18 @@ export class World {
       this.flader.push(f);
     }
   }
-  #chunk(i, j, lod) {
+  /** Regner på højderne til et fint felt og svarer, om de er færdige. alt = det skal bruges nu. */
+  #hoejder(c, alt) {
+    const N = 131,
+      st = this.CH / 128,
+      q = this.halvt?.c === c ? this.halvt : (this.halvt = { c, H: new Float32Array(N * N), b: 0 });
+    for (const til = alt ? N : Math.min(N, q.b + 33); q.b < til; q.b++)
+      for (let a = 0; a < N; a++)
+        q.H[q.b * N + a] = this.#h(c.i * this.CH + (a - 1) * st, c.j * this.CH + (q.b - 1) * st);
+    return q.b === N;
+  }
+  /** H = højderne, hvis de er regnet i forvejen. */
+  #chunk(i, j, lod, H = null) {
     const C = this.CH,
       n = lod === 0 ? 128 : lod === 1 ? 32 : 8,
       st = C / n,
@@ -531,10 +546,12 @@ export class World {
       p = new Float32Array(vn * 3),
       nr = new Float32Array(vn * 3),
       x0 = i * C,
-      z0 = j * C,
+      z0 = j * C;
+    if (!H) {
       H = new Float32Array((n + 3) * (n + 3));
-    for (let b = 0; b < n + 3; b++)
-      for (let a = 0; a < n + 3; a++) H[b * (n + 3) + a] = this.#h(x0 + (a - 1) * st, z0 + (b - 1) * st);
+      for (let b = 0; b < n + 3; b++)
+        for (let a = 0; a < n + 3; a++) H[b * (n + 3) + a] = this.#h(x0 + (a - 1) * st, z0 + (b - 1) * st);
+    }
     const at = (a, b) => H[(b + 1) * (n + 3) + a + 1];
     let k = 0;
     for (let b = 0; b < N; b++)
@@ -549,8 +566,10 @@ export class World {
         nr[k + 1] = l;
         nr[k + 2] = -gz * l;
       }
-    const idx = [];
-    for (let b = 0; b < n; b++)
+    // numrene er de samme for alle felter af samme slags
+    const kendt = (this.numre ??= [])[lod],
+      idx = [];
+    for (let b = 0; b < n && !kendt; b++)
       for (let a = 0; a < n; a++) {
         const q = b * N + a;
         idx.push(q, q + N, q + 1, q + 1, q + N, q + N + 1);
@@ -565,7 +584,7 @@ export class World {
         p[o + 1] = p[v * 3 + 1] - (lod === 2 ? 3 : 0.7);
         p[o + 2] = p[v * 3 + 2];
         nr.set(nr.subarray(v * 3, v * 3 + 3), o);
-        if (a) {
+        if (a && !kendt) {
           const w = f(a - 1);
           flip ? idx.push(w, v, s + a - 1, v, s + a, s + a - 1) : idx.push(w, s + a - 1, v, v, s + a - 1, s + a);
         }
@@ -579,7 +598,7 @@ export class World {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(p, 3));
     g.setAttribute('normal', new BufferAttribute(nr, 3));
-    g.setIndex(new BufferAttribute(vn > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx), 1));
+    g.setIndex((this.numre[lod] ??= new BufferAttribute(Uint16Array.from(idx), 1)));
     const m = new Mesh(g, this.mSnow);
     m.userData.n = n;
     m.position.set(x0, 0, z0);
@@ -588,6 +607,7 @@ export class World {
     m.updateMatrix();
     m.matrixAutoUpdate = false;
     this.course.add(m);
+    m.updateMatrixWorld(true); // felterne kommer til undervejs, og banen regner ikke selv sine ting ud mere (build)
     const key = `${i},${j}`,
       old = this.chunks.get(key) ?? {};
     old[lod === 0 ? 'fine' : 'base'] = m;
@@ -604,6 +624,7 @@ export class World {
 
   /** Fint net omkring rytteren. Højst ét nyt felt pr. billede, så det aldrig hakker. */
   focus(p, frame) {
+    this.hop.foelg(p);
     const C = this.CH;
     let best = null,
       bd = 1e9;
@@ -625,8 +646,13 @@ export class World {
       }
     }
     if (best && best.base) {
-      this.#chunk(best.i, best.j, 0);
-      best.flade.fin++;
+      // et fint felt tager 5 ms at regne, og det kan mærkes. Er det nærmeste mere end otte meter væk, er der tid til at dele det over fire billeder
+      const c = bd < 8 ? best : (this.halvt?.c ?? best);
+      if (this.#hoejder(c, bd < 8)) {
+        this.#chunk(c.i, c.j, 0, this.halvt.H);
+        c.flade.fin++;
+        this.halvt = null;
+      }
     }
     for (const f of this.flader) {
       f.hel.visible = !f.fin;
@@ -640,118 +666,13 @@ export class World {
       const o = fine.sort((a, b) => a.used - b.used)[0];
       if (!o.fine.visible) {
         this.course.remove(o.fine);
+        o.fine.geometry.setIndex(null); // de andre bruger dem stadig
         o.fine.geometry.dispose();
         o.fine = null;
       }
     }
     if (this.byen?.gruppe.visible) this.byen.lys(p, this.spots);
-    else if (this.T.night && this.terrain.linjer) {
-      // de to master, der står tættest på ham og lidt fremme
-      const d = (m) => (m.x - p.x) ** 2 + (m.s + p.z - 8) ** 2,
-        M = [...this.terrain.masts].sort((a, b) => d(a) - d(b));
-      this.spots.forEach((q, i) => {
-        const m = M[i];
-        q.position.set(m.x, this.terrain.base(m.x, m.s) + 9, -m.s);
-        q.target.position.set(p.x, p.y - 0.5, p.z - 3);
-        q.target.updateMatrixWorld();
-      });
-    } else if (this.T.night) {
-      const k = Math.round((-p.z + 8 - 20) / 60) * 60 + 20;
-      this.spots.forEach((q, i) => {
-        const x = (i ? 1 : -1) * (this.terrain.half - 3),
-          s = clamp(k, 20, 20 + 60 * this.snow.uniforms.uMast.value);
-        q.position.set(x, this.terrain.base(x, s) + 9, -s);
-        q.target.position.set(p.x * 0.6, p.y - 0.5, p.z - 3);
-        q.target.updateMatrixWorld();
-      });
-    }
     this.skygger.foelg(p);
-  }
-
-  #ramp(k, dye) {
-    const T = this.terrain,
-      st = k.kind === 'kicker' ? 0.2 : 0.14,
-      W = k.halfW + k.lipRel / k.sideR + 1.1,
-      nv = Math.ceil((2 * W) / (T.linjer && k.kind !== 'kicker' ? 0.18 : st)),
-      // over hundrede rails: rampen op til hvert af dem får lange felter og kun fine rækker ved kanten, hvor den blå streg er
-      U =
-        T.linjer && k.kind !== 'kicker'
-          ? [...jaevnt(k.L - 0.4, 0.38).slice(0, -1), ...[0.4, 0.26, 0.19, 0.12, 0.05, 0].map((e) => k.L - e)]
-          : jaevnt(k.L, st, 6),
-      nu = U.length - 1,
-      p = [],
-      nr = [],
-      dy = [],
-      idx = [],
-      S = {},
-      at = (u, v) => [k.x0 + k.n * u + k.c * v, -(k.s0 + k.c * u - k.n * v)];
-    for (let i = 0; i <= nu; i++)
-      for (let j = 0; j <= nv; j++) {
-        const u = Math.min(k.L - 1e-4, U[i] + 1e-4),
-          v = (j / nv) * 2 * W - W,
-          [x, z] = at(u, v),
-          h0 = T.base(x, -z) + T.powder(x, z),
-          ri = Math.min(k.nR, (u / k.L) * k.nR),
-          r0 = Math.min(k.nR - 1, Math.floor(ri)),
-          e0 = Math.max(0, Math.abs(v) - k.halfW),
-          rel = k.ramp[r0] + (k.ramp[r0 + 1] - k.ramp[r0]) * (ri - r0) - (k.sideR * e0 * e0) / (e0 + 0.5);
-        T.sample(x, z, S);
-        // siderne fortsætter ned under pisten, så snittet mod sneen bliver en ren linje
-        const on = rel > 0;
-        p.push(x, h0 + Math.max(rel, -0.35) + 0.004, z);
-        nr.push(S.nx, S.ny, S.nz);
-        const e = k.L - u;
-        // blå linje på kanten og i siderne, så man kan se hoppet i fart
-        let d = 0;
-        if (dye)
-          d =
-            k.kind === 'kicker'
-              ? Math.max(
-                  smooth(0.42, 0.3, e),
-                  smooth(0.13, 0.05, Math.abs(Math.abs(v) - k.halfW + 0.14)) * 0.95,
-                  smooth(0.16, 0.06, Math.abs(e - 2.2)) * 0.8,
-                )
-              : smooth(0.24, 0.12, e) * 0.9;
-        dy.push(on && Math.abs(v) <= k.halfW + 0.05 ? d : 0);
-      }
-    const M = nv + 1;
-    for (let i = 0; i < nu; i++)
-      for (let j = 0; j < nv; j++) {
-        const a = i * M + j;
-        idx.push(a, a + 1, a + M, a + 1, a + M + 1, a + M);
-      }
-    // forsiden (den lodrette væg under kanten)
-    const b0 = p.length / 3,
-      rows = 5;
-    for (let r = 0; r <= rows; r++)
-      for (let j = 0; j <= nv; j++) {
-        const v = (j / nv) * 2 * W - W,
-          [x, z] = at(k.L - 1e-4, v),
-          e0 = Math.max(0, Math.abs(v) - k.halfW),
-          h0 = T.base(x, -z) + T.powder(x, z),
-          top = h0 + 0.004 + Math.max(-0.35, k.lipRel - (k.sideR * e0 * e0) / (e0 + 0.5)),
-          bot = h0 - 0.4,
-          t = r / rows,
-          b = 0.16 * t * k.lipRel * 0.3,
-          y = lerp(Math.max(top, bot), bot, t);
-        p.push(x + k.n * b, y, z - k.c * b);
-        nr.push(k.n * 0.96, 0.25, -k.c * 0.96);
-        dy.push(0);
-      }
-    for (let r = 0; r < rows; r++)
-      for (let j = 0; j < nv; j++) {
-        const a = b0 + r * M + j;
-        idx.push(a, a + 1, a + M, a + 1, a + M + 1, a + M);
-      }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(Float32Array.from(p), 3));
-    g.setAttribute('normal', new BufferAttribute(Float32Array.from(nr), 3));
-    g.setAttribute('dye', new BufferAttribute(Float32Array.from(dy), 1));
-    g.setIndex(idx);
-    const m = new Mesh(g, this.mRamp);
-    m.castShadow = m.receiveShadow = true;
-    this.course.add(m);
-    if (k.kind === 'kicker') this.#landing(k);
   }
 
   /** Samler punkter, normaler og farve til et mesh af sne med malede linjer. */
@@ -1197,7 +1118,7 @@ export class World {
               vb = kantH(F, u),
               [x, s] = sted(F, u, q < 0 ? va - q : vb - q);
             T.sample(x, -s, S);
-            p.push(x, S.h + 0.022, -s);
+            p.push(x, S.h + STREG, -s);
             nr.push(S.nx, S.ny, S.nz);
             dy.push(col);
           }
@@ -1215,7 +1136,7 @@ export class World {
       for (let j = 0; j <= n; j++) {
         const [x, s] = sted(F, u + du, lerp(kantV(F, u) + 0.4, kantH(F, u) - 0.4, j / n));
         T.sample(x, -s, S);
-        p.push(x, S.h + 0.022, -s);
+        p.push(x, S.h + STREG, -s);
         nr.push(S.nx, S.ny, S.nz);
         dy.push(1.9);
       }
@@ -1241,7 +1162,7 @@ export class World {
           x = k.lip.x + k.n * du + k.c * v,
           s = -k.lip.z + k.c * du - k.n * v;
         T.sample(x, -s, S);
-        p.push(x, S.h + 0.022, -s);
+        p.push(x, S.h + STREG, -s);
         nr.push(S.nx, S.ny, S.nz);
         dy.push(1.9);
       }
@@ -1418,7 +1339,7 @@ export class World {
             x = k.x0 + k.n * u + k.c * v,
             z = -(k.s0 + k.c * u - k.n * v);
           T.sample(x, z, S);
-          p.push(x, T.height(x, z, true) + 0.02, z);
+          p.push(x, T.height(x, z, true) + STREG, z);
           nr.push(S.nx, S.ny, S.nz);
           dy.push(col);
         }
@@ -1446,7 +1367,7 @@ export class World {
   }
 
   #rail(r) {
-    if (r.rampK) this.#ramp(r.rampK, true);
+    if (r.rampK) this.hop.rampe(r.rampK);
     const st = this.snow.uniforms.uSnow.value,
       steel = (this.mSteel ??= slidt(
         new MeshStandardMaterial({ color: 0xa9b1ba, metalness: 0.95, roughness: 0.34 }),
@@ -1714,26 +1635,15 @@ export class World {
       metal = (this.mGalv ??= slidt(
         new MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.55 }),
         st,
-        { slid: 0.12, rim: 0.7 },
+        { slid: 0.12, rim: 0.7, rust: 0.42, frost: 0.9 },
       )),
-      lift = [],
       M2 = new Matrix4(),
       ma = new InstancedMesh(liftmast(), metal, tw.length);
     tw.forEach(([x, y2, z], i) => ma.setMatrixAt(i, M2.makeTranslation(x, y2, z)));
     ma.castShadow = ma.receiveShadow = true;
     ma.computeBoundingSphere();
     G.add(ma);
-    for (let i = 0; i < tw.length - 1; i++)
-      for (const o of [-2.4, 2.4]) {
-        const A = V(tw[i][0] + o, tw[i][1] + 10.4, tw[i][2]),
-          C = V(tw[i + 1][0] + o, tw[i + 1][1] + 10.4, tw[i + 1][2]),
-          l = A.distanceTo(C),
-          g = new CylinderGeometry(0.022, 0.022, l, 5);
-        g.applyQuaternion(new Quaternion().setFromUnitVectors(V(0, 1, 0), C.clone().sub(A).normalize()));
-        g.translate((A.x + C.x) / 2, (A.y + C.y) / 2, (A.z + C.z) / 2);
-        lift.push(g);
-      }
-    const lm = new Mesh(mergeGeometries(lift), dark);
+    const lm = new Mesh(wirer(tw), dark);
     lm.castShadow = true;
     G.add(lm);
     // stole
@@ -1756,21 +1666,37 @@ export class World {
       emissive: 0xfff1d8,
       emissiveIntensity: this.T?.night ? 7 : 0,
     }));
-    const [stang, glas] = lysmast(),
-      m1 = new InstancedMesh(stang, metal, T.masts.length),
-      m2 = new InstancedMesh(glas, lampM, T.masts.length),
+    metal.defines.TYND = 1; // stængerne skal være mindst et billedpunkt brede om natten (luftrum-lamper.js)
+    // en mast har et hoved for hver retning, dens lamper peger i. De høje bag de store hop har større lygter
+    const [mast, glas] = lysmast(),
+      [stang, hoved] = delMast(tynd(mast)),
+      hoveder = [];
+    for (const { m, h, A } of lamper(T)) {
+      const vej = Math.atan2(-A.x, -A.z);
+      if (!hoveder.some((q) => q.m === m && Math.cos(q.vej - vej) > 0.9)) hoveder.push({ m, h, vej });
+    }
+    const m1 = new InstancedMesh(stang, metal, T.masts.length),
+      m2 = new InstancedMesh(hoved, metal, hoveder.length),
+      m3 = new InstancedMesh(glas, lampM, hoveder.length),
       Q2 = new Quaternion(),
-      en = V(1, 1, 1);
-    T.masts.forEach(({ x, s, d }, i) => {
-      // projektørerne peger ind på pisten og lidt ned ad bakken
-      M2.compose(V(x, T.base(x, s), -s), Q2.setFromAxisAngle(V(0, 1, 0), -d * 1.95), en);
+      op = V(0, 1, 0);
+    T.masts.forEach((m, i) => {
+      M2.compose(
+        V(m.x, T.base(m.x, m.s), -m.s),
+        Q2.setFromAxisAngle(op, m.d * -1.95),
+        V(1, mastehoejde(T, m) / 8.9, 1),
+      );
       m1.setMatrixAt(i, M2);
-      m2.setMatrixAt(i, M2);
     });
-    m1.castShadow = m1.receiveShadow = true;
-    m1.computeBoundingSphere();
-    m2.computeBoundingSphere();
-    this.lamps.add(m1, m2);
+    hoveder.forEach(({ m, h, vej }, i) => {
+      const k = h > 9 ? 1.35 : 1;
+      M2.compose(V(m.x, T.base(m.x, m.s) + h - 8.9 * k, -m.s), Q2.setFromAxisAngle(op, vej), V(k, k, k));
+      m2.setMatrixAt(i, M2);
+      m3.setMatrixAt(i, M2);
+    });
+    m1.castShadow = m1.receiveShadow = m2.castShadow = m2.receiveShadow = true;
+    for (const m of [m1, m2, m3]) m.computeBoundingSphere();
+    this.lamps.add(m1, m2, m3);
     G.add(this.lamps);
     this.parkting = [ma, lm, this.chairs, this.lamps]; // det, der ikke er med i byen (by.js)
     this.course.add(G);
@@ -1938,14 +1864,13 @@ export class World {
     this.fjeld.byg(farY, cz, len);
   }
 
-  /** De otte projektører nærmest kameraet, til lyskeglerne i den kolde luft: [x, y, z, styrke]. */
+  /** De otte lysmaster nærmest kameraet, til glimt i sneen (snow.js): [x, y, z, styrke]. */
   lamper(p) {
     if (this.byen?.gruppe.visible) return this.byen.naer(p);
     const T = this.terrain;
-    this.lp ??= T.masts.map(({ x, s }) => [x, T.base(x, s) + 8.8, -s, 1]);
     if (this.lpT !== T) {
       this.lpT = T;
-      this.lp = T.masts.map(({ x, s }) => [x, T.base(x, s) + 8.8, -s, 1]);
+      this.lp = T.masts.map((m) => [m.x, T.base(m.x, m.s) + mastehoejde(T, m), -m.s, 1]);
     }
     const d = (q) => (q[0] - p.x) ** 2 + (q[2] - p.z + 14) ** 2;
     return [...this.lp].sort((a, b) => d(a) - d(b)).slice(0, 8);
@@ -1966,8 +1891,13 @@ export class World {
     if (spor) U.uKortO.value.set(...B.kortO);
     else if (this.kort)
       U.uKortO.value.set(-180, -(this.terrain.len + 90), 1 / this.kort.image.width, 1 / this.kort.image.height);
-    if (spor) U.uLampK.value = 1;
-    else this.#lampestyrke();
+    // Parken har sine lamper i selve materialerne (luftrum-lamper.js). Kun byen bruger de her to: lampen på kameraet og den nærmeste gadelygte
+    this.spots ??= [0, 1].map(() => {
+      const s = new SpotLight(0xfff6ea, 0, 95, 1.05, 0.9, 1.6);
+      s.layers.enableAll();
+      return s;
+    });
+    for (const q of this.spots) spor ? this.scene.add(q, q.target) : this.scene.remove(q, q.target);
   }
 
   /** Urban film: det stærke lys, der giver skygger, kommer fra en lampe i L = [x, y, z] og peger på p. styrke = lyset 9 m fra den. Uden L er det måneskin igen. */
@@ -1980,10 +1910,12 @@ export class World {
       Q.w = 0;
       this.noegle = null;
       this.sun.position.copy(this.dir);
-      this.skygger.sol(this.dir);
+      this.skygger.sol(this.dir, false, !!T.night && !T.lampe);
       this.sun.color.setRGB(...T.sun);
       this.sun.intensity = T.si;
       U.uSun.value.copy(this.dir);
+      this.bagt = null;
+      this.snow.gammel = true;
       return;
     }
     const d = _l.set(L[0] - p.x, L[1] - p.y, L[2] - p.z).normalize();
@@ -1995,6 +1927,11 @@ export class World {
     this.sun.color.setRGB(...farve);
     this.sun.intensity = styrke;
     U.uSun.value.copy(SKYGGE.uSolD.value);
+    // rillernes og sporenes egne skygger er bagt ind i sneens kort (snow.js). De laves kun om, når lampen er drejet 15 grader
+    if (!this.bagt || this.bagt.dot(SKYGGE.uSolD.value) < 0.966) {
+      this.bagt = SKYGGE.uSolD.value.clone();
+      this.snow.gammel = true;
+    }
   }
 
   /** Flag, liftstole og sky. */
@@ -2017,7 +1954,7 @@ export class World {
       M = _m;
     for (let i = 0; i < n; i++) {
       const up = i % 2,
-        f = ((i / n) * seg * 2 + t * 0.055) % seg,
+        f = ((((i / n) * seg * 2 + t * 0.055) % seg) + seg) % seg,
         q = up ? seg - f : f,
         j = Math.min(seg - 1, Math.floor(q)),
         k = q - j,
@@ -2026,7 +1963,11 @@ export class World {
       const sv = Math.sin(t * 1.1 + i * 2.4) * 0.025; // de svinger lidt
       M.makeRotationY(up ? Math.PI : 0)
         .multiply(_m2.makeRotationZ(sv))
-        .setPosition(lerp(A[0], B[0], k) + (up ? 2.4 : -2.4), lerp(A[1], B[1], k) + 10.35, lerp(A[2], B[2], k));
+        .setPosition(
+          lerp(A[0], B[0], k) + (up ? 2.4 : -2.4),
+          lerp(A[1], B[1], k) + 10.35 - haeng(k),
+          lerp(A[2], B[2], k),
+        );
       this.chairs.setMatrixAt(i, M);
     }
     this.chairs.instanceMatrix.needsUpdate = true;
