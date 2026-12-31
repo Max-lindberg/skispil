@@ -62,6 +62,8 @@ jobs.push(['park hældning ski', 'haeld.mjs']);
 for (const i of ['3', '4'])
   for (const d of ['spin', 'left']) jobs.push(['park kast ned på rør ski', 'roerkast.mjs', i, d]);
 jobs.push(['park railnavne ski', 'railnavn.mjs'], ['park ind i siden af rail ski', 'siderail.mjs']);
+// hedder tricket det, han lavede? Først bevægelser, der er regnet ud på forhånd, og så rigtige kast
+jobs.push(['park tricknavne ski', 'tricknavne.mjs', 'regnet'], ['park tricknavne i kast ski', 'tricknavne.mjs', 'koert']); // prettier-ignore
 // er rails og sne faste? Intet må gå lige igennem, heller ikke i de hårdeste landinger og styrt
 for (const d of ['ned', 'side', 'fald', 'loes']) jobs.push(['park faste rails ski', 'fast.mjs', d, 'v', '60']);
 for (const d of ['sne', 'mur']) jobs.push(['park fast sne ski', 'fast.mjs', d, 'v', '60']);
@@ -198,6 +200,8 @@ const krav = {
   'park rail luft ski': 0.85,
   'park kast ned på rør ski': 0.97,
   'park railnavne ski': 0.95,
+  'park tricknavne ski': 1,
+  'park tricknavne i kast ski': 0.95,
   'park ind i siden af rail ski': 1,
   'park faste rails ski': 0.99,
   'park fast sne ski': 0.98,

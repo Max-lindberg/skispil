@@ -292,25 +292,28 @@ button:disabled {
   padding: 0.16em 0.36em 0.2em;
   border-radius: 8px;
   margin: 0;
-  font: 400 clamp(30px, 5vw, 66px) / 1 var(--black);
+  font: 400 clamp(23px, 3.6vw, 46px) / 1 var(--black);
   letter-spacing: -0.025em;
+}
+.call.lang h2 {
+  font-size: clamp(19px, 2.8vw, 36px); /* lange navne, fx «Switch 270 on, pretzel 270 out» */
 }
 .call p {
   width: fit-content;
-  margin: 6px auto 0;
+  margin: 5px auto 0;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 13px;
   background: var(--ink);
-  padding: 6px 12px;
-  border-radius: 6px;
+  padding: 5px 10px;
+  border-radius: 5px;
 }
 .call p em {
   font-style: normal;
   background: var(--hot);
   color: #160700;
-  padding: 2px 9px;
+  padding: 1px 7px;
   border-radius: 4px;
-  margin-right: 9px;
+  margin-right: 7px;
   text-shadow: none;
 }
 .call.in {
@@ -332,8 +335,9 @@ button:disabled {
   top: 13%;
   transform: translateX(-50%);
   display: flex;
-  gap: 10px;
+  gap: 7px;
   align-items: center;
+  white-space: nowrap;
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -341,12 +345,12 @@ button:disabled {
   opacity: 1;
 }
 .live b {
-  font: 400 30px/1 var(--black);
+  font: 400 21px/1 var(--black);
   font-variant-numeric: tabular-nums;
   background: var(--ink);
   color: var(--paper);
-  padding: 8px 13px 9px;
-  border-radius: 6px;
+  padding: 6px 10px 7px;
+  border-radius: 5px;
   text-shadow: none;
 }
 .live b:empty {
@@ -355,9 +359,10 @@ button:disabled {
 .live span {
   color: var(--paper);
   background: var(--ink);
-  padding: 6px 12px;
+  padding: 5px 9px;
   border-radius: 5px;
   font-weight: 700;
+  font-size: 13px;
   text-shadow: none;
 }
 .live span:empty {

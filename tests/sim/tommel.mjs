@@ -146,7 +146,7 @@ const slags = (T) =>
         ? 'flip'
         : /^\d/.test(T.text)
           ? 'spin'
-          : /cork|rodeo|misty|bio/i.test(T.text)
+          : /cork|rodeo|misty|bio|flatspin/i.test(T.text)
             ? 'cork'
             : 'lige',
   rigtig = (d, T) =>

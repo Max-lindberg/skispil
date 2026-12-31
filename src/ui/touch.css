@@ -285,19 +285,26 @@ html.touch,
   top: calc(var(--st) + 66px);
 }
 .touch .call h2 {
-  font-size: clamp(26px, 8.6dvmin, 60px);
+  font-size: clamp(20px, 6.2dvmin, 42px);
+}
+.touch .call.lang h2 {
+  font-size: clamp(16px, 4.8dvmin, 34px);
 }
 .touch .call p {
-  margin-top: 5px;
-  font-size: 14px;
-  padding: 5px 10px;
+  margin-top: 4px;
+  font-size: 12px;
+  padding: 4px 8px;
 }
 .touch .live {
   top: calc(var(--st) + 66px);
 }
 .touch .live b {
-  font-size: 26px;
-  padding: 6px 11px 7px;
+  font-size: 19px;
+  padding: 5px 9px 6px;
+}
+.touch .live span {
+  font-size: 12px;
+  padding: 4px 8px;
 }
 .touch .toast {
   right: auto;

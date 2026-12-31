@@ -177,7 +177,8 @@ console.log(`${info.ua} på ${info.gpu}, billede ${info.w}x${info.h}`);
 say('opløsning', info.w === W && info.h === H, `${info.w}x${info.h}`);
 
 // ---- 360 og backflip på alle tre hop, begge redskaber
-const AMP = { ski: { Medium: 0.55, Large: 0.45, XXL: 0.4 }, board: { Medium: 0.55, Large: 0.43, XXL: 0.4 } };
+// skiens kast ligger midt i det, der giver en hel omgang, også når billederne kommer ujævnt (målt på skiene selv)
+const AMP = { ski: { Medium: 0.5, Large: 0.41, XXL: 0.36 }, board: { Medium: 0.55, Large: 0.43, XXL: 0.4 } };
 for (const gear of ['ski', 'board'].filter(med)) {
   if (!on(gear)) continue;
   await page.evaluate((g) => window.game.applyRider(g, false), gear);

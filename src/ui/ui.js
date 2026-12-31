@@ -1,5 +1,6 @@
 import { BOARDS, BODY, GRABS, GRAB_SLOTS, SKIS, STANCE, TWEAKS, defaults } from '../core/config.js';
 import { CLASSIC, LILLE, PARK } from '../core/baner.js';
+import { forklaret } from '../core/tricknavn.js';
 import { FINGRE, TELEFON } from '../enhed.js';
 import { PADS } from '../input.js';
 import { VIEWS } from '../render/camera.js';
@@ -125,7 +126,8 @@ export class UI {
     this.tt = setTimeout(() => this.toastEl.classList.remove('on'), ms);
   }
   big(t, sub, cls = '') {
-    this.call.className = 'call ' + cls;
+    this.call.className = `call ${cls}${t.length > 26 ? ' lang' : ''}`;
+    this.callT = performance.now();
     this.call.replaceChildren(h('h2', null, t), h('p', null, sub)); // kun tekst: navne på grabs kan komme fra andres filer
     void this.call.offsetWidth;
     this.call.classList.add('in');
@@ -139,7 +141,7 @@ export class UI {
           rec = t.pts > this.best && this.best > 0;
         this.best = Math.max(this.best, t.pts);
         const how = t.rail
-          ? `${nf(t.len, 1)} m ${t.done > 0.93 ? 'all the way' : ''}`
+          ? forklaret(t.text) || `${nf(t.len, 1)} m${t.done > 0.93 ? ' all the way' : ''}`
           : t.butter
             ? `${nf(t.t, 1)} s on the ${t.butter > 0 ? 'nose' : 'tail'}`
             : t.quality > 0.93
@@ -198,18 +200,17 @@ export class UI {
       ['r', i.handR, fx[FX.grabR]],
     ])
       this.tw[k].setAttribute('fill', b ? '#53d88a' : a > 0.3 ? '#ff5a1f' : '#12161c');
-    const A = T.air;
-    if (A && A.t > 0.25 && !c.grounded) {
-      const s = Math.abs(A.spin) * D,
-        f = Math.abs(A.flip) * D,
-        r = Math.max(s, f);
+    // tælleren: graderne i luften, navnet indtil nu på et rail, og grebet
+    const n = T.nu,
+      greb = n && !n.tekst ? (T.air?.grabs ?? []).filter((x) => x.t > 0.05).at(-1) : null,
+      tal = n?.tekst ?? (n?.grader > 60 ? `${Math.floor(n.grader / 10) * 10}°` : '');
+    // på et rail får navnet på det forrige trick lov at blive læst først
+    if ((tal || greb) && !(n.tekst && performance.now() - (this.callT ?? 0) < 1200 && !this.call.matches('.out'))) {
       this.live.classList.add('on');
-      if (r > 60 || A.grabs.length) this.call.classList.add('out', 'vig'); // navnet på det forrige trick viger, så de ikke ligger oven i hinanden
-      this.rot.textContent = r > 60 ? `${Math.floor(r / 10) * 10}°` : '';
-      const g = A.grabs.filter((x) => x.t > 0.05).at(-1);
-      const held = fx[FX.grabL] || fx[FX.grabR];
-      this.gr.textContent = g ? `${g.navn} ${nf(g.t, 1)} s` : '';
-      this.gr.style.opacity = held ? 1 : 0.65;
+      this.call.classList.add('out', 'vig'); // navnet på det forrige trick viger, så de ikke ligger oven i hinanden
+      if (this.rot.textContent !== tal) this.rot.textContent = tal;
+      this.gr.textContent = greb ? `${greb.navn} ${nf(greb.t, 1)} s` : '';
+      this.gr.style.opacity = fx[FX.grabL] || fx[FX.grabR] ? 1 : 0.65;
     } else this.live.classList.remove('on');
     this.#coachTick(dt);
   }

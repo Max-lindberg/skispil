@@ -302,7 +302,7 @@ function gemt() {
     'mærket husker switch',
     `kørte ${koert} ved ${f(sm.fart * 3.6, 1)} km/t. Derfra: ${sv[0].s}, efter genindlæsning ${sv[1].s}, et gammelt mærke ${sv[2].s}, slået fra ${sv[3].s}, med ${sv.map((q) => f(q.v, 1)).join(', ')} km/t`,
   );
-  // et hop fra et mærke i switch hedder Switch, og fra det samme mærke forlæns gør det ikke
+  // et lige hop fra et mærke i switch hedder Zero spin, og fra det samme mærke forlæns hedder det Straight air
   const md = sim.terrain.kickers.find((q) => q.P.navn === 'Medium');
   sim.respawn(DEFAULT_MAP.spawns.find((q) => q.navn === 'Medium'));
   run(sim, 20, () => ({}), {
@@ -323,7 +323,12 @@ function gemt() {
     hs = svaev(true),
     hf = svaev(false);
   say(
-    hs.navn === 'Switch' && hf.navn === 'Straight air' && !hs.cr && !hf.cr && hs.s === 'switch' && hf.s === 'forlæns',
+    hs.navn === 'Zero spin' &&
+      hf.navn === 'Straight air' &&
+      !hs.cr &&
+      !hf.cr &&
+      hs.s === 'switch' &&
+      hf.s === 'forlæns',
     'et hop fra mærket',
     `15 m før Medium ved ${f(hm.fart * 3.6, 0)} km/t. Switch: «${hs.navn}», kører ${hs.s} bagefter${hs.cr ? `, faldt (${hs.cr.why})` : ''}. Forlæns: «${hf.navn}», kører ${hf.s}${hf.cr ? `, faldt (${hf.cr.why})` : ''}`,
   );
