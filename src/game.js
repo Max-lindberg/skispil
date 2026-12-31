@@ -5,6 +5,7 @@ import { GRABS, defaults } from './core/config.js';
 import { emptyInput } from './core/controller.js';
 import { Input } from './input.js';
 import { FollowCam, OrbitCam } from './render/camera.js';
+import { linse } from './render/linse.js';
 import { defaultLook } from './render/looks.js';
 import GrebTraad from './core/greb-traad.js?worker&inline';
 import { pakUd } from './core/reach.js';
@@ -52,6 +53,7 @@ export class Game {
     this.tracks = new Tracks();
     this.snow = new SnowLook(this.tracks, r, mobil);
     this.world = new World(r, this.sim.terrain, this.snow, mobil ? 2048 : 4096);
+    this.world.kamera = this.camera; // lampen på kameraet i Urban film (by.js)
     this.view = new RiderView(this.world.scene, this.cfg[this.gear], this.look, r);
     this.spray = new Spray(this.snow.uniforms.uSnow.value);
     this.flakes = new Snowfall(this.world.scene);
@@ -145,6 +147,11 @@ export class Game {
   }
   setTime(id) {
     this.time0 = id;
+    this.lys(id);
+    this.tell('time', id);
+  }
+  /** Sætter lyset uden at røre spillerens eget valg (Urban film). id = navnet i TIMES eller selve lyset. */
+  lys(id) {
     this.world.setTime(id);
     this.#skaler(this.skarp.k);
     const T = this.world.T;
@@ -161,8 +168,8 @@ export class Game {
       uC.value.set(...T.sun.map((x, i) => x * T.si * 0.155 + A[i]));
       uA.value.set(...T.sun.map((x, i) => x * T.si * 0.075 + A[i]));
     }
-    this.tell('time', id);
     this.flakes.u.uC.value.copy(uC.value);
+    this.stoevFoer = null; // farverne er lige sat, så dem fra før Urban film må ikke lægges tilbage oven i
   }
 
   /** Skift mellem ski og bræt eller nye mål. */
@@ -348,6 +355,31 @@ export class Game {
       }
   }
 
+  /** I Urban film lyser arbejdslampen snerøgen op. Bagfra gløder den, og forfra er den mat. */
+  #stoevLys() {
+    const { noegle: q } = this.world,
+      U = this.spray.u;
+    if (!q && !this.stoevFoer) return;
+    if (!q) {
+      for (const k in this.stoevFoer) U[k].value.copy(this.stoevFoer[k]);
+      this.stoevFoer = null;
+      return;
+    }
+    this.stoevFoer ??= Object.fromEntries(['uSun', 'uC', 'uA', 'uS'].map((k) => [k, U[k].value.clone()]));
+    U.uSun.value.copy(q.dir);
+    U.uC.value.set(...q.farve).multiplyScalar(0.1 * q.k);
+    U.uA.value.set(0.05, 0.045, 0.045);
+    U.uS.value.set(...q.farve).multiplyScalar(0.24 * q.k);
+  }
+
+  /** Et fiskeøje til skærmens form (linse.js). Det samme bruges igen, til navn, form eller styrke skifter. */
+  #glas(navn, styrke) {
+    const { width: w, height: h } = this.canvas,
+      noegle = `${navn} ${styrke} ${w}x${h}`;
+    if (this.glas?.noegle !== noegle) this.glas = Object.assign(linse(navn, w / h, styrke), { noegle });
+    return this.glas;
+  }
+
   wind(t) {
     const w = this.tw.wind,
       g = 0.6 + 0.4 * Math.sin(t * 0.31) + 0.35 * Math.sin(t * 0.83 + 2) * Math.sin(t * 0.21);
@@ -391,8 +423,8 @@ export class Game {
     return this.quality === 'lav' ? 3 : Math.max(3, Math.min(5, Math.round(this.dtAvg * 300)));
   }
 
-  /** Tegner en tilstand. Bruges af både spil, replay og videoeksport. */
-  draw(S, F, sdt, dt, camera = null) {
+  /** Flytter krop, tøj og snerøg et skridt uden at tegne. Et replay løber op til et klip med den, så tøjet er faldet til ro, når billedet kommer. */
+  flyt(S, F, sdt, dt) {
     const T = this.sim.terrain,
       w = this.wind(F[0]),
       vis = (x, z) => T.visible(x, z);
@@ -411,9 +443,15 @@ export class Game {
       this.spray.emit(S, F, sdt, 1.7, this.gear === 'board', this.gear === 'board' ? 0.13 : 0.05);
       this.spray.step(sdt, vis, w[0], w[2]);
     }
-    if (camera) camera(this.camera);
-    else if (this.mode === 'wardrobe') this.orbit.update(this.focusPoint ?? this.com, vis, this.orbitBase ?? 0);
-    else
+    return { w, vis };
+  }
+  /** Tegner en tilstand. Bruges af både spil, replay og videoeksport. */
+  draw(S, F, sdt, dt, camera = null) {
+    const { w, vis } = this.flyt(S, F, sdt, dt);
+    // et replay har sit eget kamera og siger selv, hvilken linse der sidder på (replay.js)
+    const syn = camera?.(this.camera) ?? {};
+    if (!camera && this.mode === 'wardrobe') this.orbit.update(this.focusPoint ?? this.com, vis, this.orbitBase ?? 0);
+    else if (!camera)
       this.cam.update(
         Math.max(dt, 1e-4) * (this.mode === 'play' ? 1 : 0.0001),
         this.com,
@@ -437,12 +475,13 @@ export class Game {
         this.canvas.height,
       );
     else if (this.camera.view?.enabled) this.camera.clearViewOffset();
-    this.view.head.visible = !(this.cam.view === 'head' && !camera && this.mode !== 'wardrobe');
+    this.view.head.visible = !(syn.hjelm || (this.cam.view === 'head' && !camera && this.mode !== 'wardrobe'));
     this.world.focus(kort ? this.kortFokus : this.com, this.frameN);
     this.andre?.tegn(dt, this.mode === 'play' || this.mode === 'pause'); // de andre spillere (andre.js)
     this.world.update(F[0] + this.time * 0, this.tw.wind);
+    this.#stoevLys();
     this.world.skov.naer(this.camera.position);
-    this.flakes.update(this.time, this.camera.position, w, this.world.T.snow ? 1 : 0.05);
+    this.flakes.update(this.time, this.camera.position, w, this.world.T.flager ?? (this.world.T.snow ? 1 : 0.05));
     this.tracks.foelg(this.com.x, this.com.z);
     this.tracks.flush(this.renderer);
     this.renderer.info.reset();
@@ -451,10 +490,15 @@ export class Game {
     P.info.fart = Math.hypot(F[FX.vx], F[FX.vy], F[FX.vz]) * 3.6;
     P.info.luft = F[FX.ground] ? 0 : F[FX.airT];
     P.fish = !camera && this.mode !== 'wardrobe' && this.cam.view === 'film' ? 1 : 0;
-    P.linse = !camera && this.mode !== 'wardrobe' && (this.cam.view === 'head' || this.cam.view === 'krop') ? 0.32 : 0;
+    P.linse =
+      (syn.bue ?? 0) ||
+      (!camera && this.mode !== 'wardrobe' && (this.cam.view === 'head' || this.cam.view === 'krop') ? 0.32 : 0);
+    P.glas = syn.glas ? this.#glas(...syn.glas) : null;
+    if (syn.klip) P.klip = true;
     P.render(this.world.scene, this.camera, {
       T: this.world.T,
       sol: this.world.dir,
+      noegle: this.world.noegle, // arbejdslampen i Urban film (by.js)
       dt: still ? 0 : dt,
       t: this.time,
       lamper: this.world.T.night ? this.world.lamper(this.camera.position) : null,

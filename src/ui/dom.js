@@ -86,12 +86,13 @@ export function download(navn, data, type = 'application/json') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 20000);
 }
-export const pickFile = (accept, cb) => {
+/** Vælg en fil. cb får teksten og navnet, eller filens bytes, når raa er sand. */
+export const pickFile = (accept, cb, raa = false) => {
   const i = h('input', { type: 'file', accept, style: 'display:none' });
   i.addEventListener('change', async () => {
     const f = i.files[0];
     i.remove();
-    if (f) cb(await f.text(), f.name);
+    if (f) cb(raa ? await f.arrayBuffer() : await f.text(), f.name);
   });
   document.body.append(i);
   i.click();

@@ -43,10 +43,11 @@ export const SKYGGE = {
   uSkFast: { value: null }, // sneen set lige oppefra: R = hvor meget sol der når frem, G = er der en skyggekant i nærheden?
   uSkFastO: { value: new Vector4(0, 0, 1, 1) }, // hjørnet i meter og 1 / størrelsen
   uSkBlod: { value: 0.016 }, // så meget blødere bliver kanten pr. meter. Solen selv er 0,0093 bred
+  uSkLampe: { value: new Vector4(0, 0, 0, 0) }, // Urban film: lyset kommer fra en lampe her i stedet for fra solen. w = afstanden i anden, hvor den er lige så stærk som solen. 0 = det er solen
 };
 
 export const SKYGGE_GLSL = `
-uniform highp sampler2D uSkN, uSkF, uSkR; uniform highp mat4 uSkMN, uSkMF, uSkMR; uniform highp vec4 uSkDyb, uSkMaal; uniform highp vec3 uSolR, uSolU, uSolD; uniform float uSkBlod; uniform sampler2D uSkFast; uniform highp vec4 uSkFastO;
+uniform highp sampler2D uSkN, uSkF, uSkR; uniform highp mat4 uSkMN, uSkMF, uSkMR; uniform highp vec4 uSkDyb, uSkMaal; uniform highp vec3 uSolR, uSolU, uSolD; uniform float uSkBlod; uniform highp vec4 uSkLampe; uniform sampler2D uSkFast; uniform highp vec4 uSkFastO;
 const vec2 SKP[8] = vec2[8](vec2(0.250, 0.0), vec2(-0.319, 0.292), vec2(0.049, -0.557), vec2(0.402, 0.525), vec2(-0.739, -0.131), vec2(0.700, -0.445), vec2(-0.234, 0.870), vec2(-0.446, -0.859));
 float skStoej(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 // q = stedet i kortet, pm = kortets andel pr. meter, hael = så meget dybere ligger fladen selv pr. meter ud ad de to led
@@ -64,17 +65,18 @@ float skRytter(vec3 P, vec3 N, float lys){
   vec3 r = (uSkMR * vec4(P + N * 0.011, 1.0)).xyz; vec2 e = abs(r.xy - 0.5); if (max(e.x, e.y) >= 0.5 || r.z <= 0.0 || lys <= 0.0) return lys;
   return min(lys, skKort(uSkR, r, vec2(1.0 / uSkMaal.w), uSkDyb.z, skHael(N), skDrej(), clamp((r.z - 0.5) * uSkDyb.z * 0.02, 0.025, 0.3), 0.009, 0.5, 0.008));
 }
+float skLampe(vec3 P){ if (uSkLampe.w <= 0.0) return 1.0; vec3 v = P - uSkLampe.xyz; float d = max(dot(v, v), 1.0); return min(uSkLampe.w / d, 7.0) * smoothstep(-0.05, 0.5, -dot(v, uSolD) / sqrt(d)); }
 float solSkygge(vec3 P, vec3 N){
   if (dot(N, uSolD) < -0.3) return 0.0;
   vec2 hael = skHael(N); float lys = 1.0; mat2 R = skDrej();
   vec3 q = (uSkMN * vec4(P + N * 0.02, 1.0)).xyz; vec2 k = abs(q.xy - 0.5); float ud = max(k.x, k.y);
   if (ud < 0.49) lys = skKort(uSkN, q, vec2(1.0 / uSkMaal.x), uSkDyb.x, hael, R, 0.16, 0.018, 0.5, 0.025);
   float f = smoothstep(0.43, 0.485, ud);
-  if (f > 0.0) {
+  if (f > 0.0 && uSkLampe.w <= 0.0) {
     vec3 g = (uSkMF * vec4(P + N * 0.1, 1.0)).xyz; vec2 h = abs(g.xy - 0.5); float kant = max(h.x, h.y);
     lys = mix(lys, kant < 0.495 ? skKort(uSkF, g, 1.0 / uSkMaal.yz, uSkDyb.y, hael, R, 0.3, 0.09, 0.6, 0.12) : 1.0, f);
   }
-  return skRytter(P, N, lys);
+  return skRytter(P, N, lys) * skLampe(P);
 }
 // Til sneen: det meste ligger helt i sol eller helt i skygge, og det står i det bagte kort. Kun ved en skyggekant tæt på skal de store kort slås op.
 float sneSkygge(vec3 P, vec3 N, float afst){
@@ -83,7 +85,7 @@ float sneSkygge(vec3 P, vec3 N, float afst){
   return solSkygge(P, N);
 }
 // Til ting langt væk: ét opslag. Udjævningen over tid gør kanten blød
-float skyggeEn(vec3 P){ vec3 g = (uSkMF * vec4(P, 1.0)).xyz; vec2 h = abs(g.xy - 0.5); if (max(h.x, h.y) > 0.495) return 1.0; float a = 6.2831853 * fract(skStoej(gl_FragCoord.xy) + uSkDyb.w); return step(min(g.z, 0.9999), textureLod(uSkF, g.xy + vec2(cos(a), sin(a)) * 0.3 / uSkMaal.yz, 0.0).r); }
+float skyggeEn(vec3 P){ if (uSkLampe.w > 0.0) return skLampe(P); vec3 g = (uSkMF * vec4(P, 1.0)).xyz; vec2 h = abs(g.xy - 0.5); if (max(h.x, h.y) > 0.495) return 1.0; float a = 6.2831853 * fract(skStoej(gl_FragCoord.xy) + uSkDyb.w); return step(min(g.z, 0.9999), textureLod(uSkF, g.xy + vec2(cos(a), sin(a)) * 0.3 / uSkMaal.yz, 0.0).r); }
 `;
 
 // Bager sneens faste skygger: mange opslag pr. punkt, for det sker kun, når solen eller banen ændrer sig
@@ -136,12 +138,15 @@ export class Skygger {
     SKYGGE.uSkR.value = this.ryt.depthTexture;
   }
   /** Ny retning mod solen. `U` peger ned ad bakken, set fra solen, så banens længde ligger langs kortets side. */
-  sol(dir) {
+  sol(dir, lampe = false) {
     const D = SKYGGE.uSolD.value.copy(dir),
       U = SKYGGE.uSolU.value.set(0, 0, -1);
     U.addScaledVector(D, -U.dot(D)).normalize();
     SKYGGE.uSolR.value.crossVectors(U, D).normalize();
-    this.fjernGammel = this.naerGammel = true;
+    this.naerGammel = true;
+    // en lampe flytter sig hele tiden i forhold til rytteren og når kun de nærmeste meter, så dér bruges hverken det fjerne eller det bagte kort
+    if (lampe) SKYGGE.uSkFastO.value.set(0, 0, 0, 0);
+    else this.fjernGammel = true;
   }
   /** Ny bane. hjoerner = punkter, som det fjerne kort skal dække. sne = sneens materialer, felt = [x0, x1, z0, z1] med den sne, der får bagte skygger. */
   bane(course, hjoerner, sne, felt) {

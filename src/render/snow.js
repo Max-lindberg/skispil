@@ -273,6 +273,8 @@ export class SnowLook {
       uLamp: { value: 0 },
       uMast: { value: 7 }, // nummeret på det nederste par master
       uLampK: { value: 1 }, // dæmper lamperne på en smal piste
+      uLampF: { value: new Vector3(1.0, 0.955, 0.88) }, // og deres farve
+      uMaling: { value: 1 }, // de malede linjer. I byen er der ingen (by.js)
       uFlere: { value: 0 }, // 1 = flere linjer side om side. Så står bredde, midte og lys i `uKort` (world.js, #linjekort)
       uKort: { value: null },
       uKortO: { value: new Vector4(0, 0, 1, 1) }, // hjørnet i meter og 1 / størrelsen
@@ -314,7 +316,7 @@ export class SnowLook {
           `#include <common>
           varying vec3 vW; varying vec3 vNW;
           ${dye ? 'varying float vDye;' : ''}
-          uniform sampler2D uSnow, uTrack, uPiste, uPudder, uSpor; uniform highp sampler2D uKort; uniform vec4 uKortO; uniform vec2 uTrackSize, uTrackM; uniform float uHalf, uGlint, uLamp, uMast, uLampK, uFlere; uniform vec3 uSun;
+          uniform sampler2D uSnow, uTrack, uPiste, uPudder, uSpor; uniform highp sampler2D uKort; uniform vec4 uKortO; uniform vec2 uTrackSize, uTrackM; uniform float uHalf, uGlint, uLamp, uMast, uLampK, uFlere, uMaling; uniform vec3 uSun, uLampF;
           // sporene gentager sig, så de gælder kun omkring rytteren (gInd). Den regnes én gang pr. punkt, for der er en procent luft ud til gentagelsen
           float gInd; float trk(vec2 p){ return (texture2D(uTrack, p / uTrackSize).r * 255.0 - 24.0) * 0.0018 * gInd; }
           vec3 h33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -359,7 +361,7 @@ export class SnowLook {
           alb = mix(alb, alb * vec3(0.72, 0.84, 0.97), clamp(d0 * 3.0, 0.0, 0.7)); // i dybe spor har lyset rejst gennem sneen og er blevet blåt
           ${
             dye
-              ? `float mal = clamp(vDye > 1.5 ? vDye - 1.0 : vDye, 0.0, 1.0); mal = smoothstep(0.08, 0.62, mal - (1.0 - mal) * (d2.b - 0.35) * 1.4 - (sB.b - 0.5) * 0.35) * (0.72 + 0.28 * smoothstep(0.35, 0.65, dyb)) * smoothstep(0.04, 0.3, vDye);
+              ? `float mal = clamp(vDye > 1.5 ? vDye - 1.0 : vDye, 0.0, 1.0); mal = smoothstep(0.08, 0.62, mal - (1.0 - mal) * (d2.b - 0.35) * 1.4 - (sB.b - 0.5) * 0.35) * (0.72 + 0.28 * smoothstep(0.35, 0.65, dyb)) * smoothstep(0.04, 0.3, vDye) * uMaling;
           alb = mix(alb, vDye > 1.5 ? vec3(0.82, 0.10, 0.24) : vec3(0.03, 0.20, 0.62), mal * 0.80);`
               : ''
           }
@@ -397,7 +399,7 @@ export class SnowLook {
                 d.x += (q == 0 ? -1.0 : 1.0) * 17.0; d.y -= 4.0; L += exp(-dot(d * vec2(0.034, 0.045), d * vec2(0.034, 0.045)));
               }
               float nl = 0.55 + 0.45 * clamp(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.25, 0.0)).xyz)), 0.0, 1.0);
-              reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.955, 0.88) * L * uLampK * 0.30 * nl;
+              reflectedLight.directDiffuse += diffuseColor.rgb * uLampF * L * uLampK * 0.30 * nl;
             }
           }`,
         )

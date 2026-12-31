@@ -10,6 +10,9 @@ import {
   getFirstEncodableVideoCodec,
 } from 'mediabunny';
 import { Sound } from './audio.js';
+import { Film, MUSIK } from './film.js';
+import { begraens } from './musik.js';
+import { KAMERA, Spor, saetKamera } from './render/filmhold.js';
 import { FX } from './render/spray.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -53,11 +56,14 @@ export class Replay {
   constructor(game) {
     this.g = game;
     this.keys = [];
-    this.mode = 'follow'; // follow | free | keys
+    this.mode = 'follow'; // follow | film | free | keys
     this.track = false;
     this.speed = 1;
     this.playing = false;
     this.free = { p: new Vector3(), yaw: 0, pitch: 0, fov: 45 };
+    this.fiske = 1; // så meget fiskeøje er der på Fisheye filmer
+    this.glas = 0; // og på det frie kamera
+    this.film = new Film(this); // Urban film
     this.clear();
   }
   clear() {
@@ -68,8 +74,10 @@ export class Replay {
     this.data = new Float32Array(this.cap * this.w);
     this.n = this.start = 0;
     this.keys = [];
+    this._spor = null;
   }
   record(S, F) {
+    this._spor = null;
     if (S.length !== this.ns) this.clear();
     if (this.n && F[0] - this.data[this.#at(this.n - 1) + this.ns] < 1 / 75) return;
     const i = this.n < this.cap ? this.n++ : ((this.start = (this.start + 1) % this.cap), this.cap - 1),
@@ -79,6 +87,14 @@ export class Replay {
   }
   #at(i) {
     return ((this.start + i) % this.cap) * this.w;
+  }
+  /** Hvor i `data` begynder billede i? */
+  plads(i) {
+    return this.#at(i);
+  }
+  /** Rytterens bane, som filmholdet følger (filmhold.js). Regnes ud, første gang der er brug for den. */
+  get spor() {
+    return (this._spor ??= new Spor(this, this.g.sim.terrain));
   }
   t(i) {
     return this.data[this.#at(clamp(i, 0, this.n - 1)) + this.ns];
@@ -153,6 +169,8 @@ export class Replay {
   }
   leave() {
     const g = this.g;
+    if (this.mode === 'film') this.saetMode('follow');
+    g.post.slipGlasset();
     g.mode = 'play';
     g.view.last = null;
     g.cam.reset();
@@ -175,6 +193,37 @@ export class Replay {
     g.tracks.tex.needsUpdate = true;
     g.tracks.dirty.length = 0;
   }
+  /** follow, film, free eller keys. Filmen har sin egen by og sit eget lys, som skal tændes og slukkes. */
+  saetMode(m) {
+    if (m === this.mode && m !== 'film') return;
+    if (this.mode === 'film') this.film.luk();
+    if (m === 'free') this.toFree();
+    this.mode = m;
+    this.g.cam.reset();
+    if (m === 'film') this.film.aabn();
+  }
+  /** Et klip til et andet sted i optagelsen: sporene i sneen følger med, og tøj og snerøg løber op til stedet, så de er faldet til ro, når billedet kommer. */
+  spring(t, tilloeb) {
+    const g = this.g,
+      { S, F } = this,
+      n = Math.round(tilloeb * 60);
+    this.sample(t, S, F);
+    g.tracks.foelg((S[0] + S[14]) / 2, (S[2] + S[16]) / 2);
+    for (let i = this.find(t - 5), e = this.find(t); i <= e; i++) {
+      const o = this.#at(i);
+      g.stamp(this.data.subarray(o, o + this.ns));
+    }
+    g.spray.clear();
+    g.view.last = null;
+    g.cam.reset();
+    for (let i = n; i > 0; i--) {
+      this.sample(Math.max(this.t0, t - i / 60), S, F);
+      g.flyt(S, F, 1 / 60, 1 / 60);
+    }
+    this.time = t;
+    this.sample(t, S, F);
+    g.stamp(S);
+  }
   seek(t, light = false) {
     const g = this.g;
     this.time = clamp(t, this.t0, this.t1);
@@ -190,7 +239,7 @@ export class Replay {
   // ------------------------------------------------------------------ kamera
   addKey(t = this.time) {
     const c = this.g.camera,
-      k = { t, p: c.position.toArray(), q: c.quaternion.toArray(), fov: c.fov };
+      k = { t, p: c.position.toArray(), q: c.quaternion.toArray(), fov: c.fov, glas: this.glas };
     this.keys = this.keys.filter((q) => Math.abs(q.t - t) > 0.04);
     this.keys.push(k);
     this.keys.sort((a, b) => a.t - b.t);
@@ -199,10 +248,9 @@ export class Replay {
   removeKey(k) {
     this.keys = this.keys.filter((q) => q !== k);
   }
-  /** Kurve gennem alle punkter, der tager hensyn til tiden imellem dem. */
+  /** Kurve gennem alle punkter, der tager hensyn til tiden imellem dem. Svaret er, hvor meget fiskeøje der er på. */
   pathAt(t, cam) {
     const K = this.keys;
-    if (!K.length) return false;
     let i = 0;
     while (i < K.length - 1 && K[i + 1].t <= t) i++;
     const a = K[i],
@@ -227,19 +275,24 @@ export class Replay {
     const s = u2 * (3 - 2 * u);
     cam.quaternion.fromArray(a.q).slerp(_q.fromArray(b.q), s);
     cam.fov = a.fov + (b.fov - a.fov) * s;
-    return true;
+    return (a.glas ?? 0) + ((b.glas ?? 0) - (a.glas ?? 0)) * s;
   }
+  /** Giver en funktion, der stiller kameraet, og som siger, hvilken linse der sidder på (Game.draw). */
   camera(sdt, first) {
     const g = this.g,
       vis = (x, z) => g.sim.terrain.visible(x, z);
+    vis.base = (x, z) => g.sim.terrain.base(x, -z);
     return (cam) => {
       if (this.mode === 'keys' && this.keys.length) {
-        this.pathAt(this.time, cam);
+        const glas = this.pathAt(this.time, cam);
         if (this.track) {
           cam.up.set(0, 1, 0);
           cam.lookAt(g.com);
         }
-      } else if (this.mode === 'free') {
+        cam.updateProjectionMatrix();
+        return { glas: glas > 0.01 && ['fiske', glas] };
+      }
+      if (this.mode === 'free') {
         const f = this.free;
         if (first && !f.set) this.toFree();
         cam.position.copy(f.p);
@@ -253,12 +306,33 @@ export class Replay {
           f.pitch = _e.x;
         } else cam.quaternion.setFromEuler(_e.set(f.pitch, f.yaw, 0, 'YXZ'));
         cam.fov = f.fov;
-      } else {
-        const F = this.F;
-        g.cam.update(Math.max(sdt, 1e-5), g.com, _v.set(F[22], F[23], F[24]), this.S, vis, F[3] ? 0 : F[7]);
-        return;
+        cam.updateProjectionMatrix();
+        return { glas: this.glas > 0.01 && ['fiske', this.glas] };
       }
-      cam.updateProjectionMatrix();
+      const F = this.F,
+        view = g.cam.view;
+      if (view === 'film') {
+        // Fiskeøjet: han kører helt tæt på med kameraet nede ved skiene
+        cam.fov = 92;
+        const S = this.spor,
+          i = S.find(this.time);
+        saetKamera(cam, S, this.time, KAMERA.foelg(S, this.time, { vej: S.vej(S.t[S.fra[i]], S.t[S.til[i]]) }), {
+          uro: 1.1,
+        });
+        cam.updateProjectionMatrix();
+        return { glas: ['fiske', this.fiske] };
+      }
+      g.cam.update(
+        Math.max(sdt, 1e-5),
+        g.com,
+        _v.set(F[22], F[23], F[24]),
+        this.S,
+        vis,
+        F[3] ? 0 : F[7],
+        1,
+        F[FX.grabL] || F[FX.grabR],
+      );
+      return { bue: view === 'head' || view === 'krop' ? 0.32 : 0, hjelm: view === 'head' };
     };
   }
   toFree() {
@@ -282,6 +356,7 @@ export class Replay {
   }
 
   frame(dt) {
+    if (this.mode === 'film') return this.film.frame(dt);
     const g = this.g;
     let sdt = 0;
     if (this.playing) {
@@ -300,21 +375,28 @@ export class Replay {
   }
 
   // ------------------------------------------------------------------ video
+  /** Så mange sekunder varer videoen. */
+  get laengde() {
+    return this.mode === 'film' ? this.film.len : (this.out - this.in) / this.speed;
+  }
   /** Regner videoen billede for billede, så den altid er helt jævn. Lyden laves af samme tilstand. */
   async video({ w = 1920, h = 1080, fps = 60, onProgress = () => {}, stop = () => false } = {}) {
     const g = this.g,
       r = g.renderer,
-      dur = (this.out - this.in) / this.speed,
-      N = Math.max(2, Math.floor(dur * fps)),
+      film = this.mode === 'film' ? this.film : null,
+      N = Math.max(2, Math.floor(this.laengde * fps)),
       old = {
         ratio: r.getPixelRatio(),
         size: r.getSize(new Vector2()),
         aspect: g.camera.aspect,
         playing: this.playing,
         time: this.time,
+        film: this.film.tid,
       };
     this.playing = false;
     this.busy = true;
+    g.post.glasSkala = w * h > 5e6 ? 1 : 1.3; // en video har tid til at tegne fiskeøjets billeder finere end skærmen
+    this.film.stop();
     try {
       const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], {
         width: w,
@@ -348,11 +430,20 @@ export class Replay {
       if (acodec) {
         actx = new OfflineAudioContext(2, Math.ceil((N / fps) * 48000), 48000);
         fxs = new FxSound(new Sound(actx, 0.85));
+        if (film?.lyd) {
+          const m = actx.createBufferSource(),
+            v = actx.createGain();
+          m.buffer = (await film.musikKlar).buffer;
+          v.gain.value = MUSIK * 0.85;
+          m.connect(v).connect(actx.destination);
+          m.start(0);
+        }
         asrc = new AudioBufferSource({ codec: acodec, bitrate: 192000 });
         output.addAudioTrack(asrc);
       }
       await output.start();
-      this.seek(this.in);
+      if (film) film.til(0);
+      else this.seek(this.in);
       const sdt = this.speed / fps;
       let ok = true;
       for (let i = 0; i < N; i++) {
@@ -360,11 +451,14 @@ export class Replay {
           ok = false;
           break;
         }
-        this.time = this.in + i * sdt;
-        this.sample(this.time, this.S, this.F);
-        g.stamp(this.S);
-        fxs?.step(this.F, g.sim.terrain, this.S, i / fps, this.speed);
-        g.draw(this.S, this.F, i ? sdt : 0, 1 / fps, this.camera(sdt, true));
+        if (film) film.billede(i / fps, 1 / fps, { fin: true, lyd: fxs, lydT: i / fps });
+        else {
+          this.time = this.in + i * sdt;
+          this.sample(this.time, this.S, this.F);
+          g.stamp(this.S);
+          fxs?.step(this.F, g.sim.terrain, this.S, i / fps, this.speed);
+          g.draw(this.S, this.F, i ? sdt : 0, 1 / fps, this.camera(sdt, true));
+        }
         await src.add(i / fps, 1 / fps);
         if (i % 6 === 0) {
           onProgress(i / N);
@@ -378,7 +472,7 @@ export class Replay {
       src.close();
       if (asrc) {
         onProgress(0.98);
-        await asrc.add(await actx.startRendering());
+        await asrc.add(begraens(await actx.startRendering()));
         asrc.close();
       }
       await output.finalize();
@@ -399,9 +493,11 @@ export class Replay {
       r.setSize(old.size.x, old.size.y, false);
       g.camera.aspect = old.aspect;
       g.camera.updateProjectionMatrix();
+      g.post.glasSkala = 1;
       this.busy = false;
-      this.seek(old.time);
       this.playing = old.playing;
+      if (film) film.til(old.film);
+      else this.seek(old.time);
     }
   }
 
@@ -430,6 +526,8 @@ export class Replay {
     if (o?.format !== 'skispil-replay') throw new Error('The file is not a replay.');
     const g = this.g;
     if (!(o.ns === 7 * 24 || o.ns === 7 * 19)) throw new Error('The file is damaged.');
+    const film = this.mode === 'film';
+    if (film) this.saetMode('follow'); // byen hører til den gamle tur
     g.cfg[o.gear] = o.rider;
     g.look = o.look;
     g.applyRider(o.gear, false);
@@ -445,6 +543,7 @@ export class Replay {
     this.enter();
     this.in = this.t0;
     this.seek(this.in);
+    if (film) this.saetMode('film');
   }
 }
 import { Euler, Vector2 } from 'three';

@@ -34,13 +34,14 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DU, SKRAENT, kantH, kantV, murKant, side, sted } from '../core/former.js';
 import { clamp, fbm, lerp, makeNoise, smooth } from '../core/math.js';
+import { By } from './by.js';
 import { Fjeld } from './fjeld.js';
 import { Himmel, LUFT, luft, solfarve } from './himmel.js';
 import { liftmast, liftstol, lysmast, slidt } from './lift.js';
 import { krabbe } from './logo.js';
 import { bygPark, samlSne } from './park.js';
 import { Skov } from './skov.js';
-import { LAG, Skygger } from './skygge.js';
+import { LAG, SKYGGE, Skygger } from './skygge.js';
 
 /**
  * Lysstemninger. az = solens retning (90 = lige frem ned ad bakken, 180 = til venstre), el = højde.
@@ -190,6 +191,7 @@ const raekkerPaa = (k, L) => {
  * three går ellers efter materialernes nummer, og så bliver skov, fjelde og himmel regnet ud bag hop og rytter. Det kostede op til 1 ms pr. billede i 2560 x 1440.
  * Et materiale får sin plads i userData.plads. Rytteren kendes på sit skyggelag, og hop og ting er alt det, der ikke har en plads.
  */
+const MASTELYS = [1.0, 0.955, 0.88];
 const PLADS = { rytter: -2, ting: -1, sne: 0, skov: 1, fjeld: 2, himmel: 3 },
   plads = (e) => e.material.userData.plads ?? (e.object.layers.mask & (1 << LAG.rytter) ? PLADS.rytter : PLADS.ting),
   forfra = (a, b) =>
@@ -249,7 +251,7 @@ export class World {
   }
 
   setTime(id) {
-    const T = (this.T = TIMES[id] ?? TIMES.formiddag);
+    const T = (this.T = id?.navn ? id : (TIMES[id] ?? TIMES.formiddag)); // et navn fra TIMES eller selve lyset (by.js)
     this.timeId = id;
     const a = (T.az * Math.PI) / 180,
       e = (T.el * Math.PI) / 180;
@@ -265,6 +267,7 @@ export class World {
     LUFT.uLSolC.value.set(...T.sun).multiplyScalar(T.si);
     LUFT.uLH.value = this.terrain.base(0, 300);
     this.snow.uniforms.uSun.value.copy(this.dir);
+    this.snow.uniforms.uLampF.value.set(...(T.lampe ?? MASTELYS));
     this.snow.uniforms.uGlint.value = T.glint;
     this.renderer.toneMappingExposure = T.exp;
     // omgivelseslys: himlen foroven, sneens lys forneden
@@ -641,7 +644,8 @@ export class World {
         o.fine = null;
       }
     }
-    if (this.T.night && this.terrain.linjer) {
+    if (this.byen?.gruppe.visible) this.byen.lys(p, this.spots);
+    else if (this.T.night && this.terrain.linjer) {
       // de to master, der står tættest på ham og lidt fremme
       const d = (m) => (m.x - p.x) ** 2 + (m.s + p.z - 8) ** 2,
         M = [...this.terrain.masts].sort((a, b) => d(a) - d(b));
@@ -1768,6 +1772,7 @@ export class World {
     m2.computeBoundingSphere();
     this.lamps.add(m1, m2);
     G.add(this.lamps);
+    this.parkting = [ma, lm, this.chairs, this.lamps]; // det, der ikke er med i byen (by.js)
     this.course.add(G);
     this.props = G;
   }
@@ -1935,6 +1940,7 @@ export class World {
 
   /** De otte projektører nærmest kameraet, til lyskeglerne i den kolde luft: [x, y, z, styrke]. */
   lamper(p) {
+    if (this.byen?.gruppe.visible) return this.byen.naer(p);
     const T = this.terrain;
     this.lp ??= T.masts.map(({ x, s }) => [x, T.base(x, s) + 8.8, -s, 1]);
     if (this.lpT !== T) {
@@ -1943,6 +1949,52 @@ export class World {
     }
     const d = (q) => (q[0] - p.x) ** 2 + (q[2] - p.z + 14) ** 2;
     return [...this.lp].sort((a, b) => d(a) - d(b)).slice(0, 8);
+  }
+
+  /** Urban film: byen langs turen fra a til b (by.js) i stedet for skov, fjelde, lift og master. Uden spor er det parken igen. Lyset skiftes for sig (setTime). */
+  by(spor, a, b, steder = []) {
+    if (!spor && !this.byen) return;
+    const B = (this.byen ??= new By(this)),
+      U = this.snow.uniforms;
+    if (spor) B.byg(spor, a, b, steder);
+    else this.lampe(null);
+    B.gruppe.visible = !!spor;
+    for (const o of [this.fjeld.net, this.skov.gruppe, ...this.parkting]) o.visible = !spor;
+    U.uFlere.value = spor || this.terrain.linjer ? 1 : 0;
+    U.uMaling.value = spor ? 0 : 1;
+    U.uKort.value = spor ? B.kort : this.kort;
+    if (spor) U.uKortO.value.set(...B.kortO);
+    else if (this.kort)
+      U.uKortO.value.set(-180, -(this.terrain.len + 90), 1 / this.kort.image.width, 1 / this.kort.image.height);
+    if (spor) U.uLampK.value = 1;
+    else this.#lampestyrke();
+  }
+
+  /** Urban film: det stærke lys, der giver skygger, kommer fra en lampe i L = [x, y, z] og peger på p. styrke = lyset 9 m fra den. Uden L er det måneskin igen. */
+  lampe(L, p, farve, styrke) {
+    const T = this.T,
+      Q = SKYGGE.uSkLampe.value,
+      U = this.snow.uniforms;
+    if (!L) {
+      if (!Q.w) return;
+      Q.w = 0;
+      this.noegle = null;
+      this.sun.position.copy(this.dir);
+      this.skygger.sol(this.dir);
+      this.sun.color.setRGB(...T.sun);
+      this.sun.intensity = T.si;
+      U.uSun.value.copy(this.dir);
+      return;
+    }
+    const d = _l.set(L[0] - p.x, L[1] - p.y, L[2] - p.z).normalize();
+    Q.set(...L, 81);
+    this.noegle = { p: L, farve, k: styrke, dir: SKYGGE.uSolD.value };
+    // skyggerne tegnes kun om, når lampen har flyttet sig en halv grad set fra rytteren
+    if (d.dot(SKYGGE.uSolD.value) < 0.99996) this.skygger.sol(d, true);
+    this.sun.position.copy(SKYGGE.uSolD.value);
+    this.sun.color.setRGB(...farve);
+    this.sun.intensity = styrke;
+    U.uSun.value.copy(SKYGGE.uSolD.value);
   }
 
   /** Flag, liftstole og sky. */
@@ -1996,4 +2048,5 @@ function vinkler(g, w, y, farve) {
   }
 }
 const _m = new Matrix4(),
-  _m2 = new Matrix4();
+  _m2 = new Matrix4(),
+  _l = new Vector3();

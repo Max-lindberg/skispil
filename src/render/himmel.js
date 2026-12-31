@@ -352,9 +352,9 @@ export class Himmel {
     this.uA.uMie.value = T.mie ?? 1;
     u.uSunC.value.setRGB(...T.sun);
     u.uSun.value.copy(dir);
-    u.uNight.value = T.night ? 1 : 0;
-    u.uSkive.value = T.snow ? 0 : 1;
-    s.uSol.value.setRGB(...T.sun).multiplyScalar(T.skyLys ?? T.si ?? 1);
+    u.uNight.value = T.night && !T.lampe ? 1 : 0; // over byen er der skyer for stjerner og måne
+    u.uSkive.value = T.snow || T.lampe ? 0 : 1;
+    s.uSol.value.setRGB(...(T.skySol ?? T.sun)).multiplyScalar(T.skyLys ?? T.si ?? 1);
     s.uDaek.value = T.skyer ?? 0.4;
     s.uBase.value = T.skyBase ?? 1.3;
     s.uTyk.value = T.skyTyk ?? 1.4;
