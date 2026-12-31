@@ -72,7 +72,7 @@ export class Fold {
     if (kast) this.h0 = input.ty;
     this.nyV ||= ny(input.fore, this.v0);
     this.nyH ||= !kast && ny(input.ty, this.h0);
-    if (Math.abs(f) < 0.06 || (!this.nyH && Math.max(input.handL, input.handR) > 0.35)) {
+    if (Math.abs(f) < 0.06 || (!this.nyH && (c.nede[0] || c.nede[1]))) {
       this.paa = this.efter = false;
       this.holdt = 0;
       return 0;
@@ -136,7 +136,7 @@ export class Fold {
     u.fore = input.fore * s;
     u.ty = input.ty * s;
     // er han ved at vælge et greb, tæller venstre pind til siden stadig: Mute eller Stale i en tuck
-    const vaelger = (input.handL > 0.35 && !c.grabKey[0]) || (input.handR > 0.35 && !c.grabKey[1]);
+    const vaelger = (c.nede[0] && !c.grabKey[0]) || (c.nede[1] && !c.grabKey[1]);
     u.lean = vaelger && Math.abs(input.lean) > 0.6 ? input.lean : input.lean * s;
     return u;
   }
@@ -155,7 +155,7 @@ export class Fold {
     if (k > 0.5) c.openIn = undefined;
     // Med hånden på skien er det grebet, der gøres mere samlet eller strakt, så langt hånden kan nå. Om kroppens længde er det omvendt: samlet er tungt at dreje.
     if (c.grabI !== undefined) {
-      const [mindst, stoerst] = this.flip ? [4, 11] : [2.8, 6];
+      const [mindst, stoerst] = this.flip ? [4, 12] : [2.8, 6];
       this.greb0 = c.grabI;
       c.grabI = lerp(c.grabI, this.w[0] < 0 === this.flip ? mindst : stoerst, Math.abs(this.w[0]));
     }

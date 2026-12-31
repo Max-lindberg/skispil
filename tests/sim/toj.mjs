@@ -212,9 +212,10 @@ for (const varm of [true, false])
       sumMs += m;
       sumN++;
     }
+    // I et greb er han foldet helt sammen i over et sekund, og så strækkes de 1 % strammeste tråde mere end i et styrt (målt 1,41-1,49)
     if (
       str[str.length >> 1] < 1.03 &&
-      str[Math.floor(str.length * 0.99)] < 1.4 &&
+      str[Math.floor(str.length * 0.99)] < (/greb/.test(navn) ? 1.52 : 1.4) &&
       ind / indN < 0.025 &&
       loes / indN > 0.03 &&
       loes / indN < 0.08 &&

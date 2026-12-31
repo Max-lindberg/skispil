@@ -5,7 +5,7 @@ import { GRABS } from './config.js';
 import { Fold } from './fold.js';
 import { AX, AY, AZ, DEG, clamp, damp, lerp, qAxis, rotVec, smooth, wrapPi } from './math.js';
 import { Railhjaelp } from './railhjaelp.js';
-import { AKSER } from './reach.js';
+import { AKSER, CORK, SKAFT } from './reach.js';
 import { solve3 } from './rider.js';
 import { ballistic } from './terrain.js';
 
@@ -111,6 +111,8 @@ export class Controller {
       tuckR: 0.5,
       armR: 0.5,
       drift: 0,
+      vip: 0,
+      greb: false, // har han grebet i dette hop?
       armTilt: 0,
       phi: 0,
       phiCmd: 0,
@@ -169,6 +171,9 @@ export class Controller {
     this.pullT = [null, null];
     this.tweak = [null, null];
     this.grabW = [0, 0];
+    this.nede = [false, false]; // holder spilleren knappen til hånden?
+    this.vent = [0, 0]; // så længe venter hånden, før den prøver igen, sekunder
+    this.maatte = [false, false]; // har den måttet slippe på grund af rotationen, mens knappen har været nede?
     this.tweakX = 0;
     this.tweakY = 0;
     this.nF = { x: 0, z: 0 };
@@ -294,6 +299,9 @@ export class Controller {
       g0 = tw.gravity,
       st = r.stance;
     this.time += dt;
+    // Aftrækkeren er analog, og en finger, der holder længe, giver lidt efter. Derfor skal der mere til at tage fat end til at blive siddende.
+    for (let i = 0; i < 2; i++)
+      this.nede[i] = (i ? input.handR : input.handL) > (this.nede[i] ? 0.12 : 0.25) || this.#paaVej(i);
     input = this.folden.tick(dt, input); // folder han i luften, viger pindenes andre virkninger dér
     this.brakeIn = input.brake;
     // ---- kontakt
@@ -1236,9 +1244,16 @@ export class Controller {
       }
       if (flipping) {
         // hvor langt er der rundt om L, til kropslinjen passer med landingens normal?
-        const bp = _g2.copy(bx).addScaledVector(lh, -al),
+        // I et greb er kroppen foldet, og så vugger linjen fra fødder til bryst, mens han roterer. Den lette hovedakse gør ikke, og det er den, kroppen står på, når han folder sig ud igen.
+        // Det gælder fra det øjeblik, han griber, og resten af hoppet. Griber han slet ikke, regnes der på linjen hele vejen.
+        const holder = grabbing || (this.nede[0] && !this.saved[0]) || (this.nede[1] && !this.saved[1]),
+          px = _px.copy(bx);
+        this.greb ||= holder;
+        if (this.greb) for (let q = 0; q < 5; q++) solve3(r.I, px, px).normalize();
+        const Lk = this.greb ? Lm : Lt, // kroppen kredser om L med farten L / inertien på tværs, også når den ligger skævt som i en cork
+          bp = _g2.copy(px).addScaledVector(lh, -px.dot(lh)),
           np = _g3.copy(nl).addScaledVector(lh, -nl.dot(lh)),
-          rate = lh.dot(_g4.crossVectors(bp, _t5.crossVectors(w, bx))) / Math.max(1e-3, bp.lengthSq());
+          rate = lh.dot(_g4.crossVectors(bp, _t5.crossVectors(w, px))) / Math.max(1e-3, bp.lengthSq());
         let go = Math.atan2(lh.dot(_g4.crossVectors(bp, np)), bp.dot(np));
         go -= Math.min(0.2, Lt * 0.006); // sigt lidt under: resten af rotationen kører videre et øjeblik efter touchdown
         if (go < -0.35) go += 2 * Math.PI;
@@ -1247,34 +1262,46 @@ export class Controller {
         // Vælg den rest, kroppen kan nå mellem helt strakt og helt samlet, og hold fast i valget. Er der drejet lidt for langt, strækker han sig og lander det
         // i stedet for at gå efter en hel omgang mere, som der ikke er tid til.
         const mk = r.inertiK,
-          slow = Lt / (15 * mk),
+          slow = Lk / (15 * mk),
           a0 = slow * left,
-          a1 = (Lt * left) / (6 * mk);
+          a1 = (Lk * left) / ((this.greb ? SAMLET : 6) * mk);
+        // Med en hånd på skien kan kroppen hverken strækkes helt eller samles helt. Holder han grebet, vælges det antal omgange, han kan nå, uden at slippe.
+        // En omgang mere skal gå op med den krop, han faktisk får (`SAMLET`). Ellers bliver et backflip med et kort greb til en halv dobbelt og et styrt.
         let rest = go,
           best = Infinity;
         for (let q = go > 2.6 ? -1 : 0; q < 6; q++) {
           const A = go + q * 2 * Math.PI,
             err = A < a0 ? a0 - A : A > a1 ? A - a1 : 0,
+            In = (Lk * left) / Math.max(0.1, A) / mk, // så stor skal inertien være for at nå A
             cost =
               err * 2.5 +
-              0.5 * Math.abs(Math.log((Lt * left) / Math.max(0.1, A) / mk / (btn > 0.6 ? 7 : 10))) +
+              0.5 * Math.abs(Math.log(In / (holder ? 8 : btn > 0.6 ? 7 : 10))) +
+              (holder ? 1.5 * Math.max(0, Math.log(In / 10.5)) : 0) +
               (this.rest !== undefined && Math.abs(A - this.rest) > 1.2 ? 0.35 : 0);
           if (cost < best) {
             best = cost;
             rest = A;
           }
         }
+        // Når han folder sig ned til skien, vipper kroppens akse et øjeblik af sig selv, og den vipper tilbage, når han folder sig ud. Det er ikke rotation, så det trækkes fra.
+        // Ellers ser det ud, som om han er drejet for langt, og så slipper hånden midt i det hele.
+        let ryk = rest - (this.rest ?? rest);
+        ryk -= Math.round(ryk / (2 * Math.PI)) * 2 * Math.PI;
         this.rest = rest;
+        this.vip = grabbing
+          ? clamp((this.vip - ryk - rate * dt) * Math.exp(-dt / 1.5), -0.9, 0.9)
+          : this.vip * Math.exp(-dt / 0.3);
+        rest += this.vip;
         const need = Math.max(0.05, rest) / left,
           ratio = clamp(rate > 0.3 ? need / rate : 1, 0.2, 4);
         this.flipNeed = ratio;
         this.openIn = rest - a0 - 0.2 * Math.max(0, rate - slow); // så meget er der tilbage at give af, hvis kroppen begynder at folde sig ud nu
         // Så stor skal kroppens inerti være for at nå rundt: 17 er helt strakt og 7,5 helt samlet. Resten rettes lidt ad gangen.
-        const In = Lt / need / mk;
+        const In = Lk / need / mk;
         if (this.airT < 0.12) this.tuckI = 0;
         this.tuckI = clamp((this.tuckI ?? 0) + (ratio - 1) * dt, -0.5, 0.5);
         this.tuckR = clamp((17 - In) / 9.5 + this.tuckI, 0, 1);
-        this.grabI = damp(this.grabI ?? 8, clamp((Lm / need / mk) * (1 - 0.6 * this.tuckI), 4, 11), 9, dt); // i et greb styres farten på rotationen med, hvor strakt grebet holdes
+        this.grabI = damp(this.grabI ?? 8, clamp((Lm / need / mk) * (1 - 0.6 * this.tuckI), 4, 12), 9, dt); // i et greb styres farten på rotationen med, hvor strakt grebet holdes
         tuck = grabbing ? Math.max(tuck, this.tuckR) : lerp(tuck, this.tuckR, rx);
         if (btn > 0.6) tuck = Math.max(tuck, btn);
         arms = lerp(arms, this.tuckR, 0.7);
@@ -1396,7 +1423,8 @@ export class Controller {
       this.grabI = this.lineP = undefined;
       this.near = 0;
       this.rest = this.flipAir = undefined;
-      this.armTilt = this.drift = 0;
+      this.armTilt = this.drift = this.vip = 0;
+      this.greb = false;
     }
     if (tw.airControl > 0) this.airPush = { yaw: -input.tx * 9 * tw.airControl, pitch: input.ty * 7 * tw.airControl };
     else this.airPush = null;
@@ -1405,7 +1433,84 @@ export class Controller {
     return this.folden.form(tuck);
   }
 
-  /** Vælger greb ud fra hånd og pind, rækker ud og griber fast, når hånden når skien. */
+  /** Et kort tryk er også et greb: hånden er 0,3 s om at nå skien, så slipper han knappen før det, gør den turen færdig og rører skien, før den slipper. */
+  #paaVej(i) {
+    const K = this.grabKey[i],
+      g = this.r.grab[i];
+    return !!K && (g ? g.t < KORT : K.t < 0.5);
+  }
+
+  /** Hvilket greb peger venstre pind på? m = hvor langt ude den er, t = så længe har hånden været på vej. */
+  #vaelg(input, i, m, t) {
+    const { r } = this,
+      board = r.gear === 'board',
+      sg = i ? 1 : -1,
+      x = input.lean,
+      y = input.fore;
+    let key = 'neutral';
+    if (m > 0.4) {
+      const side = x * sg,
+        a = Math.atan2(y, side);
+      if (board) {
+        // Pinden peger mod den kant, hånden skal gribe i: tåsiden er højre for regular og venstre for goofy.
+        // Forreste hånd hører til på hælkanten (Melon) og bageste på tåkanten (Indy), så den modsatte kant er at række over.
+        const toe = x * (r.stance.goofy ? -1 : 1),
+          over = (i === 0) !== !!r.stance.goofy ? toe : -toe;
+        key =
+          over > 0.45
+            ? y > 0.45
+              ? 'crossUp'
+              : y < -0.45
+                ? 'crossDown'
+                : 'cross'
+            : over < -0.6 && Math.abs(y) < 0.5
+              ? 'away'
+              : y > 0
+                ? 'up'
+                : 'down';
+      } else
+        key =
+          side < -0.45
+            ? y > 0.45
+              ? 'crossUp'
+              : y < -0.45
+                ? 'crossDown'
+                : 'cross'
+            : side > 0.6 && Math.abs(y) < 0.5
+              ? 'away'
+              : a > 0
+                ? 'up'
+                : 'down';
+    }
+    const set = r.cfg.grabs ?? GRABS;
+    let G;
+    if (board) {
+      const frontHand = (i === 0) !== !!r.stance.goofy;
+      G = set.board[frontHand ? 'front' : 'back'][key];
+    } else G = set.ski[key];
+    // hvilken akse roterer kroppen om? Så findes der en stilling, hvor den er i balance om netop den
+    let ak = 0;
+    const Lm = r.L.length();
+    if (Lm > 7) {
+      const u = _g1.copy(r.L).applyQuaternion(_q3.copy(this.qF).conjugate());
+      let b = 0;
+      // I et spin er det altid kroppens længde. Hældningen fra kanten er på vej væk og må ikke bestemme, hvordan han folder sig.
+      if (!this.flipping && Math.abs(this.wspin ?? 0) > 1.4) ak = 2;
+      else if (this.lineB && Math.abs(this.lineB.dot(r.L)) > 0.25 * Lm)
+        ak = CORK; // L mere end 15 grader skævt for kroppen
+      else
+        for (let q = 1; q < CORK; q++) {
+          const d = Math.abs(u.dot(AKSER[q]));
+          if (d > b) {
+            b = d;
+            ak = q;
+          }
+        }
+    }
+    this.grabKey[i] = { ...G, key, ak, m, t };
+  }
+
+  /** Rækker ud og griber fast, når hånden når skien. */
   #grabs(dt, input, i, out) {
     const { r, tw } = this,
       board = r.gear === 'board',
@@ -1419,18 +1524,27 @@ export class Controller {
               (0.42 + 0.2 * (this.grabKey[i]?.arch ?? 0)) * Math.min(1, tw.reflex * 1.25),
             )
           : 0,
-      open = tw.reflex > 0.05 && this.airT > 0.2 && this.openIn !== undefined ? this.openIn : 9, // hvor meget rotation der er tilbage at give af
-      btn = i ? input.handR : input.handL;
-    if (btn < 0.2 || this.grounded) this.saved[i] = false;
-    else if (this.grabKey[i] && (left < out0 || open < 0)) this.saved[i] = true; // sluppet i tide, og først klar igen, når spilleren selv har sluppet knappen
-    // Holdes knappen for tidligt i et hurtigt flip, venter hånden på, at der er plads til at folde sig sammen.
+      open = tw.reflex > 0.05 && this.airT > 0.2 && this.openIn !== undefined ? this.openIn : 9; // hvor meget rotation der er tilbage at give af
+    this.vent[i] = Math.max(0, this.vent[i] - dt);
+    if (!this.nede[i] || this.grounded) {
+      this.saved[i] = this.maatte[i] = false;
+      this.vent[i] = 0;
+    } else if (this.grabKey[i])
+      if (left < out0)
+        this.saved[i] = true; // sluppet i tide til landingen, og først klar igen, når spilleren selv har sluppet knappen
+      else if (open < -OVER && !this.#paaVej(i)) {
+        this.vent[i] = 0.3; // Rotationen løber for langt. Holder spilleren stadig knappen, tager han fat igen, hvis der bliver plads
+        this.maatte[i] = true;
+      }
+    // Roterer han allerede så meget, at han ikke kan bremse det, venter hånden, til der er plads.
     const want =
-      btn > 0.35 &&
+      this.nede[i] &&
       !this.grounded &&
       !this.crashed &&
-      this.airT > 0.04 &&
+      this.airT > 0.06 && // først da ved han, om det er et spin, et flip eller en cork
       !this.saved[i] &&
-      (this.grabKey[i] || (left > out0 + 0.15 && open > -0.2));
+      !this.vent[i] &&
+      (this.grabKey[i] || (left > out0 + 0.15 && open > (this.maatte[i] ? 0.1 : -0.1))); // første gang er det nok, at det næsten går op, for et kort greb når han altid
     if (!want) {
       if (r.grab[i]) {
         r.letGo(i);
@@ -1441,71 +1555,21 @@ export class Controller {
       this.pullT[i] = this.tweak[i] = null;
       return false;
     }
-    if (!this.grabKey[i]) {
-      const x = input.lean,
-        y = input.fore,
-        m = Math.hypot(x, y);
-      let key = 'neutral';
-      if (m > 0.4) {
-        const side = x * sg,
-          a = Math.atan2(y, side);
-        if (board) {
-          // Pinden peger mod den kant, hånden skal gribe i: tåsiden er højre for regular og venstre for goofy.
-          // Forreste hånd hører til på hælkanten (Melon) og bageste på tåkanten (Indy), så den modsatte kant er at række over.
-          const toe = x * (r.stance.goofy ? -1 : 1),
-            over = (i === 0) !== !!r.stance.goofy ? toe : -toe;
-          key =
-            over > 0.45
-              ? y > 0.45
-                ? 'crossUp'
-                : y < -0.45
-                  ? 'crossDown'
-                  : 'cross'
-              : over < -0.6 && Math.abs(y) < 0.5
-                ? 'away'
-                : y > 0
-                  ? 'up'
-                  : 'down';
-        } else
-          key =
-            side < -0.45
-              ? y > 0.45
-                ? 'crossUp'
-                : y < -0.45
-                  ? 'crossDown'
-                  : 'cross'
-              : side > 0.6 && Math.abs(y) < 0.5
-                ? 'away'
-                : a > 0
-                  ? 'up'
-                  : 'down';
-      }
-      const set = r.cfg.grabs ?? GRABS;
-      let G;
-      if (board) {
-        const frontHand = (i === 0) !== !!r.stance.goofy;
-        G = set.board[frontHand ? 'front' : 'back'][key];
-      } else G = set.ski[key];
-      // hvilken akse roterer kroppen om? Så findes der en stilling, hvor den er i balance om netop den
-      let ak = 0;
-      const Lm = r.L.length();
-      if (Lm > 7) {
-        const u = _g1.copy(r.L).applyQuaternion(_q3.copy(this.qF).conjugate());
-        let b = 0;
-        // I et spin er det altid kroppens længde. Hældningen fra kanten er på vej væk og må ikke bestemme, hvordan han folder sig.
-        if (!this.flipping && Math.abs(this.wspin ?? 0) > 1.4) ak = 2;
-        else
-          for (let q = 1; q < AKSER.length; q++) {
-            const d = Math.abs(u.dot(AKSER[q]));
-            if (d > b) {
-              b = d;
-              ak = q;
-            }
-          }
-      }
-      this.grabKey[i] = { ...G, key, ak };
+    // Pinden og knappen rammer aldrig helt samtidig. Er pinden stadig på vej ud, mens hånden lige er begyndt, er det det greb, den ender på, han vil have.
+    const m = Math.hypot(input.lean, input.fore),
+      K = this.grabKey[i];
+    if (K) K.t += dt;
+    if (!K || (!r.grab[i] && K.t < 0.2 && m > Math.max(0.4, K.m + 0.05))) this.#vaelg(input, i, m, K?.t ?? 0);
+    const G = this.grabKey[i],
+      A = this.grabKey[1 - i];
+    G.par = A && A.key === G.key && !board ? 1 : 0;
+    // Begge hænder nede. Peger pinden på det samme greb for dem begge, er der en stilling til det (Double Safety, Truckdriver).
+    // Ellers får den hånd, der kom først, sit greb, og den anden venter. Midt imellem de to stillinger når ingen af dem skien.
+    if (A && !G.par && !board && !r.grab[i] && (r.grab[1 - i] || A.t >= G.t)) {
+      this.reach[i] = 0;
+      this.grabKey[i] = this.pullT[i] = this.tweak[i] = null;
+      return false;
     }
-    const G = this.grabKey[i];
     let si = 0,
       side = G.side;
     if (!board) {
@@ -1553,7 +1617,7 @@ export class Controller {
     } else {
       const f = r.gripLoad(i, this.stepDt ?? 1 / 480);
       r.grab[i].t += dt;
-      r.grab[i].f = damp(r.grab[i].f ?? f, f, 20, dt);
+      r.grab[i].f = damp(r.grab[i].f ?? 0, f, 20, dt); // fra 0: rykket, når hånden lukker om skien, må ikke rive den af igen
       r.grab[i].top = Math.max(r.grab[i].f, (r.grab[i].top ?? 0) - 260 * dt); // det hårdeste træk for nylig
       if (r.grab[i].f > 950 * tw.gripForce) {
         this.glap = true;
@@ -1585,7 +1649,7 @@ export class Controller {
       const G = this.grabP[i];
       if (!w[i] || !G) continue;
       const s = smooth(0, 1, w[i]) * (i && w[0] ? w[1] / tot : 1);
-      P.maxFlex = lerp(P.maxFlex, 0.64, s);
+      P.maxFlex = lerp(P.maxFlex, SKAFT, s);
       P.ext = lerp(P.ext, G.ext, s);
       P.comX = lerp(P.comX, G.comX, s);
       P.comZ = lerp(P.comZ, G.comZ, s);
@@ -1627,7 +1691,9 @@ export class Controller {
         h.lerp(G, s);
         pole.copy(this.grabP[i].pole[i]);
         bend = Math.max(bend, s);
+        if (!r.grab[i] && r.gear !== 'board') this.#udenom(i, sg, h, pole); // på bræt gribes Method bag kroppen
       }
+      r.armVej(i, this.reach[i] > 0 && !r.grab[i]);
       const l = h.distanceTo(r.sk.off.shoulder[i]),
         m = (r.sk.upper + r.sk.grip) * 0.985;
       if (l > m)
@@ -1640,6 +1706,19 @@ export class Controller {
     }
     this.spread = damp(this.spread, bend ? this.spreadT : 0, 7, dt);
     if (!bend) this.grabDist = 0.5;
+  }
+
+  /** Er hånden bag ryggen, skal den ud om hoften og frem, før den kan gå mod skien. Den lige vej går gennem maven. */
+  #udenom(i, sg, h, pole) {
+    const { r } = this,
+      z = Math.max(
+        r.local(2, r.hand(i, _g1), _g1).z,
+        r.local(2, r.point(5 + 2 * i, r.sk.off.foreTop, _g2), _g2).z - 0.06, // albuen må gerne være lidt bagved
+      ),
+      b = smooth(-0.22, -0.04, z);
+    if (!b) return;
+    h.x = sg * Math.max(sg * h.x, lerp(sg * h.x, 0.46 * r.sk.k, b));
+    pole.lerp(_g1.set(sg, -0.2, 0.35), b).normalize();
   }
 
   #head(dt, air) {
@@ -2391,6 +2470,13 @@ const armFor = (board, I) => {
   for (let i = 1; i < A.length; i++) if (I >= A[i]) return (i - (I - A[i]) / (A[i - 1] - A[i])) / (A.length - 1);
   return 1;
 };
+// Så langt for meget må han rotere, før hånden slipper skien, rad. Målt på 552 flips og corks: 10 grader koster ingen landinger, og 15 grader koster 4 af 100
+const OVER = 0.17;
+// Så længe sidder hånden mindst, når den først har fat, sekunder. Et greb kommer med i navnet på tricket efter 0,12 (tricks.js)
+const KORT = 0.16;
+// Så lille kan han gøre sig i et greb og lige efter det, målt i inerti på tværs af kroppen (17 er helt strakt). Kræver en omgang mere en mindre krop end det, styrter han som regel:
+// af 59 flips og corks, hvor grebet gav en omgang mere, landede 18 af 24 over grænsen og 11 af 35 under
+const SAMLET = 6.5;
 const _s1 = [0, 0, 0, 0],
   _sB = [0, 0, 0, 0],
   _sO = [0, 0, 0, 0];
@@ -2405,6 +2491,7 @@ const _m = new Matrix4(),
   _t5 = V(),
   _t6 = V(),
   _ax = V(),
+  _px = V(),
   _h = V(),
   _pole = V(),
   _g1 = V(),

@@ -260,6 +260,7 @@ export class Rider {
     this.grab = [null, null];
     this.grabCache = {};
     this.grabOut = [null, null];
+    this.armFri = [false, false];
     this.inertiK =
       (this.sk.mass.reduce((q, m) => q + m) / 75) * this.sk.k * this.sk.k * (this.gear === 'board' ? 1.15 : 1); // kroppens størrelse i forhold til en på 75 kg
     this.kWant = 0; // ønsket krumning af sporet, 1/m
@@ -1236,6 +1237,30 @@ export class Rider {
   hand(i, out) {
     return this.point(5 + i * 2, this.sk.off.grip, out);
   }
+  /**
+   * En hånd på vej til skien kommer tit bagfra, for efter et kast er armene bag ryggen. Maven støder ikke på noget, men det gør bækken og bryst,
+   * så underarmen kunne glide ind i maven og blive siddende dér resten af hoppet. Derfor støder den først på kroppen igen, når den er fri af den.
+   */
+  armVej(i, paaVej) {
+    if (!paaVej && (!this.armFri[i] || this.#iKroppen(i))) return;
+    if (this.armFri[i] === paaVej) return;
+    this.armFri[i] = paaVej;
+    for (const k of [PART.pelvis, PART.chest])
+      if (paaVej) this.group.DisableCollision(PART.armLL + 2 * i, k);
+      else this.group.EnableCollision(PART.armLL + 2 * i, k);
+  }
+  /** Er underarmen inde i overkroppen? */
+  #iKroppen(i) {
+    const { off, fat } = this.sk;
+    for (const t of [0, 0.5, 1]) {
+      const p = this.point(5 + 2 * i, _v2.copy(off.foreTop).lerp(off.grip, t), _v3);
+      for (let k = 0; k < 3; k++) {
+        const l = this.local(k, p, _v2);
+        if (Math.abs(l.x) < 0.155 * fat + 0.05 && Math.abs(l.y) < 0.15 && Math.abs(l.z) < 0.1 * fat + 0.05) return true;
+      }
+    }
+    return false;
+  }
   /** Punkt på skiens kant. along -1..1 (hale..snude), side -1/1 = venstre/højre kant i skiens ramme. */
   skiPoint(si, along, side, out, seg = {}) {
     const s = this.skis[si],
@@ -1319,7 +1344,9 @@ const _pa = V(0, 0, 0),
   ZERO = V(0, 0, 0),
   _qa = new Quaternion(),
   _qb = new Quaternion(),
-  _v1 = V(0, 0, 0);
+  _v1 = V(0, 0, 0),
+  _v2 = V(0, 0, 0),
+  _v3 = V(0, 0, 0);
 /** Løser I x = b for en symmetrisk 3x3. */
 export function solve3(I, b, out) {
   const [a, d, e, , f, g, , , h] = I,

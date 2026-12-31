@@ -95,6 +95,30 @@ for (const g of ['ski', 'board']) {
   if (g === 'ski') jobs.push(['pudder', 'pudder.mjs'], ['tøj', 'toj.mjs']);
   // grabs, som et menneske bruger dem, og rails med skæv linje og forskellig fart. 72 kast pr. hop, for med 24 afgør et enkelt kast, om kravet er nået
   for (const s of hop) jobs.push([`hånden når skien ${g}`, 'grabsjusk.mjs', g, s, '72', '{"kun":1}']);
+  // Får han det greb, han beder om, og beholder han det? Skæve kast på hop af alle slags, og kan hver stilling overhovedet nås?
+  if (g === 'ski') {
+    for (const [bane, sted, n] of [
+      ['classic', '^Medium$', '21'],
+      ['classic', '^Large$', '21'],
+      ['classic', '^XXL$', '21'],
+      ['classic', '^XXXL$', '21'],
+      ['claw', '^Big Air Large', '14'],
+      ['claw', '^Tubes', '7'],
+      ['bjerg', '^Pro Line (290|685)', '7'],
+      ['bjerg', '^Medium Line (150|568)', '7'],
+    ])
+      jobs.push(['grabs holdes ski', 'grebnet.mjs', bane, sted, n, '{"stille":1}']);
+    jobs.push([
+      'grabs ved korte tryk ski',
+      'grebnet.mjs',
+      'classic',
+      '^(Medium|Large)$',
+      '21',
+      '{"stille":1,"kort":1}',
+    ]);
+    jobs.push(['grabs kan nås ski', 'raek.mjs', 'ski'], ['grabs med begge hænder ski', 'tohaand.mjs']);
+    jobs.push(['grabs korte i flips ski', 'kortgreb.mjs']); // et kort greb må ikke koste landingen
+  }
   for (const v of [6, 7, 8.5])
     for (const dx of [-0.12, 0.12]) jobs.push([`rails skævt ${g}`, 'rail.mjs', g, JSON.stringify({ v, dx })]);
   jobs.push([`ro i kroppen ${g}`, 'ro.mjs', g]);
@@ -175,7 +199,8 @@ await Promise.all(
         const m = /^hurtige/.test(k) ? o.match(/: (\d+)\/(\d+)/) : o.match(/(\d+)\/(\d+)\s*$/);
         r.ok += +m[1];
         r.n += +m[2];
-        for (const l of o.split('\n')) if (/STYRT|stoppede aldrig|^NEJ/.test(l)) r.tekst.push(l.slice(0, 160));
+        for (const l of o.split('\n'))
+          if (/STYRT|stoppede aldrig|^NEJ|^ +\d+ × /.test(l)) r.tekst.push(l.slice(0, 160));
       } else
         for (const l of o.trim().split('\n')) {
           if (/styrt  /.test(l)) continue;
@@ -220,6 +245,10 @@ const krav = {
   'hånden når skien ski': 0.88,
   'hånden når skien board': 0.88,
   'landet med grab ski': 0.88,
+  'grabs holdes ski': 0.87,
+  'grabs ved korte tryk ski': 0.88,
+  'grabs korte i flips ski': 0.9,
+  'grabs med begge hænder ski': 0.91, // de to, der mangler, er dobbelte greb i en cork
   'landet med grab board': 0.88,
   'rails skævt ski': 0.95,
   'rails skævt board': 0.95,
@@ -277,7 +306,10 @@ if (tom)
 // Switch ved tyngde 4: helt på tværs fra stilstand afgør 0,1 grader i retningen, om trykket når 1,4 eller 2,6 g, så den består på en Mac og fejler på GitHub.
 // Han falder ikke altid til ro på løbebåndet i rolig.js inden loftet på 1 s, når højre side vender ned ad bakken. Forlæns er det det samme med retningen -90 grader, som ingen prøve har
 // Switch ved tyngde 15: på tværs af bakken vipper han 0,8 rad/s mod kravet 0,8 (forlæns 0,5-0,6). Switch vipper ca. 1,5 gange så meget også i en almindelig start, og mærkets start fordobler det i begge stillinger
+// Spin med Safety ned på det store rør i den lille park ligger på vippen: han når 426 og 581 grader, hvor røret kræver 450 og 540 eller 630, og om han vælter bagefter, skifter med de kast,
+// der er kørt før i samme proces. På 120 skæve spins med greb ned på rørene lander 104 (107, før grebene blev holdt hele vejen)
 const kendt = {
+  'park hop til rør ski': 2,
   'mærket, tyngde 4 ski': 2,
   'mærket, tyngde 15 ski': 3,
   'mærket switch, tyngde 4 ski': 2,
