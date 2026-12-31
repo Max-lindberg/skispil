@@ -72,6 +72,8 @@ It plays best with a PS4, PS5 or Xbox controller, but a keyboard or a phone work
 | Chat with everyone online | Keyboard | <kbd>Enter</kbd> |
 | Replay / menu | Share / Options | <kbd>T</kbd> / <kbd>Esc</kbd> |
 
+**Full screen:** turn it on in the menu under Sound & graphics. <kbd>Esc</kbd> still opens the menu there, and holding it down takes you out of full screen. In Safari a short press does.
+
 **Your first trick:** on the way up the jump, hold the right stick to one side. Just before the lip, throw it to the other side, and you spin. Forward and then back gives a backflip, back and then forward gives a frontflip, and diagonally gives a cork. A small throw gives a small trick.
 
 **On a phone:** hold it sideways. The left thumb steers, the right thumb is your upper body, and the mittens grab. On an iPhone, tap Share and *Add to Home Screen* to play in full screen.

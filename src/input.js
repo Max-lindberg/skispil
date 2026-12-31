@@ -131,8 +131,12 @@ export class Input {
     this.enabled = true;
     this.skriver = false; // chatten er åben (ui/chat.js)
     addEventListener('keydown', (e) => {
-      if (e.target.closest?.('input,select,textarea')) return;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && this.enabled)
+      // Et felt beholder sine egne taster. Kun Esc går videre fra en skyder, for flere faner i menuen åbner med fokus på en, og Esc skal stadig lukke
+      if (e.target.closest?.('input,select,textarea') && !(e.code === 'Escape' && e.target.type === 'range')) return;
+      if (
+        e.code === 'Escape' ||
+        (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && this.enabled)
+      )
         e.preventDefault();
       if (!e.repeat) this.fire('key:' + e.code, e);
       this.keys.add(e.code);

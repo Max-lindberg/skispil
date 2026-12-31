@@ -396,20 +396,25 @@ for (const hjemme of [false, true]) {
     ),
     r = await page.evaluate(() => ({
       knap: !!document.querySelector('[data-k=fuld]'),
-      hjem: document.querySelector('.hjem')?.textContent ?? '',
-      menu: [...document.querySelectorAll('.menu section .row button')].some((b) => /full screen/i.test(b.textContent)),
+      faner: ['kør', 'lyd'].map((k) => {
+        window.ui.show(k);
+        return {
+          hjem: document.querySelector('.menu section .hjem')?.textContent ?? '',
+          knap: [...document.querySelectorAll('.menu section button')].some((b) => /full screen/i.test(b.textContent)),
+        };
+      }),
     }));
   say(
     hjemme ? 'iPhone fra hjemmeskærmen: ingen vejledning' : 'iPhone i Safari: vejledning og ingen død knap',
-    !r.knap && !r.menu && !!r.hjem === !hjemme,
-    r.hjem,
+    !r.knap && r.faner.every((f) => !f.knap && !!f.hjem === !hjemme),
+    r.faner.map((f) => f.hjem || 'intet').join(' / '),
   );
   say('  ingen fejl', !log.length, log.join(' | ').slice(0, 500));
   await close();
 }
 {
   // ---- og på en computer er alt, som det var
-  const { page, log, close } = await open({ w: 1440, h: 860, url, bane: 'egen', synk: true }),
+  const { page, ctx, log, close } = await open({ w: 1440, h: 860, url, bane: 'egen', synk: true }),
     r = await page.evaluate(() => ({
       kl: document.documentElement.className,
       last: window.game.input.last,
@@ -453,6 +458,122 @@ for (const hjemme of [false, true]) {
       () => false,
     );
   say('computer: fuld skærm fra menuen, og ud igen', ind && ud);
+
+  // ---- det samme som en indstilling, og Esc, som browseren tager for sig selv i fuld skærm
+  const cdp = await ctx.newCDPSession(page),
+    ev = (f, a) => page.evaluate(f, a),
+    vent = (t) => page.waitForTimeout(t),
+    til = (f, t = 5000) =>
+      page.waitForFunction(f, null, { timeout: t }).then(
+        () => true,
+        () => false,
+      ),
+    stand = () =>
+      ev(() => ({
+        fuld: !!document.fullscreenElement,
+        mode: window.game.mode,
+        menu: !!window.ui.menu,
+        fokus: document.activeElement.textContent.trim().slice(0, 40),
+      })),
+    // Med Mac'ens egen tastekode går tasten gennem browseren først, som når et menneske trykker. page.keyboard går uden om, og så ser alt rigtigt ud
+    esc = async (ms = 0) => {
+      const send = (type, mere) =>
+        cdp.send('Input.dispatchKeyEvent', {
+          type,
+          key: 'Escape',
+          code: 'Escape',
+          windowsVirtualKeyCode: 27,
+          nativeVirtualKeyCode: 53,
+          ...mere,
+        });
+      await send('rawKeyDown');
+      for (let t = 0; t < ms; t += 100) {
+        await vent(100);
+        await send('rawKeyDown', { autoRepeat: true });
+      }
+      await send('keyUp');
+      await vent(500);
+      return stand();
+    },
+    menu = (fane) => ev((k) => (window.ui.menu ? window.ui.show(k) : window.ui.open(k)), fane),
+    // i fuld skærm og på vej ned ad bakken, begge dele med rigtige klik
+    koer = async () => {
+      await menu('kør');
+      if (!(await stand()).fuld) await page.click('.menu section button:has-text("Full screen")');
+      await til(F);
+      await page.click('.menu nav button:last-child');
+      await til(() => window.game.mode === 'play');
+    },
+    knap = page.locator('.menu section button', { hasText: 'Full screen' }),
+    kryds = () =>
+      ev(() => {
+        const b = [...document.querySelectorAll('.menu section button')].find((b) =>
+          /full screen/i.test(b.textContent),
+        );
+        b?.focus();
+        return !!b && window.ui.pad('cross');
+      });
+  let s = await stand();
+  const doed = [];
+  for (const k of await ev(() => [...document.querySelectorAll('.menu nav [data-t]')].map((b) => b.dataset.t))) {
+    await menu(k);
+    await page.keyboard.press('Escape');
+    if ((await stand()).menu) doed.push(k);
+  }
+  say('computer: Esc lukker menuen på alle faner', !doed.length, doed.join(', '));
+
+  await menu('kør');
+  await page.click('.menu nav [data-t=lyd]');
+  const T = [];
+  if (await knap.count())
+    for (const skal of ['on', 'off']) {
+      await knap.click();
+      // teksten skifter, når browseren siger til (fullscreenchange), og det er først et billede senere
+      await knap
+        .filter({ hasText: `: ${skal}` })
+        .waitFor({ timeout: 5000 })
+        .catch(() => {});
+      T.push(`${await knap.textContent()} (${(await stand()).fuld})`);
+    }
+  say(
+    'computer: Full screen under Sound & graphics',
+    T.join() === 'Full screen: on (true),Full screen: off (false)',
+    T.join(' → ') || 'der er ingen knap',
+  );
+  await kryds();
+  await til(F);
+  await vent(300);
+  s = await stand();
+  say('  med ✕ på controlleren, og den bliver på knappen', s.fuld && s.fokus === 'Full screen: on', JSON.stringify(s));
+
+  await koer();
+  s = await esc();
+  say('  Esc i fuld skærm åbner menuen', s.fuld && s.menu && s.mode === 'pause', JSON.stringify(s));
+  await koer();
+  await esc();
+  s = await esc();
+  say('  og lukker den igen', s.fuld && !s.menu && s.mode === 'play', JSON.stringify(s));
+  await koer();
+  s = await esc(2200);
+  say('  holdes Esc nede, lukker fuld skærm, og menuen er åben', !s.fuld && s.menu, JSON.stringify(s));
+
+  // Safari giver ikke Esc fra sig. Dér lukker fuld skærm, uden at spillet får tasten
+  await koer();
+  await ev(() => document.exitFullscreen());
+  await til(() => !document.fullscreenElement);
+  await vent(200);
+  s = await stand();
+  say('  lukker browseren den selv, åbner menuen', !s.fuld && s.menu && s.mode === 'pause', JSON.stringify(s));
+
+  // Safari siger også nej til et tryk på en controller, og så skal knappen sige det
+  for (const k of ['kør', 'lyd']) {
+    await menu(k);
+    await ev(() => (document.documentElement.requestFullscreen = () => Promise.reject(new TypeError('nej'))));
+    await kryds();
+    await vent(200);
+    s = await stand();
+    say(`  siger browseren nej, står det på knappen (${k})`, !s.fuld && /mouse/.test(s.fokus), JSON.stringify(s));
+  }
   say('  ingen fejl', !log.length, log.join(' | ').slice(0, 500));
   await close();
 }

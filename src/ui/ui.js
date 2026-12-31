@@ -336,10 +336,14 @@ export class UI {
     if (this.g.input.last !== 'touch') this.sec.querySelector('button,input,select')?.focus({ preventScroll: true });
     this.store.save();
   }
-  again() {
-    const y = this.sec.scrollTop;
+  /** bliv: bliv på den samme knap. Kun når siden har de samme knapper bagefter, for det er nummeret, der huskes. */
+  again(bliv) {
+    const y = this.sec.scrollTop,
+      felter = () => [...this.sec.querySelectorAll('button,input,select')],
+      i = bliv ? felter().indexOf(document.activeElement) : -1;
     this.show(this.tab);
     this.sec.scrollTop = y;
+    felter()[i]?.focus({ preventScroll: true });
   }
   tabs(k) {
     return {
@@ -1151,6 +1155,7 @@ export class UI {
       ),
       ...(g.post.look === 'egen' ? this.#shader() : []),
       h('h3', null, 'Image'),
+      ...this.touch.valg(),
       choice(
         FINGRE
           ? { 700000: 'Low', 1200000: 'Normal', 2200000: 'High' }

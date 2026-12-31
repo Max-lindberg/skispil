@@ -2,7 +2,7 @@ import './touch.css';
 import { APPLE, FINGRE, HJEMME, KAN_FULD } from '../enhed.js';
 import { FX } from '../render/spray.js';
 import { Tommel, felter, paaVej } from '../tommel.js';
-import { h } from './dom.js';
+import { h, toggle } from './dom.js';
 
 const ikon = (d) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
@@ -109,9 +109,11 @@ export class Touch {
     document.addEventListener('fullscreenchange', () => {
       const f = !!document.fullscreenElement;
       if (this.fuldKn) this.fuldKn.innerHTML = f ? IKON.ud : IKON.ind;
-      if (!f && !this.selv) this.#pause(true); // telefonens egen tilbage-knap lukkede den, og så er fingrene væk fra pindene
+      // Browseren lukkede den selv. På en telefon var det tilbage-knappen, og så er fingrene væk fra pindene.
+      // På en computer var det Esc, som i spillet åbner menuen, men som Safari ikke giver videre i fuld skærm
+      if (!f && !this.selv) this.#pause(true, true);
       this.selv = false;
-      if (ui.menu) ui.again();
+      if (ui.menu) ui.again(true);
     });
     game.on(
       'start',
@@ -130,19 +132,37 @@ export class Touch {
     this.selv = true;
     try {
       if (!til) return await document.exitFullscreen();
-      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      // Browseren tager selv Esc i fuld skærm, og så kan menuen ikke åbnes. Firefox slipper tasten med keyboardLock og Chrome med keyboard.lock.
+      // Holdes den nede, lukker den stadig fuld skærm
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide', keyboardLock: 'browser' });
       if (FINGRE) await screen.orientation?.lock?.('landscape');
+      else await navigator.keyboard?.lock?.(['Escape']);
     } catch {
-      // nogle browsere siger nej til fuldskærm eller til at låse retningen. Spillet kører videre uden
+      // Nogle browsere siger nej til fuldskærm eller til at låse retningen. Spillet kører videre uden.
+      // Safari siger nej til et tryk på en controller, og så skal der ikke bare ske ingenting
+      if (til && !auto && !FINGRE && !document.fullscreenElement)
+        this.menuKn?.replaceChildren('Full screen: click here with the mouse');
     }
   }
   /** Det, menuen viser om fuldskærm. På iPhone er det en vejledning, for dér kan siden ikke gøre det selv. */
   menu() {
-    if (KAN_FULD)
-      return [
-        h('button', { onclick: () => this.fuld() }, document.fullscreenElement ? 'Exit full screen' : 'Full screen'),
-      ];
-    return [];
+    if (!KAN_FULD) return [];
+    this.menuKn = h(
+      'button',
+      { onclick: () => this.fuld() },
+      document.fullscreenElement ? 'Exit full screen' : 'Full screen',
+    );
+    return [this.menuKn];
+  }
+  /** Det samme som en indstilling under Image. Teksten skifter først, når browseren har gjort det (fullscreenchange). */
+  valg() {
+    if (!KAN_FULD) return this.hjem();
+    this.menuKn = toggle(
+      'Full screen',
+      () => !!document.fullscreenElement,
+      (v) => this.fuld(v),
+    );
+    return [h('div.row', null, this.menuKn)];
   }
   hjem() {
     if (!APPLE || HJEMME) return [];
@@ -305,8 +325,9 @@ export class Touch {
     this.plads ??= { v: [0, 0], h: [0, 0] };
     maal();
   }
-  #pause(ja) {
-    if (ja && FINGRE && this.g.mode === 'play' && !window.testing) this.ui.open('kør');
+  /** Kun på en telefon, medmindre altid er sat: på en computer må spillet gerne køre videre, mens man ser på et andet vindue. */
+  #pause(ja, altid = FINGRE) {
+    if (ja && altid && this.g.mode === 'play' && !window.testing) this.ui.open('kør');
   }
   /** Skærmen må ikke slukke midt i en tur, heller ikke når man spiller med controller og aldrig rører glasset. */
   async #vaagen() {

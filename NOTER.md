@@ -27,6 +27,8 @@ Ski- og snowboardspil i Three.js og Jolt, inspireret af Jibbers. Ingen animation
 
 Musen bruges kun i menuerne. PS5- og Xbox-controllere virker også, og menuen viser navnene på den, man har i hånden.
 
+**Fuld skærm** slås til i menuen under Ride eller Sound & graphics (`fuld()` i `src/ui/touch.js`). I fuld skærm tager browseren selv Esc og siger det ikke til siden. Så åbnede menuen ikke, og rytteren kørte videre. Derfor beder spillet om tasten (`keyboard.lock` i Chrome og Edge, `keyboardLock` i Firefox), og fuld skærm lukkes med et langt tryk på Esc. Safari giver den ikke fra sig: dér lukker Esc fuld skærm, og så åbner spillet selv menuen. Safari lader heller ikke en controller åbne fuld skærm, og så står det på knappen. Prøven i `tests/mobil.mjs` sender Esc med Mac'ens egen tastekode, for `page.keyboard` går uden om browseren, og så ser alt rigtigt ud.
+
 ### På telefonen
 
 Hold den på tværs. Alt på skærmen er tommelfingre:
