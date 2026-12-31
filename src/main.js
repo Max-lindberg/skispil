@@ -167,7 +167,7 @@ const store = {
           ? undefined
           : g.map /* standardbanen gemmes ikke, så rettelser i den altid slår igennem */,
       gear: g.gear,
-      time: g.time0,
+      tid: g.time0,
       view: g.cam.view,
       pixels: g.maxPixels,
       quality: g.quality,

@@ -67,7 +67,8 @@ export class Game {
     this.time = 0;
     this.hooks = [];
     this.listeners = {};
-    this.setTime(save.time ?? 'formiddag');
+    // `time` er fra dengang, formiddag var standard og blev gemt hos alle, også dem, der aldrig havde valgt den
+    this.setTime(save.tid ?? (save.time === 'formiddag' ? null : save.time) ?? 'solnedgang');
     this.resize();
     addEventListener('resize', () => this.resize());
     this.forberedGreb();
