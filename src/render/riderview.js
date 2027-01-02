@@ -23,6 +23,8 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STANCE } from '../core/config.js';
 import { makeSkeleton } from '../core/pose.js';
+import { outline, rise } from '../core/ski-shape.js';
+export { outline };
 import { Bue } from './bue.js';
 import { byg, glasMateriale, remMateriale, skumMateriale, stelMateriale } from './briller.js';
 import { Garment, bodyCapsules } from './cloth.js';
@@ -249,32 +251,11 @@ export function topsheet(o, board, base = false, sh = { length: 1.8, tip: 0.12, 
   return t;
 }
 
-/** Omrids: halv bredde ved z (snude = -z). */
-export function outline(sh, z) {
-  const L = sh.length,
-    zt = 0.42 * L,
-    a = Math.abs(z),
-    end = z < 0 ? sh.tip : sh.tail,
-    t = Math.min(1, a / zt),
-    w = (sh.waist + (end - sh.waist) * t * t) / 2;
-  if (a <= zt * 0.985) return w;
-  const q = clamp((a - zt * 0.985) / (L / 2 - zt * 0.985), 0, 1),
-    p = sh.pin ?? 2.1;
-  return w * Math.max(0, 1 - q ** p) ** 0.5;
-}
-
 /** Ski eller bræt som bøjeligt net, der følger fysikkens fem segmenter. */
 function skiMesh(sh, segs, board, look, mats) {
   const L = sh.length,
     n = 72,
-    zt = 0.42 * L,
     th = board ? 0.013 : 0.02,
-    rise = (z) => {
-      const a = Math.abs(z),
-        s0 = zt * (board ? 0.94 : 0.93),
-        q = clamp((a - s0) / (L / 2 - s0), 0, 1);
-      return q * q * (board ? 0.075 : z < 0 ? 0.085 : 0.06);
-    },
     half = (z) => th * lerp(1, 0.5, clamp((Math.abs(z) - 0.12 * L) / (0.38 * L), 0, 1)),
     mx = Math.max(sh.tip, sh.tail) / 2,
     bue = new Bue(segs),
@@ -355,7 +336,7 @@ function skiMesh(sh, segs, board, look, mats) {
     for (const z of zs) {
       const w = outline(sh, z),
         h = half(z),
-        y0 = -0.012 + rise(z);
+        y0 = -0.012 + rise(L, board, z);
       const [a, b, t] = bue.led2(z);
       for (const [fx, fy] of s.pts) {
         const x = fx * w;
