@@ -1673,21 +1673,37 @@ export class Controller {
       if (w[i] < 0.004) w[i] = 0;
     }
     const tot = w[0] + w[1];
+    P.fixedHip = P.kneePole = null;
     // stil: med hånden på skien kan pinden trække grebet ud (tweak)
     const g = this.r.grab[0] || this.r.grab[1];
     this.tweakX = damp(this.tweakX, g ? clamp(input.lean, -1, 1) * 0.42 : 0, 6, dt);
     this.tweakY = damp(this.tweakY, g ? clamp(input.fore, -1, 1) * 0.3 : 0, 6, dt);
-    if (tot <= 0) return;
+    if (tot <= 0) {
+      P.abdomen = P.chest = null;
+      return;
+    }
     for (let i = 0; i < 2; i++) {
       const G = this.grabP[i];
       if (!w[i] || !G) continue;
       const s = smooth(0, 1, w[i]) * (i && w[0] ? w[1] / tot : 1);
-      P.maxFlex = lerp(P.maxFlex, SKAFT, s);
+      P.maxFlex = lerp(P.maxFlex, G.maxFlex ?? SKAFT, s);
       P.ext = lerp(P.ext, G.ext, s);
       P.comX = lerp(P.comX, G.comX, s);
       P.comZ = lerp(P.comZ, G.comZ, s);
       P.pelvis.slerp(G.pelvis, s);
       P.spine.slerp(G.spine, s);
+      if (G.abdomen) (P.abdomen ??= new Quaternion()).slerp(G.abdomen, s);
+      if (G.chest) (P.chest ??= new Quaternion()).slerp(G.chest, s);
+      if (G.head) P.head.slerp(G.head, s);
+      if (G.fixedHip) {
+        // Følg samme bøjning som i editoren, når hånden har nået grebet.
+        if (s === 1) P.fixedHip = G.fixedHip;
+        P.kneePole = G.kneePole;
+        if (!w[1 - i]) {
+          P.hand[1 - i].lerp(G.free, s);
+          P.pole[1 - i].lerp(G.pole[1 - i], s);
+        }
+      }
       for (let k = 0; k < 2; k++) {
         P.foot[k].p.lerp(G.foot[k].p, s);
         P.foot[k].q.slerp(G.foot[k].q, s);
@@ -1778,6 +1794,8 @@ export class Controller {
       .multiply(_q3.setFromAxisAngle(AX, pit - LO.blik * ro - 0.14 * b))
       .multiply(_q3.setFromAxisAngle(AZ, LO.tilt * this.hv * ro));
     this.p.head.slerp(_q2, 1 - Math.exp(-lerp(9, 3.5, ro) * dt));
+    const greb = this.grabP[0] || this.grabP[1];
+    if (greb?.head && (this.grabW[0] > 0.2 || this.grabW[1] > 0.2)) this.p.head.slerp(greb.head, 0.85);
   }
 
   /** Ønsket kropsakse og drejning. Selve momentet lægges på i assist() ved hvert fysikskridt. */

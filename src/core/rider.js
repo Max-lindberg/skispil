@@ -6,6 +6,7 @@ import { knus } from './landing.js';
 import { AX, AY, DEG, clamp, damp, lerp, qAxis, smooth } from './math.js';
 import { NPART, PART, PoseSolver, makeSkeleton } from './pose.js';
 import { grabPose, grabShape } from './reach.js';
+import { grabZ, outline, rise } from './ski-shape.js';
 
 const V = (x, y, z) => new Vector3(x, y, z),
   LUFT = 0.01, // fjederkraften begynder så højt over stålet, m. Så synker han ikke ned i railet af sin egen vægt, og der er plads til at tage et slag af, før det hårde tager over
@@ -1188,9 +1189,14 @@ export class Rider {
     };
     for (let i = 0; i < NPART; i++) put(i, pose.pos[i], pose.rot[i]);
     for (const s of this.skis) {
-      const by = qAxis(AY, this.boardYaw),
-        base = this.gear === 'board' ? V(0, 0, 0) : pose.pos[10 + s.i * 3].clone().add(V(0, -0.105, 0));
-      const yq = this.gear === 'board' ? by : pose.rot[10 + s.i * 3];
+      // Skiens ramme følger sålen, også når støvlen er drejet. Brættets origo
+      // ligger forskudt fra midten af de to bindinger med deres setback.
+      const board = this.gear === 'board',
+        boot = 10 + s.i * 3,
+        yq = board ? qAxis(AY, this.boardYaw) : pose.rot[boot],
+        base = board
+          ? V(0, 0, -(this.stance.setback ?? 0)).applyQuaternion(yq)
+          : this.sk.off.bootSole.clone().applyQuaternion(yq).add(pose.pos[boot]);
       for (const g of s.segs) put(g.idx, V(0, 0.012, g.zc).applyQuaternion(yq).add(base), yq);
       for (const f of s.fixed)
         if (!f.on) {
@@ -1286,16 +1292,15 @@ export class Rider {
   /** Punkt på skiens kant. along -1..1 (hale..snude), side -1/1 = venstre/højre kant i skiens ramme. */
   skiPoint(si, along, side, out, seg = {}) {
     const s = this.skis[si],
-      z = -along * s.L * 0.5;
+      z = grabZ(s.L, along);
     let g = s.segs[0];
     for (const c of s.segs) if (Math.abs(z - c.zc) <= c.len / 2 + 1e-6) g = c;
-    if (Math.abs(along) > 0.99) g = s.segs[along > 0 ? 4 : 0];
-    const w = this.#width(this.shape, z, s.zt);
+    const w = outline(this.shape, z);
     seg.idx = g.idx;
-    return this.point(g.idx, _v1.set(side * w, 0.004, z - g.zc), out);
+    return this.point(g.idx, _v1.set(side * w, 0.004 + rise(s.L, this.gear === 'board', z), z - g.zc), out);
   }
   halfWidth(z) {
-    return this.#width(this.shape, z, this.skis[0].zt);
+    return outline(this.shape, z);
   }
   /** Kropsstillingen, der får hånd i til at nå grebet G. Regnes ud én gang og gemmes. */
   grabPose(i, G, si, side, akse = 0, Im = 0, start = null, id = 0) {

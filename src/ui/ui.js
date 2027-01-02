@@ -1,4 +1,6 @@
 import { BOARDS, BODY, GRABS, GRAB_SLOTS, SKIS, STANCE, TWEAKS, defaults } from '../core/config.js';
+import { grabZ } from '../core/ski-shape.js';
+import { GrabEditor } from './grab-editor.js';
 import { CLASSIC, LILLE, PARK } from '../core/baner.js';
 import { forklaret } from '../core/tricknavn.js';
 import { FINGRE, TELEFON } from '../enhed.js';
@@ -47,6 +49,7 @@ export class UI {
     game.on('time', night);
     night();
     game.on('events', (ev) => this.#events(ev));
+    game.on('grab-preview', () => this.grabEditor?.drag.draw());
     game.on('tick', (t) => this.#tick(t));
     game.on('spawn', () => {
       this.call.classList.add('out');
@@ -299,9 +302,12 @@ export class UI {
     this.show(tab);
   }
   close(quiet) {
+    this.grabEditor?.destroy();
+    this.grabEditor = null;
     this.editor?.close();
     this.menu?.remove();
     this.menu = null;
+    this.g.stopGreb();
     if (quiet) return;
     this.g.mode = 'play';
     this.g.input.enabled = true;
@@ -314,6 +320,8 @@ export class UI {
     this.g.tell('start'); // sker i selve trykket, så siden må gå i fuld skærm
   }
   show(k) {
+    this.grabEditor?.destroy();
+    this.grabEditor = null;
     this.tab = k;
     for (const b of this.nav.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === k);
     if (FINGRE) this.nav.querySelector('.on').scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -322,23 +330,29 @@ export class UI {
       // På en telefon dækker menuen over halvdelen, så dér skal rytteren længere ud
       b = FINGRE ? this.menu.offsetWidth / 2 / innerWidth : 0;
     if (ward) {
-      if (g.sim.ctrl.crashed || !g.sim.ctrl.grounded || g.sim.ctrl.onRail) g.respawn();
-      if (g.mode !== 'wardrobe') {
-        g.orbit.yaw = k === 'ski' ? 0.9 : 2.6;
-        g.orbit.pitch = 0.1;
-        g.orbit.dist = 3.9;
+      if (k !== 'grabs') g.stopGreb();
+      if (!g.grebVis && (g.sim.ctrl.crashed || !g.sim.ctrl.grounded || g.sim.ctrl.onRail)) g.respawn();
+      if (g.mode !== 'wardrobe' || (k === 'grabs' && !g.grebVis)) {
+        g.orbit.yaw = k === 'ski' ? 0.9 : k === 'grabs' ? 2.15 : 2.6;
+        g.orbit.pitch = k === 'grabs' ? 0.18 : 0.1;
+        g.orbit.dist = k === 'grabs' ? 3.55 : 3.9;
       }
       g.mode = 'wardrobe';
       const v = g.fx;
-      g.orbitBase = Math.atan2(-v[22], -v[24]);
-      g.orbit.shift = b
-        ? (-Math.min(0.31, b) * 0.69 * innerWidth) / innerHeight
-        : -Math.min(0.2, ((320 * (+this.el.style.zoom || 1)) / innerWidth) * 0.62);
+      if (!g.grebVis) g.orbitBase = Math.atan2(-v[22], -v[24]);
+      g.orbit.shift =
+        k === 'grabs'
+          ? (-0.344 * this.menu.getBoundingClientRect().width) / innerHeight
+          : b
+            ? (-Math.min(0.31, b) * 0.69 * innerWidth) / innerHeight
+            : -Math.min(0.2, ((320 * (+this.el.style.zoom || 1)) / innerWidth) * 0.62);
     } else {
+      g.stopGreb();
       g.mode = 'pause';
       g.menuShift = b ? Math.min(0.31, b) : Math.min(0.24, (320 * (+this.el.style.zoom || 1)) / innerWidth);
     }
     this.sec.replaceChildren(h('h2', null, TABS[k]), ...this.tabs(k).filter(Boolean));
+    if (k === 'grabs') this.#visGreb();
     this.sec.scrollTop = 0;
     if (this.g.input.last !== 'touch') this.sec.querySelector('button,input,select')?.focus({ preventScroll: true });
     this.store.save();
@@ -440,6 +454,7 @@ export class UI {
       const m = this.g.mode;
       this.g.applyRider();
       this.g.mode = m;
+      if (this.tab === 'grabs' && this.menu) this.#visGreb();
       this.store.save();
     }, ms);
   }
@@ -645,14 +660,117 @@ export class UI {
       std = board ? GRABS.board[this.hand] : GRABS.ski,
       G = set[this.slot],
       upd = () => {
-        g.forberedGreb();
+        this.#visGreb();
         this.store.save();
-      };
+      },
+      pose = (this.grabEditor = new GrabEditor(
+        g,
+        this.del ?? 0,
+        () => {
+          g.grebDirty = true;
+          this.store.save();
+        },
+        (id) => (this.del = id),
+      )),
+      directions = board ? BOARD_SLOTS[this.hand] : GRAB_SLOTS,
+      title = h('strong', null, G.navn),
+      toggleList = h(
+        'button.grab-picker',
+        {
+          'aria-expanded': 'false',
+          onclick: () => {
+            list.hidden = !list.hidden;
+            toggleList.setAttribute('aria-expanded', String(!list.hidden));
+          },
+        },
+        title,
+        h('span', null, directions[this.slot]),
+      ),
+      list = h(
+        'div.grab-options',
+        { hidden: true },
+        h(
+          'div.list',
+          null,
+          Object.keys(GRAB_SLOTS)
+            .filter((k) => set[k])
+            .map((k) =>
+              h(
+                'button.pick',
+                {
+                  onclick: () => {
+                    this.slot = k;
+                    this.again();
+                  },
+                  'aria-pressed': String(this.slot === k),
+                },
+                h('span', null, set[k].navn),
+                h('span', null, directions[k]),
+              ),
+            ),
+        ),
+        h(
+          'p',
+          null,
+          g.input.last === 'touch'
+            ? 'Hold a mitten in the air and aim with your left thumb.'
+            : g.input.last === 'pad'
+              ? `Hold ${g.input.navne.l2} or ${g.input.navne.r2} in the air and aim with the left stick.`
+              : 'Hold Q or E in the air and aim with A, D, W and S.',
+        ),
+      );
     return [
       choice(
         { ski: 'Ski', board: 'Snowboard' },
         () => g.gear,
         (v) => (g.applyRider(v), (g.mode = 'wardrobe'), this.again()),
+      ),
+      board &&
+        choice(
+          { front: 'Front hand', back: 'Back hand' },
+          () => this.hand,
+          (v) => ((this.hand = v), this.again()),
+        ),
+      toggleList,
+      list,
+      h('h3', null, 'Body'),
+      pose.root,
+      h('h3', null, 'Grip point'),
+      this.#grabSvg(G, board, upd),
+      !board &&
+        choice(
+          { same: 'Same ski', cross: 'The other ski' },
+          () => G.ski,
+          (v) => {
+            G.ski = v;
+            upd();
+            g.forberedGreb();
+          },
+        ),
+      h(
+        'div.pair',
+        null,
+        h('input', {
+          type: 'text',
+          value: G.navn,
+          maxLength: 20,
+          'aria-label': 'Grab name',
+          oninput: (e) => {
+            G.navn = title.textContent = e.target.value || 'Grab';
+            this.store.save();
+          },
+        }),
+        h(
+          'button',
+          {
+            onclick: () => {
+              set[this.slot] = structuredClone(std[this.slot]);
+              g.forberedGreb();
+              this.again();
+            },
+          },
+          'Reset grab',
+        ),
       ),
       h('h3', null, 'Stance'),
       slider(board ? 'Distance between feet' : 'Ski spacing', () => S.width, st('width'), {
@@ -716,109 +834,43 @@ export class UI {
             (v) => st('goofy')(v),
           ),
         ),
-      h('h3', null, 'Your grabs'),
-      h(
-        'p',
-        null,
-        g.input.last === 'touch'
-          ? 'Your left thumb picks where your hand reaches. Hold a mitten in the air, and aim with the left thumb.'
-          : `The stick picks where your hand reaches. Hold ${g.input.last === 'pad' ? `${g.input.navne.l2} or ${g.input.navne.r2}` : 'Q or E'}, and aim with ${g.input.last === 'pad' ? 'the left stick' : 'A, D, W and S'}.`,
-      ),
-      board &&
-        choice(
-          { front: 'Front hand', back: 'Back hand' },
-          () => this.hand,
-          (v) => ((this.hand = v), this.again()),
-        ),
-      h(
-        'div.list',
-        null,
-        Object.keys(GRAB_SLOTS)
-          .filter((k) => set[k])
-          .map((k) =>
-            h(
-              'button',
-              {
-                className: 'pick' + (k === this.slot ? ' sel' : ''),
-                style: 'text-align:left;display:flex;justify-content:space-between',
-                onclick: () => ((this.slot = k), this.again()),
-              },
-              h('span', null, set[k].navn),
-              h('span', { style: 'opacity:.65' }, board ? BOARD_SLOTS[this.hand][k] : GRAB_SLOTS[k]),
-            ),
-          ),
-      ),
-      h('h3', null, 'Edit grab'),
-      h(
-        'div.pair',
-        null,
-        h('input', {
-          type: 'text',
-          value: G.navn,
-          maxLength: 20,
-          'aria-label': 'Grab name',
-          oninput: (e) => ((G.navn = e.target.value || 'Grab'), upd()),
-        }),
-        h(
-          'button',
-          { onclick: () => ((set[this.slot] = structuredClone(std[this.slot])), upd(), this.again()) },
-          'Reset',
-        ),
-      ),
-      this.#grabSvg(G, board, upd),
-      !board &&
-        choice(
-          { same: 'Same ski', cross: 'The other ski' },
-          () => G.ski,
-          (v) => ((G.ski = v), upd()),
-        ),
-      slider(
-        'How tucked',
-        () => G.tuck,
-        (v) => ((G.tuck = v), upd()),
-        { min: 0.3, max: 1, step: 0.05 },
-      ),
-      slider(
-        'Tip the ski',
-        () => G.pitch,
-        (v) => ((G.pitch = v), upd()),
-        { min: -40, max: 40, step: 1, fmt: (v) => `${nf(v)}°` },
-      ),
-      board
-        ? slider(
-            'Arch your back',
-            () => G.arch ?? 0,
-            (v) => ((G.arch = v), upd()),
-            { min: 0, max: 1, step: 0.05 },
-          )
-        : slider(
-            'Cross or spread the skis',
-            () => G.spread ?? 0,
-            (v) => ((G.spread = v), upd()),
-            { min: -1, max: 1, step: 0.05, fmt: (v) => (v < -0.05 ? 'Crossed' : v > 0.05 ? 'Spread' : 'Straight') },
-          ),
     ];
+  }
+  /** Hvilken hånd, ski og kant hører til det greb, menuen viser. */
+  #visGreb() {
+    const g = this.g,
+      board = g.gear === 'board',
+      C = g.cfg[g.gear],
+      set = board ? C.grabs.board[this.hand] : C.grabs.ski,
+      G = set[this.slot],
+      goofy = !!C.stance[g.gear].goofy,
+      i = board ? ((this.hand === 'front') !== goofy ? 0 : 1) : 1,
+      si = board ? 0 : G.ski === 'same' ? i : 1 - i,
+      side = board ? G.side * (goofy ? -1 : 1) : G.side * (si ? 1 : -1);
+    const spec = { i, G, si, side, slot: this.slot, hand: this.hand };
+    g.visGreb(spec);
+    this.grabEditor?.refresh(spec);
   }
   /** Skien ovenfra med et punkt, man trækker hen, hvor hånden skal gribe. */
   #grabSvg(G, board, upd) {
     const S = this.g.cfg[this.g.gear].shape,
-      w = h('div'),
+      w = h('div.grab-point'),
       L = S.length,
       sx = 360 / L,
       sy = board ? 320 : 420;
     const draw = () => {
-      const pt = -G.along * 0.42 * L,
+      const pt = grabZ(L, G.along),
         y = outline(S, pt) * G.side;
       w.innerHTML = `<svg class="shape" viewBox="-205 -75 410 150"><path d="${shapePath(S, sx, sy)}" fill="${hex(this.g.look.gear.c1)}" stroke="#12161c" stroke-width="1.5"/>
-        ${board ? [-1, 1].map((s) => `<rect x="${s * this.g.cfg.board.stance.board.width * 0.5 * sx - 9}" y="-26" width="18" height="52" rx="7" fill="#3a4552"/>`).join('') : '<rect x="-34" y="-12" width="68" height="24" rx="9" fill="#3a4552"/>'}
-        <circle cx="${G.along * 0.42 * L * sx}" cy="${y * sy}" r="11" fill="#ff5a1f" stroke="#fff" stroke-width="2.5"/><text x="196" y="66" text-anchor="end" fill="#12161c" font-size="12" font-weight="600">nose</text><text x="-196" y="66" fill="#12161c" font-size="12" font-weight="600">tail</text></svg>`;
+        ${board ? [-1, 1].map((s) => `<rect x="${(s * this.g.cfg.board.stance.board.width * 0.5 - (this.g.cfg.board.stance.board.setback ?? 0)) * sx - 9}" y="-26" width="18" height="52" rx="7" fill="#3a4552"/>`).join('') : '<rect x="-34" y="-12" width="68" height="24" rx="9" fill="#3a4552"/>'}
+        <circle cx="${-pt * sx}" cy="${y * sy}" r="11" fill="#ff5a1f" stroke="#fff" stroke-width="2.5"/><text x="196" y="66" text-anchor="end" fill="#12161c" font-size="12" font-weight="600">nose</text><text x="-196" y="66" fill="#12161c" font-size="12" font-weight="600">tail</text></svg>`;
     };
     draw();
     const mv = (e) => {
       const r = w.getBoundingClientRect(),
         x = ((e.clientX - r.left) / r.width) * 410 - 205,
         y = ((e.clientY - r.top) / r.height) * 150 - 75;
-      G.along = Math.max(-1.05, Math.min(1.05, x / sx / (0.42 * L)));
+      G.along = Math.max(-0.97, Math.min(0.97, x / sx / (0.5 * L)));
       G.side = y < 0 ? -1 : 1;
       draw();
       upd();
@@ -828,7 +880,10 @@ export class UI {
       mv(e);
       w.onpointermove = mv;
     });
-    w.addEventListener('pointerup', () => (w.onpointermove = null));
+    w.addEventListener('lostpointercapture', () => {
+      w.onpointermove = null;
+      this.g.forberedGreb();
+    });
     return w;
   }
 

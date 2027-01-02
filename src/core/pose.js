@@ -94,7 +94,7 @@ export function solveLimb(root, target, l1, l2, pole, dir, outQ) {
   _d.subVectors(target, root);
   let D = _d.length();
   if (D < 1e-5) {
-    _d.set(0, -1, 0);
+    _d.set(0, -1e-5, 0);
     D = 1e-5;
   }
   _d.divideScalar(D);
@@ -103,7 +103,7 @@ export function solveLimb(root, target, l1, l2, pole, dir, outQ) {
     K = Math.acos(clamp((l1 * l1 + l2 * l2 - D * D) / (2 * l1 * l2), -1, 1));
   _x.crossVectors(_d, pole);
   if (dir > 0) _x.negate();
-  if (_x.lengthSq() < 1e-8) _x.copy(AX);
+  if (_x.lengthSq() < 1e-8) _x.crossVectors(_d, Math.abs(_d.x) < 0.9 ? AX : AZ);
   _x.normalize();
   _u.copy(_d).applyAxisAngle(_x, dir > 0 ? -A : A);
   _y.copy(_u).negate();
@@ -139,10 +139,14 @@ export class PoseSolver {
       t2 = new Vector3();
     rot[0].copy(p.pelvis);
     rot[1].copy(rot[0]).multiply(half);
+    if (p.abdomen) rot[1].multiply(p.abdomen);
     rot[2].copy(rot[1]).multiply(half);
+    if (p.chest) rot[2].multiply(p.chest);
     rot[3].copy(rot[2]).multiply(p.head);
     const footY = (p.foot[0].p.y + p.foot[1].p.y) / 2;
+    if (p.hipX != null) P.x = p.hipX;
     P.y = footY + sk.ankleY + sk.hipDrop + Math.min(0.985, p.ext + this.rise) * legMax;
+    if (p.fixedHip) P.copy(p.fixedHip);
     for (let it = 0; it < iters; it++) {
       pos[0].copy(P);
       t.copy(o.pelvisToSpine).applyQuaternion(rot[0]).add(pos[0]);
@@ -173,11 +177,13 @@ export class PoseSolver {
         t2.copy(o.bootAnkle)
           .applyQuaternion(F.q)
           .add(pos[l + 2]);
-        const pole = _y
-          .clone()
-          .set(0, 0, -1)
-          .applyQuaternion(F.q)
-          .lerp(_z.set(0, 0, -1).applyQuaternion(rot[0]), 0.4);
+        const pole = p.kneePole?.[i]
+          ? _y.copy(p.kneePole[i])
+          : _y
+              .clone()
+              .set(0, 0, -1)
+              .applyQuaternion(F.q)
+              .lerp(_z.set(0, 0, -1).applyQuaternion(rot[0]), 0.4);
         this.knee[i] = solveLimb(hip, t2, sk.thigh, sk.shin, pole, -1, rot[l]);
         pos[l].copy(o.thTop).applyQuaternion(rot[l]).negate().add(hip);
         t.copy(o.thBot).applyQuaternion(rot[l]).add(pos[l]);
@@ -191,9 +197,11 @@ export class PoseSolver {
       const c = this.com.set(0, 0, 0);
       for (let i = 0; i < NPART; i++) c.addScaledVector(pos[i], sk.mass[i]);
       c.divideScalar(this.M);
+      if (p.fixedHip) break; // grebets hofte er allerede inden for både armenes og benenes rækkevidde
       const cx = (p.foot[0].p.x + p.foot[1].p.x) / 2,
         cz = (p.foot[0].p.z + p.foot[1].p.z) / 2;
-      P.x += (cx + p.comX - c.x) * 1.15;
+      if (p.hipX != null) P.x = p.hipX;
+      else P.x += (cx + p.comX - c.x) * 1.15;
       P.z += (cz + p.comZ - c.z) * 1.15;
       P.x = clamp(P.x, cx - 0.45, cx + 0.45);
       P.z = clamp(P.z, cz - 0.5, cz + 0.5);

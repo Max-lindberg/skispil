@@ -304,6 +304,8 @@ export class Sim {
     };
     if (sp.fart === undefined) for (let k = 0; k < 3; k++) stil(M, at);
     else rolig(this, stil, M, at.setY(S.h), v, n, f, rx);
+    this.placeAt = at.clone();
+    this.placeQ = M.clone();
     this.events = this.events.filter((e) => e.type === 'spawn');
     this.acc = 0;
     this.tricks.reset();

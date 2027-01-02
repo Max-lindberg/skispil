@@ -388,7 +388,11 @@ async function start() {
   game.canvas.addEventListener(
     'pointermove',
     (e) =>
-      game.mode === 'wardrobe' && e.buttons && e.pointerType !== 'touch' && game.orbit.drag(e.movementX, e.movementY),
+      game.mode === 'wardrobe' &&
+      !e.defaultPrevented &&
+      e.buttons &&
+      e.pointerType !== 'touch' &&
+      game.orbit.drag(e.movementX, e.movementY),
   ); // fingre: se touch.js
   game.canvas.addEventListener('wheel', (e) => game.mode === 'wardrobe' && game.orbit.zoom(e.deltaY), {
     passive: true,

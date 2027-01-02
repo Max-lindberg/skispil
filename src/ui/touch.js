@@ -255,6 +255,7 @@ export class Touch {
       const foer = F.size === 2 ? afstand() : 0,
         [x, y] = p;
       F.set(e.pointerId, [e.clientX, e.clientY]);
+      if (e.defaultPrevented) return; // fingeren flytter et led i grebseditoren
       if (foer) this.g.orbit.zoom(Math.log(foer / afstand()) / 0.0012);
       else if (F.size === 1) this.g.orbit.drag(e.clientX - x, e.clientY - y);
     });

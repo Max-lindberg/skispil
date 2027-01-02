@@ -1,4 +1,4 @@
-import { NeutralToneMapping, PerspectiveCamera, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { NeutralToneMapping, PerspectiveCamera, Quaternion, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { PARK } from './core/baner.js';
 import { Sim, defaultRider } from './core/sim.js';
 import { GRABS, defaults } from './core/config.js';
@@ -10,7 +10,7 @@ import { defaultLook } from './render/looks.js';
 import { Glas } from './render/objektiv.js';
 import { Operatoer } from './render/operatoer.js';
 import GrebTraad from './core/greb-traad.js?worker&inline';
-import { pakUd } from './core/reach.js';
+import { grabKrop, pakUd } from './core/reach.js';
 import { Post } from './render/post.js';
 import { RiderView } from './render/riderview.js';
 import { SnowLook, TRACK, Tracks, smaaSpor } from './render/snow.js';
@@ -186,8 +186,7 @@ export class Game {
   /** Alle grebsstillinger findes i en baggrundstråd, så spillet aldrig står stille, når hånden rækker ud. */
   forberedGreb() {
     const r = this.sim.rider,
-      nr = (this.grebNr = (this.grebNr ?? 0) + 1),
-      L = r.shape.length;
+      nr = (this.grebNr = (this.grebNr ?? 0) + 1);
     r.grabCache = {};
     try {
       this.traad ??= new GrebTraad();
@@ -211,7 +210,7 @@ export class Game {
       footLocal: r.footLocal.map((f) => ({ ...f })),
       boardYaw: r.boardYaw,
       inertiK: r.inertiK,
-      W: Array.from({ length: 161 }, (_, i) => r.halfWidth((i / 160 - 0.5) * L)),
+      setback: r.stance.setback,
     });
   }
   applyRider(gear = this.gear, keep = true) {
@@ -222,6 +221,33 @@ export class Game {
     this.forberedGreb();
     this.respawn(keep ? sp : this.map.spawns[0]);
     this.tell('gear', gear);
+  }
+  /** Vis altid det færdige greb. Interpolation af de enkelte knogler slipper både hånd og bindinger. */
+  visGreb(spec) {
+    this.grebFocus = null;
+    this.grebVis = spec;
+    this.grebDirty = true;
+  }
+  stopGreb() {
+    if (!this.grebVis) return;
+    this.grebFocus = this.grebVis = null;
+    this.grebDirty = false;
+    this.respawn();
+  }
+  #grebTrin() {
+    const { i, G, si, side, tx, ty } = this.grebVis,
+      r = this.sim.rider,
+      pose = grabKrop(r, i, G, si, side, tx, ty),
+      at = this.sim.placeAt.clone();
+    at.y += 1.18;
+    r.place(pose, at, this.sim.placeQ, _nul);
+    this.sim.snapshot(this.S);
+    readFx(this.sim, this.fx);
+    this.fx[FX.ground] = 0;
+    this.fx[FX.airT] = 1;
+    this.fx[FX.grabL] = i === 0 ? 1 : 0;
+    this.fx[FX.grabR] = i === 1 ? 1 : 0;
+    this.grebDirty = false;
   }
   setMap(map) {
     this.map = map;
@@ -243,6 +269,7 @@ export class Game {
     this.post.rude.toem();
     this.spray.clear();
     this.natur.start(sp);
+    if (this.grebVis) this.grebDirty = true;
     this.tell('spawn', sp);
   }
 
@@ -433,6 +460,7 @@ export class Game {
       this.tell('tick', { dt: sdt, S: this.S, fx: this.fx, ev });
     }
     this.clothDt = this.mode === 'wardrobe' ? dt : null; // tøjet lever videre i garderoben
+    if (this.mode === 'wardrobe' && this.grebDirty) this.#grebTrin();
     this.draw(this.S, this.fx, sdt, dt, this.mode === 'kort' ? this.kortKam : null); // kortet ses fra luften (ui/kort.js)
     this.clothDt = null;
   }
@@ -473,8 +501,11 @@ export class Game {
     this.cam.F = F;
     // et replay har sit eget kamera og siger selv, hvilken linse der sidder på (replay.js)
     const syn = camera?.(this.camera) ?? {};
-    if (!camera && this.mode === 'wardrobe') this.orbit.update(this.focusPoint ?? this.com, vis, this.orbitBase ?? 0);
-    else if (!camera)
+    if (!camera && this.mode === 'wardrobe') {
+      // Når en del trækkes, må kameraet ikke flytte sig med den.
+      const focus = this.grebVis ? (this.grebFocus ??= this.com.clone()) : (this.focusPoint ?? this.com);
+      this.orbit.update(focus, vis, this.orbitBase ?? 0);
+    } else if (!camera)
       this.cam.update(
         Math.max(dt, 1e-4) * (this.mode === 'play' ? 1 : 0.0001),
         this.com,
@@ -535,8 +566,10 @@ export class Game {
       roeg: this.spray,
       natur: this.natur,
     });
+    if (this.mode === 'wardrobe' && this.grebVis) this.tell('grab-preview');
   }
 }
 const SELE = [0.85, 0.75, 1.2], // lysmåleren i et kamera på kroppen er bagud, når han kører fra skygge ud i solen
   _v = new Vector3(),
+  _nul = new Vector3(),
   clampA = (x, m) => Math.max(-m, Math.min(m, x));
